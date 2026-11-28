@@ -18,14 +18,26 @@ import (
 var _ scan.Store = (*DB)(nil)
 
 // CreateLibrary adds a library. A duplicate name returns catalog.ErrConflict.
+// It takes the overlay layout a deleted library of its kind kept, if any.
 func (d *DB) CreateLibrary(ctx context.Context, lib catalog.Library) (catalog.Library, error) {
-	err := d.Pool.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata).
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return lib, err
+	}
+	defer tx.Rollback(ctx)
+	err = tx.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata).
 		Scan(&lib.ID, &lib.CreatedAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
 		return lib, catalog.ErrConflict
 	}
-	return lib, err
+	if err != nil {
+		return lib, err
+	}
+	if err := takeKeptOverlays(ctx, tx, &lib); err != nil {
+		return lib, err
+	}
+	return lib, tx.Commit(ctx)
 }
 
 // Libraries lists all libraries by name.
@@ -209,7 +221,11 @@ func (d *DB) UpsertVersion(ctx context.Context, editionID int64, v scan.NewVersi
 		editionID, v.Path, v.SizeBytes, v.Fingerprint, i.Label(), i.Container,
 		i.VideoCodec, i.Width, i.Height, i.HDR, i.AudioCodec, i.AudioChannels,
 		i.DurationSeconds, i.Bitrate, v.EpisodeID, v.LastEpisode, v.TrackID, v.PageCount)
-	return err
+	if err != nil {
+		return err
+	}
+	// A file a deleted library kept things for gets them back.
+	return d.restoreKept(ctx, editionID, v.Path, v.Fingerprint)
 }
 
 // SetMissing implements scan.Store.

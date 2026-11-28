@@ -23,6 +23,8 @@ type fakeLibraries struct {
 	libs       []catalog.Library
 	lastEdit   catalog.TitleEdit
 	lastBrowse string
+	lastKeep   catalog.Keep
+	kept       catalog.Kept
 }
 
 func (f *fakeLibraries) CreateLibrary(_ context.Context, l catalog.Library) (catalog.Library, error) {
@@ -387,4 +389,73 @@ func (f *fakeLibraries) SetPreferLocalMetadata(_ context.Context, id int64, pref
 		}
 	}
 	return catalog.Library{}, catalog.ErrNotFound
+}
+
+func (f *fakeLibraries) DeleteLibrary(_ context.Context, id int64, keep catalog.Keep) (catalog.Deleted, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs = append(f.libs[:i], f.libs[i+1:]...)
+			f.lastKeep = keep
+			out := catalog.Deleted{Titles: 3}
+			if keep.Details {
+				out.Kept = 2
+				f.kept.Titles += 2
+			}
+			return out, nil
+		}
+	}
+	return catalog.Deleted{}, catalog.ErrNotFound
+}
+
+func (f *fakeLibraries) Kept(context.Context) (catalog.Kept, error) {
+	k := f.kept
+	if k.Overlays == nil {
+		k.Overlays = []catalog.KeptOverlay{}
+	}
+	return k, nil
+}
+
+func (f *fakeLibraries) ForgetKept(context.Context) error {
+	f.kept = catalog.Kept{}
+	return nil
+}
+
+func TestDeleteLibrary(t *testing.T) {
+	s, store := libServer(nil)
+	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/movies"]}`)
+
+	// No body: nothing kept.
+	if code, body := send(t, s, "DELETE", "/api/libraries/2", ""); code != 200 || !strings.Contains(body, `"titles": 3`) || store.lastKeep.Any() {
+		t.Fatalf("delete: %d %s keep=%+v", code, body, store.lastKeep)
+	}
+	if code, _ := send(t, s, "DELETE", "/api/libraries/2", ""); code != http.StatusNotFound {
+		t.Errorf("again: %d", code)
+	}
+	for _, bad := range []string{`{"keep":{"everything":true}}`, `nope`, `{"keep":1}`} {
+		if code, _ := send(t, s, "DELETE", "/api/libraries/1", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if len(store.libs) != 1 {
+		t.Fatalf("a bad request deleted: %+v", store.libs)
+	}
+
+	// Not during a scan.
+	s.scanning.Lock()
+	if code, _ := send(t, s, "DELETE", "/api/libraries/1", ""); code != http.StatusConflict {
+		t.Errorf("during scan: %d", code)
+	}
+	s.scanning.Unlock()
+
+	code, body := send(t, s, "DELETE", "/api/libraries/1", `{"keep":{"details":true,"progress":true}}`)
+	if code != 200 || !strings.Contains(body, `"kept": 2`) || !store.lastKeep.Details || !store.lastKeep.Progress || store.lastKeep.Art {
+		t.Fatalf("keep: %d %s %+v", code, body, store.lastKeep)
+	}
+	if code, body := send(t, s, "GET", "/api/kept", ""); code != 200 || !strings.Contains(body, `"titles": 2`) || !strings.Contains(body, `"overlays": []`) {
+		t.Errorf("kept: %d %s", code, body)
+	}
+	if code, _ := send(t, s, "DELETE", "/api/kept", ""); code != http.StatusNoContent || store.kept.Titles != 0 {
+		t.Errorf("forget: %d", code)
+	}
 }

@@ -1825,3 +1825,16 @@ img {
   .ovd__preview { position: static; max-width: 300px; margin: 0 auto; }
   .ovd__options { margin-left: 0; }
 }
+
+/* Deleting a library */
+.cv-app .cv-btn--danger { background: var(--removed); border-color: var(--removed); color: var(--accent-ink); }
+.cv-app .cv-btn--danger:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.08); }
+.cv-app .cv-btn--danger-quiet { color: var(--removed); }
+.cv-app .cv-btn--danger-quiet:hover:not(:disabled) { color: var(--removed); border-color: var(--removed); }
+.cv-dialog__foot .settings-result { margin: 0 auto 0 0; align-self: center; }
+.edit-switch.is-off { opacity: 0.55; }
+.settings-notice { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--ink-2); }
+.settings-kept { margin-top: 12px; }
+.delete-lib__intro { margin: 0 0 16px; color: var(--ink-2); font-size: 14px; }
+.edit-switch input[type="checkbox"] { flex: none; }
+.settings-notice { margin: 0 0 12px; }

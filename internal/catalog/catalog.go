@@ -358,6 +358,48 @@ type TitleLocks struct {
 	Fields []string `json:"fields"`
 }
 
+// Keep is what to keep when a library is deleted, for a library rebuilt over
+// the same files. Nothing is kept by default.
+type Keep struct {
+	// Details: each title's match and details, with the person's edits
+	// and locks, so it needn't be looked up again.
+	Details bool `json:"details"`
+	// Art: posters and backgrounds the person chose or uploaded.
+	Art bool `json:"art"`
+	// Progress: where playback or reading stopped.
+	Progress bool `json:"progress"`
+	// Overlays: the library's poster overlay layout, for the next new
+	// library of its kind.
+	Overlays bool `json:"overlays"`
+}
+
+// Any reports whether anything is kept.
+func (k Keep) Any() bool { return k.Details || k.Art || k.Progress || k.Overlays }
+
+// Deleted is what deleting a library did.
+type Deleted struct {
+	// Titles is how many titles went with it; Kept how many of them have
+	// something waiting for their files.
+	Titles int `json:"titles"`
+	Kept   int `json:"kept"`
+	// KeptOverlays: its overlay layout waits for a new library.
+	KeptOverlays bool `json:"kept_overlays"`
+}
+
+// Kept is what deleted libraries left waiting.
+type Kept struct {
+	// Titles waiting for a scan to find their files again.
+	Titles int `json:"titles"`
+	// Overlays: layouts waiting for a new library of their kind.
+	Overlays []KeptOverlay `json:"overlays"`
+}
+
+// KeptOverlay is a deleted library's overlay layout.
+type KeptOverlay struct {
+	LibraryName string `json:"library_name"`
+	MediaType   string `json:"media_type"`
+}
+
 // LetterCount is how many of a library's titles start with a letter, for
 // the A–Z picker. Letter is "A"–"Z", or "#" for anything else.
 type LetterCount struct {

@@ -6,6 +6,9 @@ import { linkTo, type SettingsSection } from "../router";
 import { rematchSummary, scanSummary } from "./LibraryPage";
 import { KINDS } from "./SetupPage";
 import { OverlayDesigner } from "../components/OverlayDesigner";
+import { DeleteLibrary, deletedSummary, keptSummary } from "../components/DeleteLibrary";
+import { Dialog } from "../components/Dialog";
+import type { Kept } from "../api";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string }[] = [
@@ -199,7 +202,26 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const [busy, setBusy] = useState<{ id: number; what: "scan" | "rematch" } | null>(null);
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
+  const [deleting, setDeleting] = useState<Library | null>(null);
+  const [notice, setNotice] = useState("");
+  const [kept, setKept] = useState<Kept | null>(null);
+  const [forgetting, setForgetting] = useState(false);
+  const loadKept = useCallback(() => {
+    api.kept().then(setKept, () => setKept(null));
+  }, []);
+  useEffect(loadKept, [loadKept]);
   if (!libraries) return <p className="cv-caption">Loading…</p>;
+
+  async function forget() {
+    try {
+      await api.forgetKept();
+      setNotice("Forgot what deleted libraries kept.");
+    } catch (e) {
+      setNotice((e as Error).message);
+    }
+    setForgetting(false);
+    loadKept();
+  }
 
   async function setPrefer(lib: Library, on: boolean) {
     setPreferLocal((x) => ({ ...x, [lib.id]: on }));
@@ -238,6 +260,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
 
   return (
     <div className="cv-settings-group">
+      {notice ? <p className="settings-notice">{notice}</p> : null}
       {libraries.map((lib) => {
         const kind = KINDS.find((k) => k.type === lib.media_type);
         const res = results[lib.id];
@@ -271,6 +294,9 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
             ) : null}
             <button className="cv-btn cv-btn--small" onClick={() => scan(lib)} disabled={busy !== null}>
               {busy?.id === lib.id && busy.what === "scan" ? "Scanning…" : "Scan now"}
+            </button>
+            <button className="cv-btn cv-btn--small cv-btn--danger-quiet" onClick={() => setDeleting(lib)} disabled={busy !== null}>
+              Delete…
             </button>
           </Row>,
           <div key={`${lib.id}-local`} className="cv-setting settings-sub">
@@ -306,6 +332,51 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         ];
       })}
       {designing ? <OverlayDesigner library={designing} onClose={() => setDesigning(null)} onSaved={() => onChanged?.()} /> : null}
+      {deleting ? (
+        <DeleteLibrary
+          library={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(d) => {
+            setNotice(deletedSummary(d, deleting));
+            setDeleting(null);
+            onChanged?.();
+            loadKept();
+          }}
+        />
+      ) : null}
+      {forgetting ? (
+        <Dialog
+          title="Forget what was kept?"
+          subtitle="Rebuilt libraries won't get these details, posters, progress or layouts back. This can't be undone."
+          onClose={() => setForgetting(false)}
+          footer={
+            <>
+              <button className="cv-btn" onClick={() => setForgetting(false)}>
+                Cancel
+              </button>
+              <button className="cv-btn cv-btn--danger" onClick={forget}>
+                Forget
+              </button>
+            </>
+          }
+        >
+          <p className="cv-caption">{kept ? keptSummary(kept) : null}</p>
+        </Dialog>
+      ) : null}
+      {libraries.length === 0 ? <p className="cv-caption">No libraries yet.</p> : null}
+      {kept && keptSummary(kept) ? (
+        <div className="cv-setting settings-kept">
+          <div className="cv-setting__text">
+            <div className="cv-setting__label">Kept from deleted libraries</div>
+            <div className="cv-setting__note">{keptSummary(kept)}</div>
+          </div>
+          <div className="cv-setting__control">
+            <button className="cv-btn cv-btn--small" onClick={() => setForgetting(true)}>
+              Forget…
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="cv-settings-footer">
         <a className="cv-btn" {...linkTo("/setup")}>
           <Icon name="plus" /> Add a library

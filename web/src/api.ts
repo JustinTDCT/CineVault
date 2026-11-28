@@ -15,6 +15,28 @@ export interface Library {
   poster_overlays?: Layout | null;
 }
 
+/** What to keep when a library is deleted, for a rebuild over the same files. */
+export interface Keep {
+  details: boolean;
+  art: boolean;
+  progress: boolean;
+  overlays: boolean;
+}
+
+/** What deleting a library did. */
+export interface Deleted {
+  titles: number;
+  /** Titles with something waiting for their files. */
+  kept: number;
+  kept_overlays: boolean;
+}
+
+/** What deleted libraries left waiting. */
+export interface Kept {
+  titles: number;
+  overlays: { library_name: string; media_type: MediaType }[];
+}
+
 export interface Version {
   id: number;
   path: string;
@@ -459,6 +481,9 @@ export const api = {
   editTitle: (titleId: number, e: TitleEdit) => request<null>("PATCH", `/api/titles/${titleId}`, e),
   setLocks: (titleId: number, l: TitleLocks) => request<TitleLocks>("PUT", `/api/titles/${titleId}/locks`, l),
   setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),
+  deleteLibrary: (libraryId: number, keep: Keep) => request<Deleted>("DELETE", `/api/libraries/${libraryId}`, { keep }),
+  kept: () => request<Kept>("GET", "/api/kept"),
+  forgetKept: () => request<null>("DELETE", "/api/kept"),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
   report: (titleId: number, edition: string, field: ReportField, message: string) =>

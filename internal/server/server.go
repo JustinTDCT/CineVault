@@ -117,6 +117,12 @@ type LibraryStore interface {
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
 	// SetPosterOverlays saves a library's overlay layout (nil: the default).
 	SetPosterOverlays(ctx context.Context, libraryID int64, layout []byte) (catalog.Library, error)
+	// DeleteLibrary deletes a library and its titles, first keeping what
+	// keep asks for; catalog.ErrNotFound for an unknown library.
+	DeleteLibrary(ctx context.Context, libraryID int64, keep catalog.Keep) (catalog.Deleted, error)
+	// Kept is what deleted libraries left waiting; ForgetKept drops it.
+	Kept(ctx context.Context) (catalog.Kept, error)
+	ForgetKept(ctx context.Context) error
 }
 
 // Lookup matches one media type's libraries to an outside source.
@@ -156,7 +162,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/libraries", s.listLibraries)
 	mux.HandleFunc("POST /api/libraries", s.createLibrary)
 	mux.HandleFunc("PATCH /api/libraries/{id}", s.updateLibrary)
+	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)
 	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
+	mux.HandleFunc("GET /api/kept", s.kept)
+	mux.HandleFunc("DELETE /api/kept", s.forgetKept)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)
 	mux.HandleFunc("GET /api/titles/{id}", s.getTitle)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
