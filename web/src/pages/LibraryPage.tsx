@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, type Library, type ScanResult, type Title, type MatchResult } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, type BrowsePage, type Library, type ScanResult, type Title, type MatchResult } from "../api";
 import { PosterCard } from "../components/PosterCard";
 import { groupByArtist, itemNoun, matchSource } from "../format";
 
@@ -24,20 +24,69 @@ export function rematchSummary(r: MatchResult, mediaType = "musicvideo"): string
   return parts.join(", ") + ".";
 }
 
+/** Titles fetched per batch as the page scrolls. */
+export const PAGE_SIZE = 60;
+
+/** The A–Z picker's letters, "#" (anything else) first. */
+export const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+
+/** The letter a library page starts from, from its address ("" = the start). */
+export function letterFromSearch(search: string): string {
+  const v = (new URLSearchParams(search).get("from") ?? "").toUpperCase();
+  return v.length === 1 && v >= "A" && v <= "Z" ? v : "";
+}
+
 export function LibraryPage({ library, libraryId }: { library?: Library; libraryId: number }) {
+  // The page holds the titles loaded so far, from the chosen letter on, and
+  // fetches the next batch when the end comes into view (as Jellyfin does),
+  // so a library of thousands never loads at once.
+  const [from, setFrom] = useState(() => letterFromSearch(location.search));
   const [titles, setTitles] = useState<Title[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [letters, setLetters] = useState<BrowsePage["letters"]>(undefined);
+  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  // Answers to an older letter or library are dropped.
+  const generation = useRef(0);
+  const loaded = useRef<{ titles: Title[]; more: boolean; loading: boolean }>({ titles: [], more: false, loading: false });
+  const top = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setTitles(await api.titles(libraryId));
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [libraryId]);
+  const fetchPage = useCallback(
+    async (letter: string, reset: boolean) => {
+      const state = loaded.current;
+      if (!reset && (state.loading || !state.more)) return;
+      const gen = reset ? ++generation.current : generation.current;
+      const offset = reset ? 0 : state.titles.length;
+      state.loading = true;
+      setLoading(true);
+      try {
+        const page = await api.browse(libraryId, letter, offset, PAGE_SIZE);
+        if (gen !== generation.current) return;
+        const next = reset ? page.titles : [...state.titles, ...page.titles];
+        loaded.current = { titles: next, more: page.more, loading: false };
+        setTitles(next);
+        setMore(page.more);
+        if (page.letters) {
+          setLetters(page.letters);
+          setTotal(page.total);
+        }
+        setError("");
+      } catch (e) {
+        if (gen !== generation.current) return;
+        loaded.current.loading = false;
+        setError((e as Error).message);
+      } finally {
+        if (gen === generation.current) setLoading(false);
+      }
+    },
+    [libraryId],
+  );
+
+  const load = useCallback(() => fetchPage(from, true), [fetchPage, from]);
 
   const scan = useCallback(async () => {
     setScanning(true);
@@ -54,26 +103,64 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
     // A library that was just added scans straight away.
     if (new URLSearchParams(location.search).get("scan") === "1") {
       history.replaceState(null, "", location.pathname);
       scan();
     }
-  }, [load, scan]);
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The next batch, when the end of the list comes within a screen or so.
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !more || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) fetchPage(from, false);
+    }, { rootMargin: "1200px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, from, fetchPage, titles]);
+
+  const pick = (letter: string) => {
+    const next = letter === "#" || letter === from ? "" : letter;
+    const url = next ? `${location.pathname}?from=${next}` : location.pathname;
+    history.replaceState(null, "", url);
+    setFrom(next);
+    top.current?.scrollIntoView?.({ block: "start" });
+  };
 
   const problems = scanResult
     ? [...scanResult.errors.map((e) => `${e.path}: ${e.error}`), ...(scanResult.match?.error ? [`${matchSource(library?.media_type ?? "movie")}: ${scanResult.match.error}`] : [])]
     : [];
+  const grouped =
+    library?.media_type === "musicvideo" ||
+    library?.media_type === "music" ||
+    library?.media_type === "audiobook" ||
+    library?.media_type === "book";
+  const counts = new Map((letters ?? []).map((l) => [l.letter, l.count]));
 
   return (
-    <section>
-      <div className="cv-page-head">
+    <section className="library">
+      <div className="cv-page-head" ref={top}>
         <div>
           <h1 className="cv-page-title">{library?.name ?? "Library"}</h1>
-          {titles ? (
+          {total !== null ? (
             <p className="cv-sub">
-              {titles.length} {itemNoun(library?.media_type, titles.length)}
+              {total} {itemNoun(library?.media_type, total)}
               {library ? <> in {library.paths.join(", ")}</> : null}
+              {from ? (
+                <>
+                  {" · "}from {from}{" "}
+                  <button type="button" className="cv-linkish" onClick={() => pick("#")}>
+                    Show all
+                  </button>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>
@@ -95,37 +182,76 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
         </div>
       ) : null}
 
-      {error ? (
-        <div className="cv-notice cv-notice--error" role="alert">
-          <p>{error}</p>
-        </div>
-      ) : titles === null ? (
-        <p className="cv-sub">Loading…</p>
-      ) : titles.length === 0 ? (
-        <div className="empty">
-          <p>No {itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.</p>
-        </div>
-      ) : library?.media_type === "musicvideo" ||
-        library?.media_type === "music" ||
-        library?.media_type === "audiobook" ||
-        library?.media_type === "book" ? (
-        groupByArtist(titles).map((g) => (
-          <section key={g.artist} className="artist-group" aria-label={g.artist}>
-            <h2 className="artist-name cv-section-title">{g.artist}</h2>
-            <div className={library.media_type === "musicvideo" ? "cv-grid cv-grid--wide" : "cv-grid"}>
-              {g.titles.map((t) => (
+      <div className="library__body">
+        <div className="library__list">
+          {error && titles === null ? (
+            <div className="cv-notice cv-notice--error" role="alert">
+              <p>{error}</p>
+            </div>
+          ) : titles === null ? (
+            <p className="cv-sub">Loading…</p>
+          ) : total === 0 ? (
+            <div className="empty">
+              <p>No {itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.</p>
+            </div>
+          ) : grouped ? (
+            groupByArtist(titles).map((g, i) => (
+              <section key={`${i}-${g.artist}`} className="artist-group" aria-label={g.artist}>
+                <h2 className="artist-name cv-section-title">{g.artist}</h2>
+                <div className={library?.media_type === "musicvideo" ? "cv-grid cv-grid--wide" : "cv-grid"}>
+                  {g.titles.map((t) => (
+                    <PosterCard key={t.id} title={t} />
+                  ))}
+                </div>
+              </section>
+            ))
+          ) : (
+            <div className="cv-grid">
+              {titles.map((t) => (
                 <PosterCard key={t.id} title={t} />
               ))}
             </div>
-          </section>
-        ))
-      ) : (
-        <div className="cv-grid">
-          {titles.map((t) => (
-            <PosterCard key={t.id} title={t} />
-          ))}
+          )}
+          {error && titles !== null ? (
+            <div className="cv-notice cv-notice--error" role="alert">
+              <p>{error}</p>
+              <button className="cv-btn" onClick={() => fetchPage(from, false)}>
+                Try again
+              </button>
+            </div>
+          ) : null}
+          <div ref={end} className="library__end" aria-hidden="true" />
+          {loading && titles !== null ? <p className="cv-sub library__loading">Loading more…</p> : null}
+          {more && !loading && !error ? (
+            // For browsers without IntersectionObserver, and keyboards.
+            <button type="button" className="cv-btn library__more" onClick={() => fetchPage(from, false)}>
+              Show more
+            </button>
+          ) : null}
         </div>
-      )}
+
+        {total ? (
+          <nav className="letter-rail" aria-label={grouped ? "Jump to artists or authors starting with" : "Jump to titles starting with"}>
+            {LETTERS.map((l) => {
+              const n = counts.get(l) ?? 0;
+              const current = l === "#" ? from === "" : l === from;
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  className={`letter-rail__letter${current ? " is-current" : ""}`}
+                  aria-pressed={current}
+                  disabled={l !== "#" && n === 0}
+                  title={l === "#" ? "From the start" : n ? `${n} from ${l}` : `None under ${l}`}
+                  onClick={() => pick(l)}
+                >
+                  {l}
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
+      </div>
     </section>
   );
 }

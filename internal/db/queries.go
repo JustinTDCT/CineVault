@@ -231,8 +231,21 @@ const (
 		UPDATE titles SET match_status = $2, match_error = $3, updated_at = now()
 		WHERE id = $1`
 
-	// One row per version (or per edition with no versions), in display order.
-	sqlLibraryTitles = `
+	// A library's titles, one row per version, in display order.
+	sqlLibraryTitles = sqlTitleRows + `
+		WHERE t.library_id = $1
+		ORDER BY t.sort_name, t.year NULLS LAST, t.id, et.sort_order, e.id,
+		         v.height DESC NULLS LAST, v.id`
+
+	// One page of a library: the titles whose IDs are $1, in that order.
+	sqlTitlesByID = sqlTitleRows + `
+		WHERE t.id = ANY($1)
+		ORDER BY array_position($1, t.id), et.sort_order, e.id,
+		         v.height DESC NULLS LAST, v.id`
+
+	// One row per version (or per edition with no versions); a query adds
+	// its WHERE and ORDER BY.
+	sqlTitleRows = `
 		SELECT t.id, t.library_id, t.media_type, t.name, t.sort_name,
 		       COALESCE(t.year, 0), COALESCE(t.tmdb_id, 0),
 		       COALESCE(t.original_title, ''), COALESCE(t.overview, ''), COALESCE(t.tagline, ''),
@@ -283,7 +296,5 @@ const (
 		LEFT JOIN playback_progress pp ON pp.title_id = t.id
 		LEFT JOIN versions pv ON pv.id = pp.version_id
 		LEFT JOIN episodes pe ON pe.id = pv.episode_id
-		WHERE t.library_id = $1
-		ORDER BY t.sort_name, t.year NULLS LAST, t.id, et.sort_order, e.id,
-		         v.height DESC NULLS LAST, v.id`
+`
 )

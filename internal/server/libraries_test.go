@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,8 +20,9 @@ import (
 )
 
 type fakeLibraries struct {
-	libs     []catalog.Library
-	lastEdit catalog.TitleEdit
+	libs       []catalog.Library
+	lastEdit   catalog.TitleEdit
+	lastBrowse string
 }
 
 func (f *fakeLibraries) CreateLibrary(_ context.Context, l catalog.Library) (catalog.Library, error) {
@@ -46,6 +48,16 @@ func (f *fakeLibraries) LibraryTitles(_ context.Context, id int64) ([]catalog.Ti
 	return []catalog.Title{{ID: 1, LibraryID: id, Name: "Alien", Year: 1979, Editions: []catalog.Edition{
 		{EditionTypeID: "directors_cut"}, {EditionTypeID: "remastered"},
 	}, Credits: &catalog.TitleCredits{Song: "Take On Me", Artist: "a-ha", Director: "Steve Barron"}}}, nil
+}
+
+func (f *fakeLibraries) BrowseTitles(ctx context.Context, id int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error) {
+	f.lastBrowse = fmt.Sprintf("%d %v %s %d %d", id, byArtist, from, offset, limit)
+	ts, _ := f.LibraryTitles(ctx, id)
+	return ts, true, nil
+}
+
+func (f *fakeLibraries) LibraryLetters(_ context.Context, id int64, byArtist bool) ([]catalog.LetterCount, error) {
+	return []catalog.LetterCount{{Letter: "#", Count: 2}, {Letter: "A", Count: 40}}, nil
 }
 
 func (f *fakeLibraries) TitleEpisodes(_ context.Context, id int64) ([]catalog.Season, error) {
@@ -208,6 +220,35 @@ func TestLibraryTitlesAndScan(t *testing.T) {
 		if code, _ := send(t, s, "GET", target, ""); code != want {
 			t.Errorf("%s: code=%d want %d", target, code, want)
 		}
+	}
+}
+
+func TestBrowseLibrary(t *testing.T) {
+	s, store := libServer(nil)
+	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+
+	code, body := send(t, s, "GET", "/api/libraries/1/browse", "")
+	var page BrowsePage
+	if err := json.Unmarshal([]byte(body), &page); err != nil || code != http.StatusOK || len(page.Titles) != 1 || !page.More ||
+		len(page.Letters) != 2 || page.Total != 42 || store.lastBrowse != "1 false  0 60" {
+		t.Errorf("first page: code=%d %s %+v", code, store.lastBrowse, page)
+	}
+	if page.Titles[0].Credits != nil {
+		t.Error("credits sent without a subscription")
+	}
+	code, body = send(t, s, "GET", "/api/libraries/1/browse?from=b&offset=60&limit=100", "")
+	page = BrowsePage{}
+	if err := json.Unmarshal([]byte(body), &page); err != nil || code != http.StatusOK || page.Letters != nil || page.Total != 0 ||
+		store.lastBrowse != "1 false B 60 100" {
+		t.Errorf("later page: code=%d %s %+v", code, store.lastBrowse, page)
+	}
+	for _, q := range []string{"from=AB", "from=1", "offset=-1", "limit=0", "limit=201", "limit=x"} {
+		if code, _ := send(t, s, "GET", "/api/libraries/1/browse?"+q, ""); code != http.StatusBadRequest {
+			t.Errorf("%s: code=%d, want 400", q, code)
+		}
+	}
+	if code, _ := send(t, s, "GET", "/api/libraries/99/browse", ""); code != http.StatusNotFound {
+		t.Errorf("no such library: %d", code)
 	}
 }
 

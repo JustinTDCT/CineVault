@@ -12,6 +12,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: strin
   { id: "libraries", label: "Libraries", icon: "folders", blurb: "Folders, scanning and adding libraries" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "cache", label: "CineVault Cache", icon: "cache", blurb: "Edition details, your subscription and sharing" },
+  { id: "about", label: "About", icon: "about", blurb: "This server, and where its information comes from" },
 ];
 
 export function SettingsPage({ section, libraries }: { section: SettingsSection; libraries: Library[] | null }) {
@@ -51,11 +52,53 @@ export function SettingsPage({ section, libraries }: { section: SettingsSection;
           <LibrarySettings libraries={libraries} />
         ) : current.id === "playback" ? (
           <PlaybackSettings />
-        ) : (
+        ) : current.id === "cache" ? (
           <CacheSettingsSection />
+        ) : (
+          <AboutSection />
         )}
       </div>
     </section>
+  );
+}
+
+/** Where CineVault's information comes from. The providers' terms ask for
+ *  these credits; they used to be the footer of every page. */
+export const ATTRIBUTIONS: { name: string; url: string; what: string; note?: string }[] = [
+  {
+    name: "TMDb",
+    url: "https://www.themoviedb.org",
+    what: "Movie and TV information and images",
+    note: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  },
+  { name: "MusicBrainz", url: "https://musicbrainz.org", what: "Music and music video information" },
+  { name: "Cover Art Archive", url: "https://coverartarchive.org", what: "Album covers" },
+  { name: "Open Library", url: "https://openlibrary.org", what: "Book and audiobook information" },
+  { name: "Comic Vine", url: "https://comicvine.gamespot.com", what: "Comic information" },
+];
+
+function AboutSection() {
+  const { health } = useHealth();
+  return (
+    <>
+      <div className="cv-settings-group">
+        <Row label="CineVault" note="A media server that knows every cut of every film you own.">
+          {health ? <span className="cv-setting__value">{health.version}</span> : null}
+        </Row>
+        <h3 className="cv-settings-subhead">Information from</h3>
+        {ATTRIBUTIONS.map((a) => (
+          <Row
+            key={a.name}
+            label={
+              <a href={a.url} target="_blank" rel="noreferrer">
+                {a.name}
+              </a>
+            }
+            note={a.note ? `${a.what}. ${a.note}` : `${a.what}.`}
+          />
+        ))}
+      </div>
+    </>
   );
 }
 

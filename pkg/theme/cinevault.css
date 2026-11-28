@@ -19,11 +19,16 @@ body { margin: 0; }
 .cv-app :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
 
 /* ---------- Shell: sidebar + main ---------- */
+/* The sidebar stays put while the page scrolls, one window tall, so the
+   items after the spacer (Settings) sit at the bottom. When it doesn't fit,
+   it scrolls on its own. */
 .cv-sidebar {
   flex: 1 1 220px; max-width: var(--sidebar-width);
   display: flex; flex-direction: column; gap: 4px;
   padding: 22px 14px; background: var(--surface); border-right: 1px solid var(--line);
+  position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow-y: auto;
 }
+.cv-sidebar > * { flex-shrink: 0; }
 .cv-brand { font-family: var(--font-display); font-size: 32px; letter-spacing: 3px; line-height: 1; padding: 0 10px 18px; color: var(--ink); text-decoration: none; }
 .cv-brand__mark { color: var(--accent); }
 .cv-brand__sub { display: block; margin-top: 4px; font-family: var(--font-text); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-4); }
@@ -238,14 +243,13 @@ body { margin: 0; }
 .cv-notice--ok { border-left-color: var(--added); }
 .cv-linkish { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .cv-app .cv-linkish:hover { color: var(--ink); }
-.cv-footer { padding: var(--space-5) var(--space-6) 0; font-size: 12px; color: var(--ink-4); }
 .cv-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .cv-wordmark-bar { display: inline-block; width: 0.32em; height: 0.72em; margin: 0 0.06em; background: var(--accent); vertical-align: -0.02em; }
 
 /* ---------- Phones: the sidebar becomes a top bar ---------- */
 @media (max-width: 760px) {
   .cv-app { --space-6: 16px; }
-  .cv-sidebar { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .cv-sidebar { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); position: static; height: auto; overflow: visible; }
   .cv-brand { padding: 0 10px; font-size: 26px; }
   .cv-nav-label, .cv-sidebar__spacer, .cv-count { display: none; }
   .cv-row--posters { --cols: 3; }

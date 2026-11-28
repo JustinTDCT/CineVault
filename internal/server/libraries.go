@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -116,6 +117,73 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, titles)
+}
+
+// BrowsePage is GET /api/libraries/{id}/browse: a page of titles, with
+// the A–Z counts on the first page.
+type BrowsePage struct {
+	Titles  []catalog.Title       `json:"titles"`
+	More    bool                  `json:"more"`
+	Letters []catalog.LetterCount `json:"letters,omitempty"`
+	Total   int                   `json:"total"`
+}
+
+// Most titles one browse page may ask for.
+const maxBrowseLimit = 200
+
+// browseLibrary serves a library page by page: ?from=B starts at a letter
+// ("#" or empty for the start), ?offset= and ?limit= (default 60) page on
+// from there.
+func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.library(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	from := strings.ToUpper(strings.TrimSpace(q.Get("from")))
+	if from != "" && from != "#" && (len(from) != 1 || from[0] < 'A' || from[0] > 'Z') {
+		writeError(w, http.StatusBadRequest, "from must be a letter A-Z or #")
+		return
+	}
+	offset, limit := 0, 60
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			writeError(w, http.StatusBadRequest, "offset must be 0 or more")
+			return
+		}
+		offset = n
+	}
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxBrowseLimit {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("limit must be 1 to %d", maxBrowseLimit))
+			return
+		}
+		limit = n
+	}
+	byArtist := catalog.GroupedByArtist(lib.MediaType)
+	titles, more, err := s.opt.Libraries.BrowseTitles(r.Context(), lib.ID, byArtist, from, offset, limit)
+	if err != nil {
+		s.internalError(w, "browse titles", err)
+		return
+	}
+	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
+		for i := range titles {
+			titles[i].Credits = nil
+		}
+	}
+	page := BrowsePage{Titles: titles, More: more}
+	if offset == 0 {
+		if page.Letters, err = s.opt.Libraries.LibraryLetters(r.Context(), lib.ID, byArtist); err != nil {
+			s.internalError(w, "count letters", err)
+			return
+		}
+		for _, l := range page.Letters {
+			page.Total += l.Count
+		}
+	}
+	writeJSON(w, http.StatusOK, page)
 }
 
 // titleEpisodes lists a show's seasons and episodes, including episodes the

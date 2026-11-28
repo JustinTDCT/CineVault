@@ -1580,3 +1580,25 @@ img {
 .settings-sub .cv-setting__label {
   font-size: 14px;
 }
+
+/* ---------- Library pages: batches and the A–Z rail ---------- */
+.library__body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; }
+.library__end { height: 1px; }
+.library__loading { margin-top: var(--space-4); }
+.library__more { margin-top: var(--space-4); }
+.letter-rail {
+  position: sticky; top: 12px; display: flex; flex-direction: column; align-items: center;
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px 0;
+}
+.letter-rail__letter {
+  flex: 1 1 auto; min-height: 18px; max-height: 30px; width: 28px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--ink-2); font: 600 13px/1 var(--font-text); cursor: pointer;
+}
+.cv-app .letter-rail__letter:hover:not(:disabled) { color: var(--accent); background: var(--raised); }
+.letter-rail__letter.is-current { color: var(--accent-ink); background: var(--accent); }
+.letter-rail__letter:disabled { color: var(--ink-4); opacity: 0.45; cursor: default; }
+@media (max-width: 760px) {
+  .library__body { grid-template-columns: minmax(0, 1fr); }
+  .letter-rail { order: -1; position: static; flex-direction: row; max-height: none; overflow-x: auto; overflow-y: visible; gap: 2px; }
+  .letter-rail__letter { flex: none; height: 32px; }
+}

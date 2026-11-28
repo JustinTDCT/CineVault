@@ -83,6 +83,10 @@ type LibraryStore interface {
 	Libraries(ctx context.Context) ([]catalog.Library, error)
 	Library(ctx context.Context, id int64) (catalog.Library, error)
 	LibraryTitles(ctx context.Context, libraryID int64) ([]catalog.Title, error)
+	// BrowseTitles returns a page of a library from a letter on, and
+	// whether more follow; LibraryLetters counts its titles by letter.
+	BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error)
+	LibraryLetters(ctx context.Context, libraryID int64, byArtist bool) ([]catalog.LetterCount, error)
 	// TitleEpisodes returns a show's seasons and episodes, or catalog.ErrNotFound.
 	TitleEpisodes(ctx context.Context, titleID int64) ([]catalog.Season, error)
 	// AlbumTracks returns an album's tracks per edition, or catalog.ErrNotFound.
@@ -138,6 +142,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)
 	mux.HandleFunc("PUT /api/titles/{id}/locks", s.setTitleLocks)
 	mux.HandleFunc("GET /api/libraries/{id}/titles", s.libraryTitles)
+	mux.HandleFunc("GET /api/libraries/{id}/browse", s.browseLibrary)
 	mux.HandleFunc("POST /api/libraries/{id}/scan", s.scanLibrary)
 	mux.HandleFunc("POST /api/libraries/{id}/match", s.matchLibrary)
 	mux.HandleFunc("POST /api/libraries/{id}/rematch", s.rematchLibrary)

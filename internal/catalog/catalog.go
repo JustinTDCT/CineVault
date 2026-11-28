@@ -339,3 +339,20 @@ type TitleLocks struct {
 	Locked bool     `json:"locked"`
 	Fields []string `json:"fields"`
 }
+
+// LetterCount is how many of a library's titles start with a letter, for
+// the A–Z picker. Letter is "A"–"Z", or "#" for anything else.
+type LetterCount struct {
+	Letter string `json:"letter"`
+	Count  int    `json:"count"`
+}
+
+// GroupedByArtist reports whether a library of this media type lists its
+// titles under each artist or author, and so sorts and pages by them.
+func GroupedByArtist(mediaType string) bool {
+	switch mediaType {
+	case "musicvideo", "music", "audiobook", "book":
+		return true
+	}
+	return false
+}

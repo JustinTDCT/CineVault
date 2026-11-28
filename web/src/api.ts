@@ -337,11 +337,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** A page of a library, from GET /api/libraries/{id}/browse. */
+export interface BrowsePage {
+  titles: Title[];
+  more: boolean;
+  /** On the first page only: titles per letter ("#" first) and their total. */
+  letters?: { letter: string; count: number }[];
+  total: number;
+}
+
 export const api = {
   libraries: () => request<Library[]>("GET", "/api/libraries"),
   createLibrary: (name: string, mediaType: MediaType, paths: string[]) =>
     request<Library>("POST", "/api/libraries", { name, media_type: mediaType, paths }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
+  /** A page of a library from a letter on ("" for the start). */
+  browse: (libraryId: number, from: string, offset: number, limit: number) =>
+    request<BrowsePage>(
+      "GET",
+      `/api/libraries/${libraryId}/browse?${new URLSearchParams({ from, offset: String(offset), limit: String(limit) })}`,
+    ),
   tracks: (titleId: number) => request<AlbumEdition[]>("GET", `/api/titles/${titleId}/tracks`),
   progress: (titleId: number) => request<Progress>("GET", `/api/titles/${titleId}/progress`),
   /** Saves a listening position; keepalive lets it finish while the page closes. */

@@ -58,7 +58,11 @@ func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 
 // LibraryTitles returns every title in the library with its editions and versions.
 func (d *DB) LibraryTitles(ctx context.Context, libraryID int64) ([]catalog.Title, error) {
-	rows, err := d.Pool.Query(ctx, sqlLibraryTitles, libraryID)
+	return d.queryTitles(ctx, sqlLibraryTitles, libraryID)
+}
+
+func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalog.Title, error) {
+	rows, err := d.Pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
