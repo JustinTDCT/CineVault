@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type BrowsePage, type Library, type ScanResult, type Title, type MatchResult } from "../api";
 import { PosterCard } from "../components/PosterCard";
+import { OverlayDesigner } from "../components/OverlayDesigner";
 import { groupByArtist, itemNoun, matchSource } from "../format";
 
 export function scanSummary(r: ScanResult, mediaType?: string): string {
@@ -36,7 +37,8 @@ export function letterFromSearch(search: string): string {
   return v.length === 1 && v >= "A" && v <= "Z" ? v : "";
 }
 
-export function LibraryPage({ library, libraryId }: { library?: Library; libraryId: number }) {
+export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?: Library; libraryId: number; onLibraryChanged?: () => void }) {
+  const [designing, setDesigning] = useState(false);
   // The page holds the titles loaded so far, from the chosen letter on, and
   // fetches the next batch when the end comes into view (as Jellyfin does),
   // so a library of thousands never loads at once.
@@ -171,10 +173,18 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
             </p>
           ) : null}
         </div>
-        <button className="cv-btn cv-btn--primary" onClick={scan} disabled={scanning}>
-          {scanning ? "Scanning…" : "Scan library"}
-        </button>
+        <div className="cv-actions">
+          {library ? (
+            <button className="cv-btn" onClick={() => setDesigning(true)}>
+              Poster overlays…
+            </button>
+          ) : null}
+          <button className="cv-btn cv-btn--primary" onClick={scan} disabled={scanning}>
+            {scanning ? "Scanning…" : "Scan library"}
+          </button>
+        </div>
       </div>
+      {designing && library ? <OverlayDesigner library={library} onClose={() => setDesigning(false)} onSaved={() => onLibraryChanged?.()} /> : null}
 
       {scanResult ? (
         <div className={`cv-notice ${problems.length ? "cv-notice--warn" : ""}`} role="status">

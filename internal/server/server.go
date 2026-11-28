@@ -111,6 +111,8 @@ type LibraryStore interface {
 	SetTitleLocks(ctx context.Context, titleID int64, l catalog.TitleLocks) (catalog.TitleLocks, error)
 	// SetPreferLocalMetadata sets whether a library's files win over lookups.
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
+	// SetPosterOverlays saves a library's overlay layout (nil: the default).
+	SetPosterOverlays(ctx context.Context, libraryID int64, layout []byte) (catalog.Library, error)
 }
 
 // Lookup matches one media type's libraries to an outside source.
@@ -150,6 +152,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/libraries", s.listLibraries)
 	mux.HandleFunc("POST /api/libraries", s.createLibrary)
 	mux.HandleFunc("PATCH /api/libraries/{id}", s.updateLibrary)
+	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)
 	mux.HandleFunc("GET /api/titles/{id}", s.getTitle)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import type { Title } from "../api";
-import { coverUrl, editionListing, ownedEditions, posterBadge, showCounts, thumbUrl } from "../format";
+import { coverUrl, editionListing, ownedEditions, showCounts, thumbUrl } from "../format";
 import { linkTo } from "../router";
 import { Icon } from "./Icon";
 import { useTitleMenu } from "./TitleMenu";
+import { PosterOverlays, useLayout } from "./Overlays";
 
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
   // Each candidate is tried in turn; one that fails to load is skipped.
@@ -66,7 +67,7 @@ export function PosterCard({
   const menu = useTitleMenu(title, onChanged);
   const moreButton = useRef<HTMLButtonElement>(null);
   const href = hrefOverride ?? `/libraries/${title.library_id}/titles/${title.id}`;
-  const badge = posterBadge(title);
+  const layout = useLayout(title);
   const owned = ownedEditions(title);
   const multi = owned.length > 1;
   const { shown, hidden } = editionListing(owned, expanded);
@@ -102,7 +103,7 @@ export function PosterCard({
       </button>
       <a className={`cv-card__art${shape}`} {...linkTo(href)} aria-label={`${title.name}${title.year ? ` (${title.year})` : ""}`}>
         <Poster title={title} />
-        {badge ? <span className="badge">{badge}</span> : null}
+        <PosterOverlays title={title} layout={layout} />
         {progress !== undefined ? (
           <span className="cv-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Progress">
             <span style={{ width: `${Math.round(progress * 100)}%` }} />

@@ -3,11 +3,13 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
+	"github.com/JustinTDCT/CineVault/internal/overlay"
 )
 
 // editTitle saves a person's changes to a title's details. Every field sent
@@ -83,6 +85,42 @@ func (s *Server) setTitleLocks(w http.ResponseWriter, r *http.Request) {
 }
 
 // updateLibrary changes a library's settings: prefer_local_metadata.
+// setPosterOverlays is PUT /api/libraries/{id}/overlays: the layout of what
+// the library's posters show ({"right": [{"type": "ratings", …}], …}), or
+// null for the default.
+func (s *Server) setPosterOverlays(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.library(w, r)
+	if !ok {
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "The layout is too big")
+		return
+	}
+	var store []byte
+	if t := strings.TrimSpace(string(body)); t != "null" && t != "" {
+		var l overlay.Layout
+		dec := json.NewDecoder(strings.NewReader(t))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&l); err != nil {
+			writeError(w, http.StatusBadRequest, "Send the layout as JSON, or null for the default: "+err.Error())
+			return
+		}
+		if err := l.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		store, _ = json.Marshal(l)
+	}
+	out, err := s.opt.Libraries.SetPosterOverlays(r.Context(), lib.ID, store)
+	if err != nil {
+		s.internalError(w, "save the overlays", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	lib, ok := s.library(w, r)
 	if !ok {

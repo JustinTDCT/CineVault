@@ -1,3 +1,4 @@
+import type { Layout } from "./overlays";
 // Types mirror the Go JSON in internal/catalog and internal/server.
 
 export type MediaType = "movie" | "tv" | "music" | "musicvideo" | "audiobook" | "book" | "comic";
@@ -10,6 +11,8 @@ export interface Library {
   created_at: string;
   /** What the files say wins over lookups, which then only fill gaps. */
   prefer_local_metadata: boolean;
+  /** What its posters show; null for the default layout of its kind. */
+  poster_overlays?: Layout | null;
 }
 
 export interface Version {
@@ -331,8 +334,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError("Can't reach the CineVault server. Check that it's running.", 0);
@@ -455,6 +458,7 @@ export const api = {
   },
   editTitle: (titleId: number, e: TitleEdit) => request<null>("PATCH", `/api/titles/${titleId}`, e),
   setLocks: (titleId: number, l: TitleLocks) => request<TitleLocks>("PUT", `/api/titles/${titleId}/locks`, l),
+  setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
   report: (titleId: number, edition: string, field: ReportField, message: string) =>

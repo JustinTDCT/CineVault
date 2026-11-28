@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { linkTo, type SettingsSection } from "../router";
 import { rematchSummary, scanSummary } from "./LibraryPage";
 import { KINDS } from "./SetupPage";
+import { OverlayDesigner } from "../components/OverlayDesigner";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string }[] = [
@@ -15,7 +16,15 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: strin
   { id: "about", label: "About", icon: "about", blurb: "This server, and where its information comes from" },
 ];
 
-export function SettingsPage({ section, libraries }: { section: SettingsSection; libraries: Library[] | null }) {
+export function SettingsPage({
+  section,
+  libraries,
+  onLibrariesChanged,
+}: {
+  section: SettingsSection;
+  libraries: Library[] | null;
+  onLibrariesChanged?: () => void;
+}) {
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
   // On phones the groups are a row that scrolls: keep the current one in view.
   const currentLink = useRef<HTMLAnchorElement>(null);
@@ -49,7 +58,7 @@ export function SettingsPage({ section, libraries }: { section: SettingsSection;
         {current.id === "general" ? (
           <GeneralSettings />
         ) : current.id === "libraries" ? (
-          <LibrarySettings libraries={libraries} />
+          <LibrarySettings libraries={libraries} onChanged={onLibrariesChanged} />
         ) : current.id === "playback" ? (
           <PlaybackSettings />
         ) : current.id === "cache" ? (
@@ -185,7 +194,8 @@ function StatusChip({ ok, okText, badText }: { ok: boolean; okText: string; badT
   return <span className={`cv-chip ${ok ? "cv-chip--added" : "cv-chip--removed"}`}>{ok ? okText : badText}</span>;
 }
 
-function LibrarySettings({ libraries }: { libraries: Library[] | null }) {
+function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null; onChanged?: () => void }) {
+  const [designing, setDesigning] = useState<Library | null>(null);
   const [busy, setBusy] = useState<{ id: number; what: "scan" | "rematch" } | null>(null);
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
@@ -280,8 +290,22 @@ function LibrarySettings({ libraries }: { libraries: Library[] | null }) {
               />
             </div>
           </div>,
+          <div key={`${lib.id}-overlays`} className="cv-setting settings-sub">
+            <div className="cv-setting__text">
+              <div className="cv-setting__label">Poster overlays</div>
+              <div className="cv-setting__note">
+                {lib.poster_overlays ? "Your own layout." : "The default layout."} What the posters show in each corner and down the sides: quality, edition, ratings and more.
+              </div>
+            </div>
+            <div className="cv-setting__control">
+              <button className="cv-btn cv-btn--small" onClick={() => setDesigning(lib)}>
+                Design…
+              </button>
+            </div>
+          </div>,
         ];
       })}
+      {designing ? <OverlayDesigner library={designing} onClose={() => setDesigning(null)} onSaved={() => onChanged?.()} /> : null}
       <div className="cv-settings-footer">
         <a className="cv-btn" {...linkTo("/setup")}>
           <Icon name="plus" /> Add a library

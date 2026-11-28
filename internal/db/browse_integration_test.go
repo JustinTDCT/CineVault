@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
@@ -100,5 +101,35 @@ func TestIntegrationBrowse(t *testing.T) {
 	}
 	if bl, _ := d.LibraryLetters(ctx, books.ID, true); len(bl) != 2 || bl[0] != (catalog.LetterCount{Letter: "J", Count: 4}) {
 		t.Errorf("book letters: %+v", bl)
+	}
+}
+
+// A library's poster overlay layout: saved, read back, and reset.
+func TestIntegrationPosterOverlays(t *testing.T) {
+	d := testDatabase(t)
+	ctx := context.Background()
+	if _, err := d.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := d.CreateLibrary(ctx, catalog.Library{Name: "Movies", MediaType: "movie", Paths: []string{t.TempDir()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lib, _ := d.Library(ctx, lib.ID); lib.PosterOverlays != nil {
+		t.Errorf("new library: %s", lib.PosterOverlays)
+	}
+	saved, err := d.SetPosterOverlays(ctx, lib.ID, []byte(`{"right":[{"type":"ratings","options":{"tmdb":true}}]}`))
+	if err != nil || !strings.Contains(string(saved.PosterOverlays), `"ratings"`) {
+		t.Fatalf("save: %s %v", saved.PosterOverlays, err)
+	}
+	all, _ := d.Libraries(ctx)
+	if len(all) != 1 || !strings.Contains(string(all[0].PosterOverlays), `"tmdb": true`) {
+		t.Errorf("listed: %s", all[0].PosterOverlays)
+	}
+	if reset, err := d.SetPosterOverlays(ctx, lib.ID, nil); err != nil || reset.PosterOverlays != nil {
+		t.Errorf("reset: %s %v", reset.PosterOverlays, err)
+	}
+	if _, err := d.SetPosterOverlays(ctx, lib.ID+9, nil); err == nil {
+		t.Error("no library: accepted")
 	}
 }

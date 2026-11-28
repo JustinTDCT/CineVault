@@ -170,6 +170,23 @@ func (d *DB) SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer
 	return d.Library(ctx, libraryID)
 }
 
+// SetPosterOverlays saves a library's poster overlay layout (JSON, already
+// checked); nil goes back to the default for its kind.
+func (d *DB) SetPosterOverlays(ctx context.Context, libraryID int64, layout []byte) (catalog.Library, error) {
+	var v any
+	if layout != nil {
+		v = string(layout)
+	}
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET poster_overlays = $2::jsonb WHERE id = $1`, libraryID, v)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 func (d *DB) titleExists(ctx context.Context, id int64) error {
 	var ok bool
 	if err := d.Pool.QueryRow(ctx, sqlTitleExists, id).Scan(&ok); err != nil && !errors.Is(err, pgx.ErrNoRows) {

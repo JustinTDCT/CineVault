@@ -349,6 +349,36 @@ func (f *fakeLibraries) SetTitleLocks(_ context.Context, id int64, l catalog.Tit
 	return l, nil
 }
 
+func (f *fakeLibraries) SetPosterOverlays(_ context.Context, id int64, layout []byte) (catalog.Library, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs[i].PosterOverlays = layout
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
+func TestPosterOverlays(t *testing.T) {
+	s, store := libServer(nil)
+	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	code, body := send(t, s, "PUT", "/api/libraries/1/overlays", `{"right":[{"type":"ratings","options":{"tmdb":true}}]}`)
+	if code != 200 || !strings.Contains(body, `"ratings"`) || !strings.Contains(string(store.libs[0].PosterOverlays), `"tmdb":true`) {
+		t.Fatalf("save: %d %s", code, body)
+	}
+	if code, body := send(t, s, "PUT", "/api/libraries/1/overlays", "null"); code != 200 || store.libs[0].PosterOverlays != nil || !strings.Contains(body, `"poster_overlays": null`) {
+		t.Errorf("back to default: %d %s", code, body)
+	}
+	for _, bad := range []string{`{"middle":[]}`, `{"top":[{"type":"logo"}]}`, `{"top":[{"type":"year","extra":1}]}`, `[1]`, `nope`} {
+		if code, _ := send(t, s, "PUT", "/api/libraries/1/overlays", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if code, _ := send(t, s, "PUT", "/api/libraries/9/overlays", "null"); code != http.StatusNotFound {
+		t.Errorf("no library: %d", code)
+	}
+}
+
 func (f *fakeLibraries) SetPreferLocalMetadata(_ context.Context, id int64, prefer bool) (catalog.Library, error) {
 	for i := range f.libs {
 		if f.libs[i].ID == id {

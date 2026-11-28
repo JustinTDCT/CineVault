@@ -62,6 +62,9 @@ type Library struct {
 	// names) wins over lookups, which then only fill empty fields. Off by
 	// default: lookups win.
 	PreferLocalMetadata bool `json:"prefer_local_metadata"`
+	// PosterOverlays is what its posters show (overlay.Layout); null for the
+	// default layout of its kind.
+	PosterOverlays json.RawMessage `json:"poster_overlays"`
 }
 
 // Title is one work (a movie, show, album...) with its editions.

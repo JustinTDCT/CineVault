@@ -10,12 +10,12 @@ const (
 		RETURNING id, created_at`
 
 	sqlLibraries = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays
 		FROM libraries
 		ORDER BY name`
 
 	sqlLibrary = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays
 		FROM libraries
 		WHERE id = $1`
 

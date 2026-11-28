@@ -9,6 +9,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { AudioProvider } from "./components/AudioPlayer";
 import { Icon } from "./components/Icon";
 import { Toaster } from "./components/Toast";
+import { LibrariesContext } from "./components/Overlays";
 
 export function App() {
   const route = useRoute();
@@ -38,6 +39,7 @@ export function App() {
 
   return (
     <AudioProvider>
+      <LibrariesContext.Provider value={libraries}>
       <div className="cv-app">
         <nav className="cv-sidebar" aria-label="Main">
           <a className="cv-brand" {...linkTo("/")}>
@@ -89,11 +91,16 @@ export function App() {
             </div>
           ) : route.page === "settings" ? (
             <div className="cv-page">
-              <SettingsPage section={route.section} libraries={libraries} />
+              <SettingsPage section={route.section} libraries={libraries} onLibrariesChanged={loadLibraries} />
             </div>
           ) : route.page === "library" ? (
             <div className="cv-page">
-              <LibraryPage key={route.libraryId} library={libraries?.find((l) => l.id === route.libraryId)} libraryId={route.libraryId} />
+              <LibraryPage
+                key={route.libraryId}
+                library={libraries?.find((l) => l.id === route.libraryId)}
+                libraryId={route.libraryId}
+                onLibraryChanged={loadLibraries}
+              />
             </div>
           ) : route.page === "title" ? (
             <TitlePage key={route.titleId} libraryId={route.libraryId} titleId={route.titleId} />
@@ -111,6 +118,7 @@ export function App() {
         </main>
         <Toaster />
       </div>
+      </LibrariesContext.Provider>
     </AudioProvider>
   );
 }
