@@ -31,6 +31,17 @@ export interface Deleted {
   kept_overlays: boolean;
 }
 
+/** Folders inside a folder on the server, for the folder picker. */
+export interface FolderList {
+  path: string;
+  /** "" at the root. */
+  parent: string;
+  folders: string[];
+  more?: boolean;
+  /** Shortcuts: /mnt, /media and others that exist. */
+  places: string[];
+}
+
 /** What deleted libraries left waiting. */
 export interface Kept {
   titles: number;
@@ -483,6 +494,7 @@ export const api = {
   setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),
   deleteLibrary: (libraryId: number, keep: Keep) => request<Deleted>("DELETE", `/api/libraries/${libraryId}`, { keep }),
   kept: () => request<Kept>("GET", "/api/kept"),
+  folders: (path?: string) => request<FolderList>("GET", `/api/folders${path ? `?path=${encodeURIComponent(path)}` : ""}`),
   forgetKept: () => request<null>("DELETE", "/api/kept"),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),

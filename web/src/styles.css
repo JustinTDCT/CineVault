@@ -1838,3 +1838,26 @@ img {
 .delete-lib__intro { margin: 0 0 16px; color: var(--ink-2); font-size: 14px; }
 .edit-switch input[type="checkbox"] { flex: none; }
 .settings-notice { margin: 0 0 12px; }
+
+/* Folder picker */
+.folder-picker__places { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.folder-picker__places .cv-btn.is-on { border-color: var(--accent); color: var(--ink); }
+.folder-picker__trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-bottom: 10px; font-size: 14px; color: var(--ink-2); }
+.folder-picker__trail > span { display: inline-flex; align-items: center; gap: 2px; }
+.folder-picker__trail svg { width: 14px; height: 14px; color: var(--ink-4); }
+.folder-picker__trail strong { color: var(--ink); padding: 2px 4px; }
+.folder-picker__step { border: 0; background: none; color: var(--ink-2); padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer; font: inherit; }
+.cv-app .folder-picker__step:hover { color: var(--ink); background: var(--selected); }
+.folder-picker__list { list-style: none; margin: 0; padding: 0; height: min(52vh, 420px); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.folder-picker__list li + li { border-top: 1px solid var(--line); }
+.folder-picker__list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cv-app .folder-picker__list button:hover { background: var(--selected); }
+.folder-picker__list svg { flex: none; width: 18px; height: 18px; color: var(--ink-3); }
+.folder-picker__empty { padding: 14px; }
+.folder-picker__chosen { margin-right: auto; align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink-2); }
+.folder-field { display: flex; gap: 8px; }
+.folder-field input { flex: 1; min-width: 0; }
+.folder-field { align-items: stretch; }
+.cv-app .folder-field input { margin: 0; }
+.folder-field > .cv-btn { flex: none; min-height: 0; }
+.form .folder-field > .cv-btn { margin-top: 0; }

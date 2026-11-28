@@ -164,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/libraries/{id}", s.updateLibrary)
 	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)
 	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
+	mux.HandleFunc("GET /api/folders", s.listFolders)
 	mux.HandleFunc("GET /api/kept", s.kept)
 	mux.HandleFunc("DELETE /api/kept", s.forgetKept)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)

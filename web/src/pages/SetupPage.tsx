@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type CacheSettings, type Library, type MediaType } from "../api";
+import { Icon } from "../components/Icon";
+import { FolderPicker } from "../components/FolderPicker";
 
 export const KINDS: { type: MediaType; label: string; name: string; folder: string; naming: string }[] = [
   { type: "movie", label: "Movies", name: "Movies", folder: "/media/movies", naming: "Alien (1979).mkv" },
@@ -20,6 +22,7 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
   // The first library is when to mention sharing with the CineVault Cache.
   const [cache, setCache] = useState<CacheSettings | null>(null);
   const [share, setShare] = useState(true);
+  const [browsing, setBrowsing] = useState(false);
 
   useEffect(() => {
     if (hasLibraries) return;
@@ -67,17 +70,34 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
         <label htmlFor="lib-name">Library name</label>
         <input id="lib-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={current.name} required autoComplete="off" />
         <label htmlFor="lib-folder">Folder on the server</label>
-        <input
-          id="lib-folder"
-          value={folder}
-          onChange={(e) => setFolder(e.target.value)}
-          placeholder={current.folder}
-          required
-          autoComplete="off"
-          spellCheck={false}
-        />
+        <div className="folder-field">
+          <input
+            id="lib-folder"
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+            placeholder={current.folder}
+            required
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button type="button" className="cv-btn" onClick={() => setBrowsing(true)}>
+            <Icon name="folders" /> Browse…
+          </button>
+        </div>
+        {browsing ? (
+          <FolderPicker
+            start={folder}
+            onClose={() => setBrowsing(false)}
+            onPick={(p) => {
+              setFolder(p);
+              // An empty name takes the folder's.
+              if (!name.trim() && p !== "/") setName(p.split("/").pop() ?? "");
+              setBrowsing(false);
+            }}
+          />
+        ) : null}
         <p className="cv-hint">
-          Use the full path, starting with /. Files named like <code>{current.naming}</code> work best.
+          Type the full path, starting with /, or browse to it. Files named like <code>{current.naming}</code> work best.
         </p>
         {cache && (kind === "movie" || kind === "tv") ? (
           <label className="settings-toggle setup-share">

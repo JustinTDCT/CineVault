@@ -15,6 +15,8 @@ const paths: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
   about: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 11v6M12 7.5v.5",
   close: "M6 6l12 12M18 6L6 18",
+  up: "M12 19V5M5 12l7-7 7 7",
+  chevron: "M9 6l6 6-6 6",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   lines: "M4 6h16M4 12h16M4 18h10",
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
