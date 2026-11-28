@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type MatchCandidate, type MatchSearch, type Title } from "../api";
-import { fieldLabel } from "../format";
+import { fieldLabel, sized } from "../format";
 import { Dialog } from "./Dialog";
 import { toast } from "./Toast";
 
@@ -177,6 +177,6 @@ function CandidateArt({ candidate, wide }: { candidate: MatchCandidate; wide: bo
   if (wide) return null; // recordings have no art
   if (!candidate.poster_url || failed) return <span className="fix-result__art fix-result__art--none" aria-hidden="true" />;
   return (
-    <img className="fix-result__art" src={candidate.poster_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    <img className="fix-result__art" src={sized(candidate.poster_url, 185)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
   );
 }

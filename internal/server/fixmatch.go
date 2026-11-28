@@ -91,6 +91,9 @@ func (s *Server) searchTitleMatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, s.opt.Fix.Source(t.MediaType)+" didn't answer: "+err.Error())
 		return
 	}
+	for i := range cands {
+		cands[i].PosterURL = s.img(cands[i].PosterURL)
+	}
 	writeJSON(w, http.StatusOK, fixMatchResponse{Source: s.opt.Fix.Source(t.MediaType), Name: name, Artist: artist, Year: year,
 		Locked: t.Locked, Candidates: cands})
 }

@@ -12,6 +12,7 @@ import {
   resolution,
   seasonLabel,
   timeLeft,
+  sized,
 } from "../format";
 
 /** Where to pick a show up: the episode last played, from where it stopped, or the
@@ -184,7 +185,7 @@ function EpisodeRow({ episode: e, onPlay }: { episode: Episode; onPlay: () => vo
   return (
     <li className={owned || e.part_of ? "episode" : "episode episode-absent"}>
       <div className="episode-still">
-        {e.still_url ? <img src={e.still_url} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{e.number}</span>}
+        {e.still_url ? <img src={sized(e.still_url, 500)} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{e.number}</span>}
         {v ? (
           <button className="episode-play" onClick={onPlay} aria-label={label}>
             <span aria-hidden="true" className="episode-play-icon" />

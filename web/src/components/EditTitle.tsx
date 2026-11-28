@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, type ArtChoices, type ArtKind, type ArtOption, type Title, type TitleEdit } from "../api";
-import { fieldLabel, formatSize, itemNoun, matchSource } from "../format";
+import { fieldLabel, formatSize, itemNoun, matchSource, sized } from "../format";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { toast } from "./Toast";
@@ -500,7 +500,7 @@ function ArtPicker({ title, kind, change, onChange }: { title: Title; kind: ArtK
 }
 
 function ArtThumb({ option }: { option: ArtOption }) {
-  const [src, setSrc] = useState(option.thumb_url || option.url);
+  const [src, setSrc] = useState(sized(option.thumb_url || option.url, 342) ?? option.url);
   return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => src !== option.url && setSrc(option.url)} />;
 }
 

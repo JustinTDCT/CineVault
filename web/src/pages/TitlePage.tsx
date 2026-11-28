@@ -20,6 +20,7 @@ import {
   timeLeft,
   matchSource,
   usesTMDb,
+  sized,
 } from "../format";
 import { ShowEpisodes } from "./ShowEpisodes";
 import { AlbumTracks } from "./AlbumTracks";
@@ -230,7 +231,7 @@ function Cast({ cast }: { cast: CastMember[] }) {
         {cast.map((c, i) => (
           <li key={`${c.name}-${i}`} className="cv-cast__member">
             {c.profile_url ? (
-              <img className="cv-cast__photo" src={c.profile_url} alt="" loading="lazy" decoding="async" />
+              <img className="cv-cast__photo" src={sized(c.profile_url, 185)} alt="" loading="lazy" decoding="async" />
             ) : (
               <span className="cv-cast__photo cv-cast__photo--none" aria-hidden="true">
                 {initials(c.name)}

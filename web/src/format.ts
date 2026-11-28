@@ -21,6 +21,13 @@ export function formatRuntime(seconds?: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
+/** A copy of one of the server's stored images at most w pixels wide
+ *  (pkg/imagecache); other addresses come back as they are. */
+export function sized(url: string | undefined, w: 185 | 342 | 500 | 780 | 1280): string | undefined {
+  if (!url || !url.startsWith("/api/images/") || url.includes("?")) return url;
+  return `${url}?w=${w}`;
+}
+
 /** "1.8 GB" from bytes. */
 export function formatSize(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];

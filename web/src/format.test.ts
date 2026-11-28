@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Edition, Title } from "./api";
-import { editionListing, formatRuntime, formatSize, labelWithoutResolution, posterBadge, resolution, defaultEdition } from "./format";
+import { editionListing, formatRuntime, formatSize, labelWithoutResolution, posterBadge, resolution, defaultEdition, sized } from "./format";
 
 const ed = (id: number, label: string, versions: Partial<Edition["versions"][number]>[] = []): Edition => ({
   id,
@@ -73,5 +73,15 @@ describe("labelWithoutResolution", () => {
     expect(labelWithoutResolution("1080p · HEVC · AAC 2.0", "1080p")).toBe("HEVC · AAC 2.0");
     expect(labelWithoutResolution("HEVC · AAC 2.0", "1080p")).toBe("HEVC · AAC 2.0");
     expect(labelWithoutResolution(undefined, "")).toBe("");
+  });
+});
+
+describe("stored images", () => {
+  it("ask the server for a sized copy", () => {
+    expect(sized("/api/images/abc.def", 500)).toBe("/api/images/abc.def?w=500");
+    expect(sized("/api/images/abc.def?w=342", 500)).toBe("/api/images/abc.def?w=342");
+    expect(sized("/api/art/3", 500)).toBe("/api/art/3");
+    expect(sized("https://image.tmdb.org/x.jpg", 500)).toBe("https://image.tmdb.org/x.jpg");
+    expect(sized(undefined, 500)).toBeUndefined();
   });
 });

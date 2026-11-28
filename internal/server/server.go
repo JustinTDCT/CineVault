@@ -16,6 +16,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/probe"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
+	"github.com/JustinTDCT/CineVault/pkg/imagecache"
 )
 
 // CacheService is what the cache endpoints need (cachesync.Service).
@@ -73,6 +74,9 @@ type Options struct {
 	// sources have. Nil ArtStore turns art editing off.
 	ArtStore ArtStore
 	Artwork  ArtFinder
+	// Images keeps every picture pages show on this server; nil sends the
+	// sources' own addresses.
+	Images *imagecache.Store
 	// IsDir checks that a library folder exists; defaults to os.Stat.
 	IsDir func(path string) bool
 	// UI serves the web app for every other GET request; nil for none.
@@ -163,6 +167,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/titles/{id}/art", s.clearTitleArt)
 	mux.HandleFunc("POST /api/titles/{id}/art/upload", s.uploadTitleArt)
 	mux.HandleFunc("GET /api/art/{id}", s.serveArt)
+	if s.opt.Images != nil {
+		mux.Handle("GET "+s.opt.Images.Prefix, s.opt.Images.Handler())
+	}
 	mux.HandleFunc("PUT /api/titles/{id}/locks", s.setTitleLocks)
 	mux.HandleFunc("GET /api/libraries/{id}/titles", s.libraryTitles)
 	mux.HandleFunc("GET /api/libraries/{id}/browse", s.browseLibrary)

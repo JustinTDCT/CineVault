@@ -116,6 +116,7 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 			titles[i].Credits = nil
 		}
 	}
+	s.localTitles(titles)
 	writeJSON(w, http.StatusOK, titles)
 }
 
@@ -138,6 +139,7 @@ func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
 		t.Credits = nil
 	}
+	s.localTitle(&t)
 	writeJSON(w, http.StatusOK, t)
 }
 
@@ -205,6 +207,7 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 			page.Total += l.Count
 		}
 	}
+	s.localTitles(page.Titles)
 	writeJSON(w, http.StatusOK, page)
 }
 
@@ -225,6 +228,7 @@ func (s *Server) titleEpisodes(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list episodes", err)
 		return
 	}
+	s.localSeasons(seasons)
 	writeJSON(w, http.StatusOK, seasons)
 }
 

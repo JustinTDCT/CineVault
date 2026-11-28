@@ -3,6 +3,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -33,6 +36,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/transcode"
 	"github.com/JustinTDCT/CineVault/internal/webui"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
+	"github.com/JustinTDCT/CineVault/pkg/imagecache"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -130,6 +134,15 @@ func run(log *slog.Logger) error {
 		log.Info("cinevault cache", "url", cfg.CacheURL, "subscribed", false, "note", "no token in Settings or CINEVAULT_CACHE_TOKEN; titles are only shared with the cache, if sharing is on")
 	}
 
+	// Every picture pages show is downloaded once and served from here.
+	images, err := imageStore(database, filepath.Join(cfg.CacheDir, "images"), "CineVault/"+version, log)
+	if err != nil {
+		return fmt.Errorf("image store: %w", err)
+	}
+	warm := imageWarmer(database, images, log)
+	// Shortly after start, then whenever titles are matched.
+	time.AfterFunc(30*time.Second, warm)
+
 	var matchFn func(context.Context, int64) (match.Result, error)
 	// Fix Match (one title by hand) uses the same sources as the libraries.
 	fixer := match.Fixer{Store: database, Finders: map[string]match.Finder{}}
@@ -148,6 +161,8 @@ func run(log *slog.Logger) error {
 					c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 					defer cancel()
 					cache.LookupNew(c)
+					warm()
+					warm()
 				}()
 			}
 			return res, err
@@ -169,6 +184,7 @@ func run(log *slog.Logger) error {
 				c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 				defer cancel()
 				cache.LookupNew(c)
+				warm()
 			}()
 		}
 		return res, err
@@ -224,11 +240,13 @@ func run(log *slog.Logger) error {
 		Lookups:            lookups,
 		Fix:                fixer,
 		ArtStore:           database,
+		Images:             images,
 		Artwork:            art,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 			defer cancel()
 			cache.LookupNew(c)
+			warm()
 		},
 		UI: webui.Handler(),
 		Playback: &server.Playback{
@@ -334,3 +352,63 @@ func prepareTranscodeDir(dir string) error {
 }
 
 var sessionDirName = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// imageStore opens the image store; its signing key is kept in settings, so
+// local image URLs stay valid across restarts.
+func imageStore(database *db.DB, dir, agent string, log *slog.Logger) (*imagecache.Store, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var key string
+	ok, err := database.Setting(ctx, "images.secret", &key)
+	if err != nil {
+		return nil, err
+	}
+	secret, _ := base64.StdEncoding.DecodeString(key)
+	if !ok || len(secret) < 32 {
+		secret = make([]byte, 32)
+		if _, err := rand.Read(secret); err != nil {
+			return nil, err
+		}
+		if err := database.SaveSetting(ctx, "images.secret", base64.StdEncoding.EncodeToString(secret)); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	// A home server may use art from a LAN address a person entered.
+	return &imagecache.Store{Dir: dir, Secret: secret, Prefix: "/api/images/", UserAgent: agent, AllowPrivate: true, Log: log}, nil
+}
+
+// imageWarmer returns a function that downloads, in the background, every
+// title's art not stored yet, so it shows without the internet later. A
+// run already going is left to finish.
+func imageWarmer(database *db.DB, images *imagecache.Store, log *slog.Logger) func() {
+	var running sync.Mutex
+	return func() {
+		if !running.TryLock() {
+			return
+		}
+		go func() {
+			defer running.Unlock()
+			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+			defer cancel()
+			libs, err := database.Libraries(ctx)
+			if err != nil {
+				return
+			}
+			var urls []string
+			for _, l := range libs {
+				ts, err := database.LibraryTitles(ctx, l.ID)
+				if err != nil {
+					return
+				}
+				urls = append(urls, server.TitleImageURLs(ts)...)
+			}
+			if n := images.Warm(ctx, urls, 200*time.Millisecond); n > 0 {
+				size, files := images.Size()
+				log.Info("images stored", "new", n, "files", files, "mb", size>>20)
+			}
+		}()
+	}
+}

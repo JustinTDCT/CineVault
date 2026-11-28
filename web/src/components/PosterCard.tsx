@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Title } from "../api";
-import { coverUrl, editionListing, ownedEditions, showCounts, thumbUrl } from "../format";
+import { coverUrl, sized, editionListing, ownedEditions, showCounts, thumbUrl } from "../format";
 import { linkTo } from "../router";
 import { Icon } from "./Icon";
 import { useTitleMenu } from "./TitleMenu";
@@ -13,7 +13,8 @@ export function Poster({ title, size = "card" }: { title: Title; size?: "card" |
   const wide = title.media_type === "musicvideo";
   const square = title.media_type === "music" || title.media_type === "audiobook";
   const shape = wide ? " poster-wide" : square ? " poster-square" : "";
-  const src = artCandidates(title)[failed];
+  // Cards get a copy sized for them (sharp on high-density screens too).
+  const src = sized(artCandidates(title)[failed], size === "large" ? 780 : 500);
   if (src) {
     return (
       <img

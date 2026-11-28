@@ -96,6 +96,11 @@ func (s *Server) titleArt(w http.ResponseWriter, r *http.Request) {
 			resp.Options = opts
 		}
 	}
+	resp.Current = s.img(resp.Current)
+	for i := range resp.Options {
+		resp.Options[i].URL = s.img(resp.Options[i].URL)
+		resp.Options[i].ThumbURL = s.img(resp.Options[i].ThumbURL)
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -115,7 +120,7 @@ func (s *Server) setTitleArt(w http.ResponseWriter, r *http.Request) {
 	if !artKind(w, body.Kind) {
 		return
 	}
-	u := strings.TrimSpace(body.URL)
+	u := s.remoteArt(strings.TrimSpace(body.URL))
 	if !validArtURL(u) {
 		writeError(w, http.StatusBadRequest, "The image needs an http:// or https:// address")
 		return
