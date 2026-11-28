@@ -8,6 +8,7 @@ import { SetupPage } from "./pages/SetupPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AudioProvider } from "./components/AudioPlayer";
 import { Icon } from "./components/Icon";
+import { Toaster } from "./components/Toast";
 
 export function App() {
   const route = useRoute();
@@ -108,6 +109,7 @@ export function App() {
           ) : null}
 
         </main>
+        <Toaster />
       </div>
     </AudioProvider>
   );

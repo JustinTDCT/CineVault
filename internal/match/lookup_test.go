@@ -144,6 +144,26 @@ func (fakeFinder) Find(_ context.Context, it LookupItem) (Found, bool, error) {
 	return Found{}, false, nil
 }
 
+func (fakeFinder) Search(_ context.Context, it LookupItem) ([]Candidate, error) {
+	if it.Name == "Broken" {
+		return nil, errors.New("503")
+	}
+	return []Candidate{{ID: "a", Title: it.Name, Year: 1990}, {ID: "b", Title: it.Name + " (Deluxe)", Year: 2005}}, nil
+}
+
+func (f fakeFinder) Get(ctx context.Context, it LookupItem, id string) (Found, bool, error) {
+	cs, err := f.Search(ctx, it)
+	if err != nil {
+		return Found{}, false, err
+	}
+	for _, c := range cs {
+		if c.ID == id {
+			return Found{MBReleaseGroupID: id, Name: c.Title, Year: c.Year}, true, nil
+		}
+	}
+	return Found{}, false, nil
+}
+
 func TestLookupMatcher(t *testing.T) {
 	st := &fakeLookupStore{items: []LookupItem{
 		{ID: 1, Name: "Found", Artist: "A"}, {ID: 2, Name: "Missing", Artist: "A"},

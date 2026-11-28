@@ -104,22 +104,28 @@ func (m MusicVideoMatcher) match(ctx context.Context, libraryID int64, all bool)
 			}
 			continue
 		}
-		mm := MusicVideoMatch{RecordingID: rec.ID, Song: rec.Title, Artist: rec.Artist, Year: yearOf(rec.FirstReleaseDate)}
-		if album, ok := rec.Album(); ok {
-			mm.Album = album.Title
-			for _, d := range []string{album.GroupDate, album.Date} {
-				if y := yearOf(d); y > 0 {
-					mm.Year = y
-					break
-				}
-			}
-		}
-		if err := m.Store.SaveMusicVideoMatch(ctx, v.ID, mm); err != nil {
+		if err := m.Store.SaveMusicVideoMatch(ctx, v.ID, recordingMatch(rec)); err != nil {
 			return res, fmt.Errorf("save match for %s: %w", label, err)
 		}
 		res.Matched++
 	}
 	return res, nil
+}
+
+// recordingMatch is what matching a music video to a recording stores: the
+// song, artist and the album chosen by the album rule, with its year.
+func recordingMatch(rec musicbrainz.Recording) MusicVideoMatch {
+	mm := MusicVideoMatch{RecordingID: rec.ID, Song: rec.Title, Artist: rec.Artist, Year: yearOf(rec.FirstReleaseDate)}
+	if album, ok := rec.Album(); ok {
+		mm.Album = album.Title
+		for _, d := range []string{album.GroupDate, album.Date} {
+			if y := yearOf(d); y > 0 {
+				mm.Year = y
+				break
+			}
+		}
+	}
+	return mm
 }
 
 // PickRecording chooses the recording for a music video: a search result

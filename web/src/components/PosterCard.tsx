@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Title } from "../api";
 import { coverUrl, editionListing, ownedEditions, posterBadge, showCounts, thumbUrl } from "../format";
 import { linkTo } from "../router";
+import { Icon } from "./Icon";
+import { useTitleMenu } from "./TitleMenu";
 
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
   // Each candidate is tried in turn; one that fails to load is skipped.
@@ -48,6 +50,7 @@ export function PosterCard({
   progress,
   caption,
   href: hrefOverride,
+  onChanged,
 }: {
   title: Title;
   /** How far along, 0 to 1: drawn as a bar on the art ("Continue"). */
@@ -56,8 +59,12 @@ export function PosterCard({
   caption?: string;
   /** Where the card goes; the title page by default. */
   href?: string;
+  /** Gets the title as it is after a change made from its menu. */
+  onChanged?: (t: Title) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const menu = useTitleMenu(title, onChanged);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const href = hrefOverride ?? `/libraries/${title.library_id}/titles/${title.id}`;
   const badge = posterBadge(title);
   const owned = ownedEditions(title);
@@ -81,7 +88,18 @@ export function PosterCard({
           : String(title.year ?? "");
 
   return (
-    <article className="cv-card">
+    <article className={`cv-card${menu.open ? " is-menu-open" : ""}`} onContextMenu={menu.onContextMenu}>
+      <button
+        ref={moreButton}
+        type="button"
+        className="cv-card__more"
+        aria-label={`More for ${title.name}`}
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={() => moreButton.current && menu.openFrom(moreButton.current)}
+      >
+        <Icon name="more" />
+      </button>
       <a className={`cv-card__art${shape}`} {...linkTo(href)} aria-label={`${title.name}${title.year ? ` (${title.year})` : ""}`}>
         <Poster title={title} />
         {badge ? <span className="badge">{badge}</span> : null}
@@ -117,6 +135,7 @@ export function PosterCard({
           ) : null}
         </p>
       ) : null}
+      {menu.node}
     </article>
   );
 }

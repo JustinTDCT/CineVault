@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { api, type CastMember, type Edition, type Progress, type ReportField, type Title } from "../api";
 import { Poster } from "../components/PosterCard";
 import { TitleEditor } from "../components/TitleEditor";
+import { TitleMoreButton } from "../components/TitleMenu";
 import { Player, type PlayTarget } from "../components/Player";
 import {
   defaultEdition,
@@ -40,9 +41,13 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
 
   useEffect(() => {
     api
-      .titles(libraryId)
-      .then((all) => {
-        const t = all.find((x) => x.id === titleId) ?? null;
+      .title(titleId)
+      .catch((e: Error & { status?: number }) => {
+        if (e.status === 404) return null;
+        throw e;
+      })
+      .then((found) => {
+        const t = found && found.library_id === libraryId ? found : null;
         setTitle(t);
         setProgress(t?.progress);
         // Open on the edition being watched, else the default one.
@@ -171,7 +176,10 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             ) : null}
             <MatchNote title={title} />
             <CacheNote title={title} />
-            <TitleEditor key={`${title.id}-${reloads}`} title={title} onChanged={() => setReloads((n) => n + 1)} />
+            <div className="title-tools">
+              <TitleEditor key={`${title.id}-${reloads}`} title={title} onChanged={() => setReloads((n) => n + 1)} />
+              <TitleMoreButton title={title} onChanged={() => setReloads((n) => n + 1)} />
+            </div>
           </div>
         </div>
       </section>

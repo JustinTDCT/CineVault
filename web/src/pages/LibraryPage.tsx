@@ -126,6 +126,13 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
     return () => io.disconnect();
   }, [more, from, fetchPage, titles]);
 
+  // A change from a card's menu replaces that title where it is.
+  const changed = (t: Title) => {
+    const next = loaded.current.titles.map((x) => (x.id === t.id ? t : x));
+    loaded.current.titles = next;
+    setTitles(next);
+  };
+
   const pick = (letter: string) => {
     const next = letter === "#" || letter === from ? "" : letter;
     const url = next ? `${location.pathname}?from=${next}` : location.pathname;
@@ -200,7 +207,7 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
                 <h2 className="artist-name cv-section-title">{g.artist}</h2>
                 <div className={library?.media_type === "musicvideo" ? "cv-grid cv-grid--wide" : "cv-grid"}>
                   {g.titles.map((t) => (
-                    <PosterCard key={t.id} title={t} />
+                    <PosterCard key={t.id} title={t} onChanged={changed} />
                   ))}
                 </div>
               </section>
@@ -208,7 +215,7 @@ export function LibraryPage({ library, libraryId }: { library?: Library; library
           ) : (
             <div className="cv-grid">
               {titles.map((t) => (
-                <PosterCard key={t.id} title={t} />
+                <PosterCard key={t.id} title={t} onChanged={changed} />
               ))}
             </div>
           )}

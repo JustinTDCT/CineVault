@@ -67,6 +67,19 @@ func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, f
 	return titles, more, err
 }
 
+// Title returns one title with its editions and versions, or
+// catalog.ErrNotFound.
+func (d *DB) Title(ctx context.Context, id int64) (catalog.Title, error) {
+	ts, err := d.queryTitles(ctx, sqlTitlesByID, []int64{id})
+	if err != nil {
+		return catalog.Title{}, err
+	}
+	if len(ts) == 0 {
+		return catalog.Title{}, catalog.ErrNotFound
+	}
+	return ts[0], nil
+}
+
 // LibraryLetters counts a library's titles by first letter, # first. Like
 // LibraryTitles, it counts only titles with an edition.
 func (d *DB) LibraryLetters(ctx context.Context, libraryID int64, byArtist bool) ([]catalog.LetterCount, error) {

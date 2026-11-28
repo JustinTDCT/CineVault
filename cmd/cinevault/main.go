@@ -130,8 +130,12 @@ func run(log *slog.Logger) error {
 	}
 
 	var matchFn func(context.Context, int64) (match.Result, error)
+	// Fix Match (one title by hand) uses the same sources as the libraries.
+	fixer := match.Fixer{Store: database, Finders: map[string]match.Finder{}}
 	if cfg.TMDbToken != "" {
-		matcher := match.Matcher{Store: database, Source: tmdb.New(cfg.TMDbToken)}
+		tmdbClient := tmdb.New(cfg.TMDbToken)
+		fixer.TMDb = tmdbClient
+		matcher := match.Matcher{Store: database, Source: tmdbClient}
 		matchFn = func(ctx context.Context, libraryID int64) (match.Result, error) {
 			res, err := matcher.MatchLibrary(ctx, libraryID)
 			if err == nil {
@@ -153,6 +157,7 @@ func run(log *slog.Logger) error {
 	// the CineVault Cache its key for them (cache decision 11).
 	mbClient := &musicbrainz.Client{UserAgent: "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"}
 	mvMatcher := match.MusicVideoMatcher{Store: database, Source: mbClient}
+	fixer.MusicVideos = mbClient
 	lookupAfter := func(res match.Result, err error) (match.Result, error) {
 		if err == nil && res.Matched > 0 {
 			go func() {
@@ -175,6 +180,7 @@ func run(log *slog.Logger) error {
 	agent := "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"
 	lookups := map[string]server.Lookup{}
 	addLookup := func(mediaType string, f match.Finder) {
+		fixer.Finders[mediaType] = f
 		m := match.LookupMatcher{Store: database, Finder: f}
 		lookups[mediaType] = server.Lookup{
 			Match: func(ctx context.Context, id int64) (match.Result, error) {
@@ -209,7 +215,13 @@ func run(log *slog.Logger) error {
 		MatchMusicVideos:   matchMusicVideos,
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
-		UI:                 webui.Handler(),
+		Fix:                fixer,
+		AfterMatch: func() {
+			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			defer cancel()
+			cache.LookupNew(c)
+		},
+		UI: webui.Handler(),
 		Playback: &server.Playback{
 			Versions: database, Streamer: streamer,
 			Encoder: enc, EncoderOK: encOK, Note: note, MaxHeight: 1080,

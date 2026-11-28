@@ -119,6 +119,28 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, titles)
 }
 
+// getTitle is GET /api/titles/{id}: one title as library pages list it.
+func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "Bad title ID")
+		return
+	}
+	t, err := s.opt.Libraries.Title(r.Context(), id)
+	if errors.Is(err, catalog.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "No such title")
+		return
+	}
+	if err != nil {
+		s.internalError(w, "load the title", err)
+		return
+	}
+	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
+		t.Credits = nil
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
 // BrowsePage is GET /api/libraries/{id}/browse: a page of titles, with
 // the A–Z counts on the first page.
 type BrowsePage struct {

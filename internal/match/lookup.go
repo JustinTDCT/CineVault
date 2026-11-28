@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
@@ -65,6 +66,12 @@ type Finder interface {
 	NeedsArtist() bool
 	// Find returns the match, or false when the source has none.
 	Find(ctx context.Context, it LookupItem) (Found, bool, error)
+	// Search lists what the source has for a name (and artist or author),
+	// for a person to choose from (Fix Match), best first.
+	Search(ctx context.Context, it LookupItem) ([]Candidate, error)
+	// Get returns the match for the candidate with this ID, from the same
+	// search, or false when the search no longer has it.
+	Get(ctx context.Context, it LookupItem, id string) (Found, bool, error)
 }
 
 // LookupMatcher matches a library's titles with a Finder.
@@ -206,7 +213,12 @@ func (f AlbumFinder) Find(ctx context.Context, it LookupItem) (Found, bool, erro
 	if !ok {
 		return Found{}, false, nil
 	}
+	return f.found(ctx, g)
+}
+
+func (f AlbumFinder) found(ctx context.Context, g musicbrainz.ReleaseGroup) (Found, bool, error) {
 	out := Found{MBReleaseGroupID: g.ID, Name: g.Title, Artist: g.Artist, Year: yearOf(g.FirstReleaseDate)}
+	var err error
 	if out.Genres, err = f.MB.ReleaseGroupGenres(ctx, g.ID, 4); err != nil {
 		return Found{}, false, err
 	}
@@ -214,6 +226,39 @@ func (f AlbumFinder) Find(ctx context.Context, it LookupItem) (Found, bool, erro
 		return Found{}, false, err
 	}
 	return out, true, nil
+}
+
+func (f AlbumFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, error) {
+	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	if err != nil {
+		return nil, err
+	}
+	out := []Candidate{}
+	for _, g := range groups {
+		if g.ID == "" {
+			continue
+		}
+		kind := g.PrimaryType
+		if len(g.SecondaryTypes) > 0 {
+			kind = strings.TrimSpace(kind + " · " + strings.Join(g.SecondaryTypes, ", "))
+		}
+		out = append(out, Candidate{ID: g.ID, Title: g.Title, Subtitle: joinNonEmpty(" · ", g.Artist, kind),
+			Year: yearOf(g.FirstReleaseDate), PosterURL: "https://coverartarchive.org/release-group/" + g.ID + "/front-250"})
+	}
+	return out, nil
+}
+
+func (f AlbumFinder) Get(ctx context.Context, it LookupItem, id string) (Found, bool, error) {
+	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	if err != nil {
+		return Found{}, false, err
+	}
+	for _, g := range groups {
+		if g.ID == id {
+			return f.found(ctx, g)
+		}
+	}
+	return Found{}, false, nil
 }
 
 // PickReleaseGroup chooses an album's release group: a search result
@@ -300,16 +345,58 @@ func (f BookFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error
 	if !ok {
 		return Found{}, false, nil
 	}
+	return f.found(ctx, w)
+}
+
+func (f BookFinder) found(ctx context.Context, w openlibrary.Work) (Found, bool, error) {
 	d, err := f.OL.WorkDetails(ctx, w.ID)
 	if err != nil {
 		return Found{}, false, err
 	}
+	return Found{OLWorkID: w.ID, Name: w.Title, Artist: bookAuthors(w), Year: w.FirstPublishYear,
+		Overview: d.Description, Genres: openlibrary.Genres(d.Subjects, 4), CoverURL: w.CoverURL()}, true, nil
+}
+
+// bookAuthors names a work's first two authors: "J.R.R. Tolkien & Christopher Tolkien".
+func bookAuthors(w openlibrary.Work) string {
 	authors := w.Authors
 	if len(authors) > 2 {
 		authors = authors[:2]
 	}
-	return Found{OLWorkID: w.ID, Name: w.Title, Artist: strings.Join(authors, " & "), Year: w.FirstPublishYear,
-		Overview: d.Description, Genres: openlibrary.Genres(d.Subjects, 4), CoverURL: w.CoverURL()}, true, nil
+	return strings.Join(authors, " & ")
+}
+
+func (f BookFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, error) {
+	works, err := f.OL.Search(ctx, it.Name, it.Artist)
+	if err != nil {
+		return nil, err
+	}
+	out := []Candidate{}
+	for _, w := range works {
+		if w.ID == "" {
+			continue
+		}
+		note := ""
+		if w.EditionCount > 0 {
+			note = fmt.Sprintf("%d editions", w.EditionCount)
+		}
+		out = append(out, Candidate{ID: w.ID, Title: w.Title, Subtitle: joinNonEmpty(" · ", bookAuthors(w), note),
+			Year: w.FirstPublishYear, PosterURL: w.CoverURL()})
+	}
+	return out, nil
+}
+
+func (f BookFinder) Get(ctx context.Context, it LookupItem, id string) (Found, bool, error) {
+	works, err := f.OL.Search(ctx, it.Name, it.Artist)
+	if err != nil {
+		return Found{}, false, err
+	}
+	for _, w := range works {
+		if w.ID == id {
+			return f.found(ctx, w)
+		}
+	}
+	return Found{}, false, nil
 }
 
 // PickWork chooses a book's work: the same title (subtitles aside) by an
@@ -372,12 +459,53 @@ func (f ComicFinder) Find(ctx context.Context, it LookupItem) (Found, bool, erro
 	if !ok {
 		return Found{}, false, nil
 	}
+	return volumeFound(v), true, nil
+}
+
+func volumeFound(v comicvine.Volume) Found {
 	overview := v.Description
 	if overview == "" {
 		overview = v.Deck
 	}
 	return Found{ComicVineID: v.ID, Name: v.Name, Year: v.StartYear, Publisher: v.Publisher, Overview: overview,
-		CoverURL: v.ImageURL}, true, nil
+		CoverURL: v.ImageURL}
+}
+
+func (f ComicFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, error) {
+	vols, err := f.CV.SearchVolumes(ctx, it.Name)
+	if err != nil {
+		return nil, err
+	}
+	out := []Candidate{}
+	for _, v := range vols {
+		if v.ID <= 0 {
+			continue
+		}
+		issues := ""
+		if v.IssueCount > 0 {
+			issues = fmt.Sprintf("%d issues", v.IssueCount)
+		}
+		overview := v.Deck
+		if overview == "" {
+			overview = v.Description
+		}
+		out = append(out, Candidate{ID: strconv.Itoa(v.ID), Title: v.Name, Subtitle: joinNonEmpty(" · ", v.Publisher, issues),
+			Year: v.StartYear, Overview: overview, PosterURL: v.ImageURL})
+	}
+	return out, nil
+}
+
+func (f ComicFinder) Get(ctx context.Context, it LookupItem, id string) (Found, bool, error) {
+	vols, err := f.CV.SearchVolumes(ctx, it.Name)
+	if err != nil {
+		return Found{}, false, err
+	}
+	for _, v := range vols {
+		if strconv.Itoa(v.ID) == id {
+			return volumeFound(v), true, nil
+		}
+	}
+	return Found{}, false, nil
 }
 
 // reVolumeSuffix is a trailing "- Book One", ": Vol. 2", "Volume 3" or

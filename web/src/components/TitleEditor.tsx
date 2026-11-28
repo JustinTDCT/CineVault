@@ -47,8 +47,24 @@ export function editFromDraft(t: Title, d: Draft): TitleEdit {
 }
 
 /** "Edit details" and the title's locks, under its description. */
-export function TitleEditor({ title, onChanged }: { title: Title; onChanged: () => void }) {
-  const [editing, setEditing] = useState(false);
+export function TitleEditor({
+  title,
+  onChanged,
+  startEditing = false,
+  onDone,
+}: {
+  title: Title;
+  onChanged: () => void;
+  /** Open straight on the form (the card menu's Edit). */
+  startEditing?: boolean;
+  /** Called when the form is saved or cancelled. */
+  onDone?: () => void;
+}) {
+  const [editing, setEditingState] = useState(startEditing);
+  const setEditing = (on: boolean) => {
+    setEditingState(on);
+    if (!on) onDone?.();
+  };
   const [draft, setDraft] = useState<Draft>(() => draftOf(title));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

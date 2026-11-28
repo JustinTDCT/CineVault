@@ -346,6 +346,28 @@ export interface BrowsePage {
   total: number;
 }
 
+/** A search result Fix Match can match a title to. */
+export interface MatchCandidate {
+  id: string;
+  title: string;
+  subtitle?: string;
+  year?: number;
+  overview?: string;
+  poster_url?: string;
+  /** The title's present match. */
+  current?: boolean;
+}
+
+/** GET /api/titles/{id}/match: a search of the title's source. */
+export interface MatchSearch {
+  source: string;
+  name: string;
+  artist: string;
+  year: number;
+  locked: boolean;
+  candidates: MatchCandidate[];
+}
+
 export const api = {
   libraries: () => request<Library[]>("GET", "/api/libraries"),
   createLibrary: (name: string, mediaType: MediaType, paths: string[]) =>
@@ -384,6 +406,14 @@ export const api = {
   saveCacheToken: (token: string) => request<{ note: string }>("PUT", "/api/cache/token", { token }),
   clearCacheToken: () => request<null>("DELETE", "/api/cache/token"),
   health: () => request<Health>("GET", "/api/health"),
+  title: (titleId: number) => request<Title>("GET", `/api/titles/${titleId}`),
+  /** Fix Match: search the title's source; without a query, by the title's own name. */
+  matchSearch: (titleId: number, q?: { name: string; artist: string; year: string }) =>
+    request<MatchSearch>("GET", `/api/titles/${titleId}/match${q ? `?${new URLSearchParams(q)}` : ""}`),
+  applyMatch: (titleId: number, id: string, q: { name: string; artist: string; year: number }) =>
+    request<null>("POST", `/api/titles/${titleId}/match`, { id, ...q }),
+  /** Match one title again automatically (Refresh metadata). */
+  refreshMatch: (titleId: number) => request<MatchResult>("POST", `/api/titles/${titleId}/refresh`),
   editTitle: (titleId: number, e: TitleEdit) => request<null>("PATCH", `/api/titles/${titleId}`, e),
   setLocks: (titleId: number, l: TitleLocks) => request<TitleLocks>("PUT", `/api/titles/${titleId}/locks`, l),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>

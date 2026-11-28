@@ -3,14 +3,21 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JustinTDCT/CineVault/internal/match"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
 )
 
-// The DB is the matcher's store.
-var _ match.Store = (*DB)(nil)
+// The DB is the matcher's store, and Fix Match's.
+var (
+	_ match.Store    = (*DB)(nil)
+	_ match.FixStore = (*DB)(nil)
+)
 
 // TitlesToMatch implements match.Store.
 func (d *DB) TitlesToMatch(ctx context.Context, libraryID int64) ([]match.Title, error) {
@@ -36,12 +43,61 @@ func (d *DB) SaveMatch(ctx context.Context, titleID int64, m tmdb.Movie) error {
 	if m.Collection != nil {
 		collectionID, collectionName = m.Collection.ID, m.Collection.Name
 	}
-	_, err := d.Pool.Exec(ctx, sqlSaveMatch,
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// Matched to another TMDb ID before (Fix Match): what the cache said
+	// about the old one's editions doesn't apply, and editions it added that
+	// have no files go.
+	var rekeyed bool
+	if err := tx.QueryRow(ctx, `SELECT tmdb_id IS NOT NULL AND tmdb_id IS DISTINCT FROM $2 FROM titles WHERE id = $1`, titleID, m.ID).Scan(&rekeyed); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, sqlSaveMatch,
 		titleID, m.ID, m.IMDbID, m.Title, scan.SortName(m.Title), m.OriginalTitle,
 		m.Overview, m.Tagline, m.ReleaseDate, m.Year(), m.Runtime,
 		m.PosterPath, m.BackdropPath, m.GenreNames(), m.VoteAverage,
-		collectionID, collectionName, castJSON(m.Credits), m.Credits.Directors())
-	return err
+		collectionID, collectionName, castJSON(m.Credits), m.Credits.Directors()); err != nil {
+		return err
+	}
+	if rekeyed {
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM editions e WHERE e.title_id = $1 AND e.from_cache
+			  AND NOT EXISTS (SELECT 1 FROM versions v WHERE v.edition_id = e.id)`, titleID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE editions SET cache_display_name = NULL, cache_runtime_min = NULL, cache_runtime_sources = NULL,
+			       cache_difference_short = NULL, cache_difference_full = NULL, cache_confidence = NULL, cache_status = NULL,
+			       from_cache = false
+			WHERE title_id = $1`, titleID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+// FixTitle implements match.FixStore: a title by ID, by the name, artist and
+// year it shows, with the source ID it's matched to now.
+func (d *DB) FixTitle(ctx context.Context, id int64) (match.FixTitle, error) {
+	var t match.FixTitle
+	err := d.Pool.QueryRow(ctx, `
+		SELECT id, library_id, media_type, name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0),
+		       COALESCE(CASE media_type
+		         WHEN 'musicvideo' THEN mb_recording_id
+		         WHEN 'music' THEN mb_release_group_id
+		         WHEN 'book' THEN ol_work_id
+		         WHEN 'audiobook' THEN ol_work_id
+		         WHEN 'comic' THEN comicvine_id::text
+		         ELSE tmdb_id::text END, ''),
+		       '*' = ANY(locked_fields)
+		FROM titles WHERE id = $1`, id).Scan(&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.Artist, &t.Year, &t.MatchID, &t.Locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, fmt.Errorf("title %d: %w", id, match.ErrNoTitle)
+	}
+	return t, err
 }
 
 // storedCast is a cast member as kept in titles.cast_members.

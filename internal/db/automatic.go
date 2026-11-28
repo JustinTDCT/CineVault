@@ -48,8 +48,14 @@ var sqlSaveCredits = automaticUpdate([]set{
 	{"directors", "directors", "$3::text[]"},
 })
 
-// sqlSaveMatch stores a TMDb match. The year stays as read from files, so
-// later scans still find the title; TMDb's full date is in release_date.
+// sqlNewTMDb is true while saving a TMDb match for a title matched to
+// another TMDb ID before (Fix Match): a new cache key, so the cache state
+// starts over, and the year is the new match's.
+const sqlNewTMDb = `(t.tmdb_id IS NOT NULL AND t.tmdb_id IS DISTINCT FROM $2)`
+
+// sqlSaveMatch stores a TMDb match. The year a first match finds only fills
+// a gap (TMDb's full date is in release_date); a different match brings its
+// own year. Scans find titles by their files' year, which never changes.
 var sqlSaveMatch = automaticUpdate([]set{
 	{"name", "name", "$4"},
 	{"sort_name", "name", "$5"},
@@ -57,7 +63,7 @@ var sqlSaveMatch = automaticUpdate([]set{
 	{"overview", "overview", "NULLIF($7, '')"},
 	{"tagline", "tagline", "NULLIF($8, '')"},
 	{"release_date", "release_date", "NULLIF($9::text, '')::date"},
-	{"year", "year", "COALESCE(t.year, NULLIF($10::integer, 0))"},
+	{"year", "year", "CASE WHEN " + sqlNewTMDb + " THEN COALESCE(NULLIF($10::integer, 0), t.year) ELSE COALESCE(t.year, NULLIF($10::integer, 0)) END"},
 	{"runtime_minutes", "runtime", "NULLIF($11::integer, 0)"},
 	{"poster_path", "poster", "NULLIF($12, '')"},
 	{"backdrop_path", "backdrop", "NULLIF($13, '')"},
@@ -69,4 +75,12 @@ var sqlSaveMatch = automaticUpdate([]set{
 	{"directors", "directors", "$19::text[]"},
 },
 	"tmdb_id = $2", "imdb_id = NULLIF($3, '')",
-	"match_status = 'matched'", "match_error = NULL", "matched_at = now()")
+	"match_status = 'matched'", "match_error = NULL", "matched_at = now()",
+	"cache_state = CASE WHEN "+sqlNewTMDb+" THEN 'none' ELSE cache_state END",
+	"cache_version = CASE WHEN "+sqlNewTMDb+" THEN 0 ELSE cache_version END",
+	"cache_checked_at = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_checked_at END",
+	"cache_retry_at = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_retry_at END",
+	"cache_error = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_error END",
+	"cache_withdrawn = CASE WHEN "+sqlNewTMDb+" THEN false ELSE cache_withdrawn END",
+	"cache_sources = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_sources END",
+	"contributed_hash = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE contributed_hash END")

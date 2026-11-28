@@ -64,6 +64,11 @@ type Options struct {
 	// Lookups match the other media types: "music" (MusicBrainz), "book" and
 	// "audiobook" (Open Library), "comic" (Comic Vine, only with a key).
 	Lookups map[string]Lookup
+	// Fix searches and fixes one title's match by hand; nil turns it off.
+	// AfterMatch runs (in the background) after a title's match changed, so
+	// the cache can look it up.
+	Fix        TitleMatcher
+	AfterMatch func()
 	// IsDir checks that a library folder exists; defaults to os.Stat.
 	IsDir func(path string) bool
 	// UI serves the web app for every other GET request; nil for none.
@@ -87,6 +92,8 @@ type LibraryStore interface {
 	// whether more follow; LibraryLetters counts its titles by letter.
 	BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error)
 	LibraryLetters(ctx context.Context, libraryID int64, byArtist bool) ([]catalog.LetterCount, error)
+	// Title returns one title, or catalog.ErrNotFound.
+	Title(ctx context.Context, id int64) (catalog.Title, error)
 	// TitleEpisodes returns a show's seasons and episodes, or catalog.ErrNotFound.
 	TitleEpisodes(ctx context.Context, titleID int64) ([]catalog.Season, error)
 	// AlbumTracks returns an album's tracks per edition, or catalog.ErrNotFound.
@@ -140,6 +147,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/libraries", s.createLibrary)
 	mux.HandleFunc("PATCH /api/libraries/{id}", s.updateLibrary)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)
+	mux.HandleFunc("GET /api/titles/{id}", s.getTitle)
+	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
+	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
+	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)
 	mux.HandleFunc("PUT /api/titles/{id}/locks", s.setTitleLocks)
 	mux.HandleFunc("GET /api/libraries/{id}/titles", s.libraryTitles)
 	mux.HandleFunc("GET /api/libraries/{id}/browse", s.browseLibrary)

@@ -30,6 +30,10 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
     };
   }, [libraries]);
 
+  // A change from a card's menu updates that title in every row.
+  const changed = (t: Title) =>
+    setTitles((cur) => ({ ...cur, [t.library_id]: (cur[t.library_id] ?? []).map((x) => (x.id === t.id ? t : x)) }));
+
   const all = useMemo(() => Object.values(titles).flat(), [titles]);
   const spots = useMemo(() => spotlightTitles(all), [all]);
   const continuing = useMemo(() => continueTitles(all), [all]);
@@ -62,6 +66,7 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
                 progress={progressFraction(t)}
                 caption={progressCaption(t)}
                 href={`/libraries/${t.library_id}/titles/${t.id}${t.media_type === "movie" || t.media_type === "tv" ? "?play=1" : ""}`}
+                onChanged={changed}
               />
             ))}
           </div>
@@ -75,7 +80,7 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
           </div>
           <div className="cv-row cv-row--posters">
             {recent.map((t) => (
-              <PosterCard key={t.id} title={t} caption={libraryName(libraries, t.library_id)} />
+              <PosterCard key={t.id} title={t} caption={libraryName(libraries, t.library_id)} onChanged={changed} />
             ))}
           </div>
         </section>
@@ -94,7 +99,7 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
             </div>
             <div className={l.media_type === "musicvideo" ? "cv-row cv-row--stills" : "cv-row cv-row--posters"}>
               {ts.slice(0, l.media_type === "musicvideo" ? 4 : ROW_LENGTH).map((t) => (
-                <PosterCard key={t.id} title={t} />
+                <PosterCard key={t.id} title={t} onChanged={changed} />
               ))}
             </div>
           </section>

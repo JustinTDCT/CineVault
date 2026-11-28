@@ -56,6 +56,14 @@ func (f *fakeLibraries) BrowseTitles(ctx context.Context, id int64, byArtist boo
 	return ts, true, nil
 }
 
+func (f *fakeLibraries) Title(ctx context.Context, id int64) (catalog.Title, error) {
+	if id != 1 {
+		return catalog.Title{}, catalog.ErrNotFound
+	}
+	ts, _ := f.LibraryTitles(ctx, 1)
+	return ts[0], nil
+}
+
 func (f *fakeLibraries) LibraryLetters(_ context.Context, id int64, byArtist bool) ([]catalog.LetterCount, error) {
 	return []catalog.LetterCount{{Letter: "#", Count: 2}, {Letter: "A", Count: 40}}, nil
 }
@@ -249,6 +257,14 @@ func TestBrowseLibrary(t *testing.T) {
 	}
 	if code, _ := send(t, s, "GET", "/api/libraries/99/browse", ""); code != http.StatusNotFound {
 		t.Errorf("no such library: %d", code)
+	}
+	if code, body := send(t, s, "GET", "/api/titles/1", ""); code != http.StatusOK || !strings.Contains(body, `"Alien"`) || strings.Contains(body, "Take On Me") {
+		t.Errorf("one title: %d %s", code, body)
+	}
+	for path, want := range map[string]int{"/api/titles/2": http.StatusNotFound, "/api/titles/x": http.StatusBadRequest} {
+		if code, _ := send(t, s, "GET", path, ""); code != want {
+			t.Errorf("%s: %d", path, code)
+		}
 	}
 }
 

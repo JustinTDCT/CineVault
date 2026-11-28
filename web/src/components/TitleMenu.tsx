@@ -1,0 +1,265 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { api, type Title } from "../api";
+import { matchSource } from "../format";
+import { navigate } from "../router";
+import { Dialog, portalRoot } from "./Dialog";
+import { FixMatchDialog } from "./FixMatch";
+import { TitleEditor } from "./TitleEditor";
+import { toast } from "./Toast";
+
+/** One line of a title's menu. Items marked soon are shown, dimmed, for
+ *  features that aren't built yet. */
+export type MenuItem =
+  | { kind: "item"; id: string; label: string; soon?: boolean; danger?: boolean; run?: () => void }
+  | { kind: "divider"; id: string };
+
+const soon = (id: string, label: string): MenuItem => ({ kind: "item", id, label, soon: true });
+
+/**
+ * The actions on a title, as Plex lists them on a right-click: playing and
+ * queueing first, then fixing its information, then its history and info.
+ * Built ones run; the rest are placeholders.
+ */
+export function titleMenuItems(
+  t: Title,
+  act: { play: () => void; open: () => void; refresh: () => void; fixMatch: () => void; edit: () => void; lock: () => void; report: () => void },
+  opts: { onTitlePage?: boolean } = {},
+): MenuItem[] {
+  const video = ["movie", "tv", "musicvideo"].includes(t.media_type);
+  const source = matchSource(t.media_type);
+  const items: MenuItem[] = [];
+  const item = (id: string, label: string, run: () => void): MenuItem => ({ kind: "item", id, label, run });
+
+  if (!opts.onTitlePage) items.push(item("play", t.media_type === "movie" ? "Play" : "Open", t.media_type === "movie" ? act.play : act.open));
+  items.push(soon("watchlist", "Add to watchlist"), soon("play-next", "Play next"), soon("queue", "Add to queue"));
+  if (t.media_type === "movie" || t.media_type === "tv") items.push(soon("trailer", "Play trailer"));
+  items.push(soon("share", "Share…"));
+
+  items.push({ kind: "divider", id: "d1" });
+  items.push(soon("watched", video ? "Mark as watched" : "Mark as finished"));
+  if (source) {
+    items.push(item("refresh", t.match_status === "matched" ? "Match again" : "Match", act.refresh));
+    items.push(item("fix", "Fix match…", act.fixMatch));
+    items.push(soon("unmatch", "Unmatch"));
+  }
+  items.push(item("edit", "Edit…", act.edit));
+  items.push(item("lock", t.locked ? "Unlock" : "Lock", act.lock));
+  if (video) items.push(soon("analyze", "Analyze"), soon("optimize", "Optimize…"));
+  items.push(soon("download", "Download file"));
+  items.push({ kind: "item", id: "delete", label: "Delete…", soon: true, danger: true });
+
+  items.push({ kind: "divider", id: "d2" });
+  items.push(soon("history", "View play history"));
+  if (t.cache_state === "cached") items.push(item("report", "Report a mistake…", act.report));
+  if (!opts.onTitlePage) items.push(item("info", "Get info", act.open));
+  return items;
+}
+
+/**
+ * useTitleMenu gives a title a menu: right-click it (onContextMenu) or open
+ * it from a button (openFrom). Its dialogs (Fix match, Edit) come with it.
+ * onChanged gets the title as it is after a change.
+ */
+export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean } = {}) {
+  const [at, setAt] = useState<MenuAt | null>(null);
+  const [dialog, setDialog] = useState<"fix" | "edit" | null>(null);
+  const href = `/libraries/${title.library_id}/titles/${title.id}`;
+
+  const reload = async () => {
+    try {
+      onChanged?.(await api.title(title.id));
+    } catch {
+      // The page shows what it had; the next load corrects it.
+    }
+  };
+
+  const act = {
+    play: () => navigate(`${href}?play=1`),
+    open: () => navigate(href),
+    report: () => navigate(href),
+    fixMatch: () => setDialog("fix"),
+    edit: () => setDialog("edit"),
+    refresh: async () => {
+      toast(`Matching ${title.name} with ${matchSource(title.media_type)}…`);
+      try {
+        const r = await api.refreshMatch(title.id);
+        if (r.error) toast(`Matching ${title.name} failed: ${r.error}`, true);
+        else if (r.matched) toast(`${title.name} is matched again.`);
+        else toast(`${r.messages[0] ?? "No match"}. It keeps its match; try Fix match.`, true);
+        await reload();
+      } catch (e) {
+        toast((e as Error).message, true);
+      }
+    },
+    lock: async () => {
+      try {
+        await api.setLocks(title.id, { locked: !title.locked, fields: title.locked_fields ?? [] });
+        toast(title.locked ? `${title.name} is unlocked.` : `${title.name} is locked: nothing changes it automatically.`);
+        await reload();
+      } catch (e) {
+        toast((e as Error).message, true);
+      }
+    },
+  };
+
+  const items = titleMenuItems(title, act, opts);
+
+  return {
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      setAt({ x: e.clientX, y: e.clientY });
+    },
+    openFrom: (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      // Below the button, or above it when there's no room below.
+      setAt({ x: r.left, y: r.bottom + 4, above: r.top - 4 });
+    },
+    open: at !== null,
+    node: (
+      <>
+        {at ? <Menu items={items} at={at} label={`Actions for ${title.name}`} onClose={() => setAt(null)} /> : null}
+        {dialog === "fix" ? <FixMatchDialog title={title} onClose={() => setDialog(null)} onMatched={reload} /> : null}
+        {dialog === "edit" ? (
+          <Dialog title={`Edit ${title.name}`} onClose={() => setDialog(null)}>
+            <TitleEditor
+              title={title}
+              startEditing
+              onDone={() => setDialog(null)}
+              onChanged={() => {
+                toast(`${title.name} is saved. The fields you changed are kept as you set them.`);
+                reload();
+              }}
+            />
+          </Dialog>
+        ) : null}
+      </>
+    ),
+  };
+}
+
+/** Where a menu opens: a point, and for a button the edge above it. */
+type MenuAt = { x: number; y: number; above?: number };
+
+/** A context menu at a point, kept inside the window. */
+export function Menu({ items, at, label, onClose }: { items: MenuItem[]; at: MenuAt; label: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; maxHeight?: number }>(at);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = Math.max(8, Math.min(at.x, window.innerWidth - r.width - 8));
+    const below = window.innerHeight - 8 - at.y;
+    if (at.above === undefined) {
+      // A right-click: below the pointer, moved up as far as it needs.
+      setPos({ x, y: r.height > below ? Math.max(8, window.innerHeight - 8 - r.height) : at.y });
+    } else {
+      // From a button: never over it. Below if it fits, else above if it
+      // fits, else the roomier side, scrolling.
+      const above = at.above - 8;
+      if (r.height <= below) setPos({ x, y: at.y });
+      else if (r.height <= above) setPos({ x, y: at.above - r.height });
+      else if (below >= above) setPos({ x, y: at.y, maxHeight: below });
+      else setPos({ x, y: 8, maxHeight: above });
+    }
+    el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
+  }, [at]);
+
+  useEffect(() => {
+    const close = (e: Event) => {
+      if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
+      if (e.type === "mousedown" && box.current?.contains(e.target as Node)) return;
+      onClose();
+    };
+    document.addEventListener("mousedown", close, true);
+    document.addEventListener("keydown", close, true);
+    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("blur", onClose);
+    return () => {
+      document.removeEventListener("mousedown", close, true);
+      document.removeEventListener("keydown", close, true);
+      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("blur", onClose);
+    };
+  }, [onClose]);
+
+  const onKey = (e: ReactKeyboardEvent) => {
+    const all = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      all[(n + all.length) % all.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Tab") onClose();
+  };
+
+  return createPortal(
+    <div
+      ref={box}
+      className="cv-menu"
+      role="menu"
+      aria-label={label}
+      style={{ left: pos.x, top: pos.y, maxHeight: pos.maxHeight }}
+      onKeyDown={onKey}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {items.map((it) =>
+        it.kind === "divider" ? (
+          <div key={it.id} className="cv-menu__divider" role="separator" />
+        ) : (
+          <button
+            key={it.id}
+            type="button"
+            role="menuitem"
+            className={`cv-menu__item${it.danger ? " is-danger" : ""}${it.soon ? " is-soon" : ""}`}
+            aria-disabled={it.soon || undefined}
+            tabIndex={-1}
+            title={it.soon ? "Not built yet" : undefined}
+            onClick={() => {
+              if (it.soon) {
+                toast(`${it.label.replace(/…$/, "")} isn't built yet.`);
+                onClose();
+                return;
+              }
+              onClose();
+              it.run?.();
+            }}
+          >
+            <span>{it.label}</span>
+            {it.soon ? <span className="cv-menu__soon">Soon</span> : null}
+          </button>
+        ),
+      )}
+    </div>,
+    portalRoot(),
+  );
+}
+
+/** A "More" button that opens a title's menu, for its own page. */
+export function TitleMoreButton({ title, onChanged }: { title: Title; onChanged: (t: Title) => void }) {
+  const menu = useTitleMenu(title, onChanged, { onTitlePage: true });
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="cv-btn cv-btn--small"
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={() => button.current && menu.openFrom(button.current)}
+      >
+        More…
+      </button>
+      {menu.node}
+    </>
+  );
+}

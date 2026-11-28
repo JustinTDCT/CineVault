@@ -56,6 +56,8 @@ type SearchResult struct {
 	OriginalTitle string  `json:"original_title"`
 	ReleaseDate   string  `json:"release_date"` // "1979-05-25", may be empty
 	Popularity    float64 `json:"popularity"`
+	Overview      string  `json:"overview"`
+	PosterPath    string  `json:"poster_path"`
 }
 
 // Year returns the release year, or 0.

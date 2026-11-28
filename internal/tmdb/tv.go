@@ -102,6 +102,8 @@ func (c *Client) SearchTV(ctx context.Context, query string, year int) ([]Search
 			OriginalName string  `json:"original_name"`
 			FirstAirDate string  `json:"first_air_date"`
 			Popularity   float64 `json:"popularity"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
 		} `json:"results"`
 	}
 	if err := c.get(ctx, "/search/tv", q, &out); err != nil {
@@ -109,7 +111,8 @@ func (c *Client) SearchTV(ctx context.Context, query string, year int) ([]Search
 	}
 	res := make([]SearchResult, 0, len(out.Results))
 	for _, r := range out.Results {
-		res = append(res, SearchResult{ID: r.ID, Title: r.Name, OriginalTitle: r.OriginalName, ReleaseDate: r.FirstAirDate, Popularity: r.Popularity})
+		res = append(res, SearchResult{ID: r.ID, Title: r.Name, OriginalTitle: r.OriginalName, ReleaseDate: r.FirstAirDate, Popularity: r.Popularity,
+			Overview: r.Overview, PosterPath: r.PosterPath})
 	}
 	return res, nil
 }
