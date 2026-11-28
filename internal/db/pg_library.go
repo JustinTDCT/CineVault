@@ -69,7 +69,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 	defer rows.Close()
 
 	out := []catalog.Title{}
-	var coverURL string
+	var coverURL, posterOverride, backdropOverride string
 	var preferLocal bool
 	for rows.Next() {
 		var t catalog.Title
@@ -99,6 +99,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.MBID, &t.Album, &t.AlbumYear, &creditsJSON,
 			&t.LockedFields, &t.Publisher, &coverURL, &preferLocal,
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
+			&posterOverride, &backdropOverride,
 		); err != nil {
 			return nil, err
 		}
@@ -108,7 +109,10 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			if t.Genres == nil {
 				t.Genres = []string{}
 			}
-			if t.PosterPath != "" {
+			if posterOverride != "" {
+				// Art a person chose wins over everything.
+				t.PosterURL, t.PosterCustom = posterOverride, true
+			} else if t.PosterPath != "" {
 				t.PosterURL = tmdb.ImageBaseURL + "w500" + t.PosterPath
 			} else if coverURL != "" && !(preferLocal && t.CoverVersionID != 0) {
 				// Art a lookup found; a library that prefers its files keeps
@@ -116,7 +120,9 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 				t.PosterURL = coverURL
 			}
 			t.LockedFields, t.Locked = splitLocks(t.LockedFields)
-			if t.BackdropPath != "" {
+			if backdropOverride != "" {
+				t.BackdropURL, t.BackdropCustom = backdropOverride, true
+			} else if t.BackdropPath != "" {
 				t.BackdropURL = tmdb.ImageBaseURL + "w1280" + t.BackdropPath
 			}
 			t.Cast = castMembers(castJSON)

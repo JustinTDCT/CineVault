@@ -18,7 +18,7 @@ func browseKey(byArtist bool) string {
 	if byArtist {
 		return `lower(COALESCE(NULLIF(t.artist, ''), 'unknown artist'))`
 	}
-	return `t.sort_name`
+	return `lower(t.sort_name)`
 }
 
 func browseLetter(key string) string {
@@ -37,7 +37,7 @@ func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, f
 		SELECT t.id FROM titles t
 		WHERE t.library_id = $1 AND %[1]s >= $2
 		  AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)
-		ORDER BY %[1]s = '#' DESC, %[1]s, %[2]s, t.sort_name, t.year NULLS LAST, t.id
+		ORDER BY %[1]s = '#' DESC, %[1]s, %[2]s, lower(t.sort_name), t.year NULLS LAST, t.id
 		OFFSET $3 LIMIT $4`, letter, key)
 	rows, err := d.Pool.Query(ctx, sql, libraryID, from, offset, limit+1)
 	if err != nil {

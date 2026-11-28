@@ -39,6 +39,12 @@ func (s *Server) editTitle(w http.ResponseWriter, r *http.Request) {
 	case e.Overview != nil && len(*e.Overview) > 20000:
 		writeError(w, http.StatusBadRequest, "The description is too long")
 		return
+	case (e.SortName != nil && len(*e.SortName) > 500) || (e.OriginalTitle != nil && len(*e.OriginalTitle) > 500) || (e.Tagline != nil && len(*e.Tagline) > 1000):
+		writeError(w, http.StatusBadRequest, "That's too long")
+		return
+	case e.Directors != nil && len(*e.Directors) > 50, e.Genres != nil && len(*e.Genres) > 50:
+		writeError(w, http.StatusBadRequest, "Too many names; the most is 50")
+		return
 	}
 	if err := s.opt.Libraries.EditTitle(r.Context(), id, e); err != nil {
 		if errors.Is(err, catalog.ErrNotFound) {

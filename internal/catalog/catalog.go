@@ -75,13 +75,17 @@ type Title struct {
 	TMDbID    int    `json:"tmdb_id,omitempty"`
 
 	// Metadata from TMDb, filled in once the title is matched.
-	OriginalTitle  string   `json:"original_title,omitempty"`
-	Overview       string   `json:"overview,omitempty"`
-	Tagline        string   `json:"tagline,omitempty"`
-	ReleaseDate    string   `json:"release_date,omitempty"` // YYYY-MM-DD
-	RuntimeMinutes int      `json:"runtime_minutes,omitempty"`
-	PosterPath     string   `json:"poster_path,omitempty"`
-	BackdropPath   string   `json:"backdrop_path,omitempty"`
+	OriginalTitle  string `json:"original_title,omitempty"`
+	Overview       string `json:"overview,omitempty"`
+	Tagline        string `json:"tagline,omitempty"`
+	ReleaseDate    string `json:"release_date,omitempty"` // YYYY-MM-DD
+	RuntimeMinutes int    `json:"runtime_minutes,omitempty"`
+	PosterPath     string `json:"poster_path,omitempty"`
+	BackdropPath   string `json:"backdrop_path,omitempty"`
+	// PosterCustom and BackdropCustom: a person chose this art (Edit), so
+	// lookups and the cache don't change it.
+	PosterCustom   bool     `json:"poster_custom,omitempty"`
+	BackdropCustom bool     `json:"backdrop_custom,omitempty"`
 	PosterURL      string   `json:"poster_url,omitempty"`
 	BackdropURL    string   `json:"backdrop_url,omitempty"`
 	IMDbID         string   `json:"imdb_id,omitempty"`
@@ -317,6 +321,12 @@ const (
 	FieldNarrator    = "narrator"
 	FieldPublisher   = "publisher"
 	FieldPoster      = "poster"
+	// Movies and shows; a sort title also applies to every kind.
+	FieldSortName      = "sort_name"
+	FieldOriginalTitle = "original_title"
+	FieldTagline       = "tagline"
+	FieldDirectors     = "directors"
+	FieldBackdrop      = "backdrop"
 )
 
 // TitleEdit is a person's change to a title's details. Each field given is
@@ -331,6 +341,11 @@ type TitleEdit struct {
 	SeriesIndex *float64  `json:"series_index"`
 	Narrator    *string   `json:"narrator"`
 	Publisher   *string   `json:"publisher"`
+	// SortName "" sorts by the name again.
+	SortName      *string   `json:"sort_name"`
+	OriginalTitle *string   `json:"original_title"`
+	Tagline       *string   `json:"tagline"`
+	Directors     *[]string `json:"directors"`
 }
 
 // TitleLocks is a title's lock state: the whole title, and the fields kept

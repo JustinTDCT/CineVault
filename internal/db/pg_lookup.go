@@ -54,7 +54,7 @@ func keepIfEmpty(param, col string) string {
 
 var sqlSaveLookup = automaticUpdate([]set{
 	{"name", "name", keepIfEmpty("$5", "name")},
-	{"sort_name", "name", keepIfEmpty("$6", "sort_name")},
+	{"sort_name", "name,sort_name", keepIfEmpty("$6", "sort_name")},
 	{"artist", "artist", keepIfEmpty("$7", "artist")},
 	{"year", "year", "COALESCE(NULLIF($8::integer, 0), t.year)"},
 	{"overview", "overview", keepIfEmpty("$9", "overview")},

@@ -19,10 +19,17 @@ import (
 //   - field (the name the edit API and locks use) was edited by hand
 //   - the library prefers its files' metadata and col already has a value,
 //     so the lookup only fills a gap
+//
+// field may name several locks, comma-separated ("name,sort_name"): any of
+// them keeps the value.
 func auto(col, field, newExpr string) string {
-	return fmt.Sprintf("CASE WHEN '*' = ANY(t.locked_fields) OR '%s' = ANY(t.locked_fields)"+
+	var locks []string
+	for _, f := range strings.Split(field, ",") {
+		locks = append(locks, fmt.Sprintf("'%s' = ANY(t.locked_fields)", strings.TrimSpace(f)))
+	}
+	return fmt.Sprintf("CASE WHEN '*' = ANY(t.locked_fields) OR %s"+
 		" OR (l.prefer_local_metadata AND COALESCE(t.%s::text, '') NOT IN ('', '{}', '[]', 'null'))"+
-		" THEN t.%s ELSE %s END", field, col, col, newExpr)
+		" THEN t.%s ELSE %s END", strings.Join(locks, " OR "), col, col, newExpr)
 }
 
 // set is one column of an automatic write: its field name for locks, and
@@ -58,7 +65,7 @@ const sqlNewTMDb = `(t.tmdb_id IS NOT NULL AND t.tmdb_id IS DISTINCT FROM $2)`
 // own year. Scans find titles by their files' year, which never changes.
 var sqlSaveMatch = automaticUpdate([]set{
 	{"name", "name", "$4"},
-	{"sort_name", "name", "$5"},
+	{"sort_name", "name,sort_name", "$5"},
 	{"original_title", "original_title", "NULLIF($6, '')"},
 	{"overview", "overview", "NULLIF($7, '')"},
 	{"tagline", "tagline", "NULLIF($8, '')"},

@@ -86,6 +86,14 @@ func (c *Client) Search(ctx context.Context, title, author string) ([]Work, erro
 type Details struct {
 	Description string
 	Subjects    []string
+	// Covers are the work's cover IDs, the main one first (CoverURLs).
+	Covers []int
+}
+
+// CoverURLs returns a cover ID's image, large, and a medium one for lists.
+func CoverURLs(id int) (large, medium string) {
+	base := "https://covers.openlibrary.org/b/id/" + strconv.Itoa(id)
+	return base + "-L.jpg", base + "-M.jpg"
 }
 
 // WorkDetails returns a work's description and subjects.
@@ -93,11 +101,17 @@ func (c *Client) WorkDetails(ctx context.Context, id string) (Details, error) {
 	var out struct {
 		Description json.RawMessage `json:"description"` // a string, or {"type", "value"}
 		Subjects    []string        `json:"subjects"`
+		Covers      []int           `json:"covers"`
 	}
 	if err := c.get(ctx, "/works/"+url.PathEscape(id)+".json", nil, &out); err != nil {
 		return Details{}, err
 	}
 	d := Details{Subjects: out.Subjects}
+	for _, id := range out.Covers {
+		if id > 0 { // -1 marks a deleted cover
+			d.Covers = append(d.Covers, id)
+		}
+	}
 	var s string
 	if json.Unmarshal(out.Description, &s) == nil {
 		d.Description = s

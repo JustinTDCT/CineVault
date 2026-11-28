@@ -132,7 +132,8 @@ func TestReleaseGroupsGenresAndCoverArt(t *testing.T) {
 		case r.URL.Path == "/release-group/rg1" && r.URL.Query().Get("inc") == "genres":
 			w.Write([]byte(`{"genres":[{"name":"pop","count":3},{"name":"eurodance","count":7},{"name":"UK garage","count":1}]}`))
 		case r.URL.Path == "/caa/release-group/rg1":
-			w.Write([]byte(`{"images":[{"front":false},{"front":true}]}`))
+			w.Write([]byte(`{"images":[{"front":false,"types":["Back"],"image":"http://coverartarchive.org/release/r/2.jpg","thumbnails":{"250":"http://coverartarchive.org/release/r/2-250.jpg","500":"http://coverartarchive.org/release/r/2-500.jpg"}},` +
+				`{"front":true,"types":["Front"],"image":"http://coverartarchive.org/release/r/1.jpg","thumbnails":{}}]}`))
 		case r.URL.Path == "/caa/release-group/rg2":
 			http.NotFound(w, r)
 		default:
@@ -150,6 +151,11 @@ func TestReleaseGroupsGenresAndCoverArt(t *testing.T) {
 	genres, err := c.ReleaseGroupGenres(ctx, "rg1", 2)
 	if err != nil || len(genres) != 2 || genres[0] != "Eurodance" || genres[1] != "Pop" {
 		t.Errorf("genres %q %v", genres, err)
+	}
+	imgs, err := c.ReleaseGroupImages(ctx, "rg1")
+	if err != nil || len(imgs) != 2 || imgs[0].ThumbURL != "https://coverartarchive.org/release/r/2-500.jpg" || imgs[0].Types[0] != "Back" ||
+		!imgs[1].Front || imgs[1].URL != "https://coverartarchive.org/release/r/1.jpg" || imgs[1].ThumbURL != imgs[1].URL {
+		t.Errorf("images %+v %v", imgs, err)
 	}
 	if u, err := c.CoverArtURL(ctx, "rg1"); err != nil || u != "https://coverartarchive.org/release-group/rg1/front-500" {
 		t.Errorf("cover %q %v", u, err)

@@ -378,10 +378,19 @@ func (c *Client) ReleaseGroupGenres(ctx context.Context, id string, max int) ([]
 	return genres, nil
 }
 
-// CoverArtURL returns the front cover of an album from the Cover Art Archive
-// (coverartarchive.org, run with MusicBrainz), 500 px, or "" when it has
-// none. The URL redirects to the image on archive.org.
-func (c *Client) CoverArtURL(ctx context.Context, releaseGroupID string) (string, error) {
+// CoverImage is one image the Cover Art Archive has for an album: the full
+// image, a smaller one for lists, and whether it's the front cover.
+type CoverImage struct {
+	URL      string
+	ThumbURL string
+	Front    bool
+	Types    []string // Front, Back, Booklet, Medium…
+}
+
+// ReleaseGroupImages lists what the Cover Art Archive (coverartarchive.org,
+// run with MusicBrainz) has for an album's release group: the images of
+// the release it picks for the group. None is not an error.
+func (c *Client) ReleaseGroupImages(ctx context.Context, releaseGroupID string) ([]CoverImage, error) {
 	base := c.CoverArtBase
 	if base == "" {
 		base = "https://coverartarchive.org"
@@ -389,7 +398,7 @@ func (c *Client) CoverArtURL(ctx context.Context, releaseGroupID string) (string
 	u := strings.TrimRight(base, "/") + "/release-group/" + url.PathEscape(releaseGroupID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	req.Header.Set("Accept", "application/json")
@@ -399,25 +408,65 @@ func (c *Client) CoverArtURL(ctx context.Context, releaseGroupID string) (string
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("Cover Art Archive: %w", err)
+		return nil, fmt.Errorf("Cover Art Archive: %w", err)
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return "", nil
+		return []CoverImage{}, nil
 	default:
-		return "", fmt.Errorf("Cover Art Archive answered %d", resp.StatusCode)
+		return nil, fmt.Errorf("Cover Art Archive answered %d", resp.StatusCode)
 	}
 	var out struct {
 		Images []struct {
-			Front bool `json:"front"`
+			Image      string            `json:"image"`
+			Front      bool              `json:"front"`
+			Types      []string          `json:"types"`
+			Thumbnails map[string]string `json:"thumbnails"`
 		} `json:"images"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
-		return "", fmt.Errorf("Cover Art Archive: %w", err)
+		return nil, fmt.Errorf("Cover Art Archive: %w", err)
 	}
+	imgs := []CoverImage{}
 	for _, im := range out.Images {
+		if im.Image == "" {
+			continue
+		}
+		ci := CoverImage{URL: httpsURL(im.Image), Front: im.Front, Types: im.Types}
+		for _, k := range []string{"500", "large", "250", "small"} {
+			if t := im.Thumbnails[k]; t != "" {
+				ci.ThumbURL = httpsURL(t)
+				break
+			}
+		}
+		if ci.ThumbURL == "" {
+			ci.ThumbURL = ci.URL
+		}
+		imgs = append(imgs, ci)
+	}
+	return imgs, nil
+}
+
+// httpsURL upgrades the archive's http:// links, which browsers block on an
+// https page.
+func httpsURL(u string) string {
+	if strings.HasPrefix(u, "http://") {
+		return "https://" + strings.TrimPrefix(u, "http://")
+	}
+	return u
+}
+
+// CoverArtURL returns the front cover of an album from the Cover Art Archive,
+// 500 px, or "" when it has none. The URL redirects to the image on
+// archive.org.
+func (c *Client) CoverArtURL(ctx context.Context, releaseGroupID string) (string, error) {
+	imgs, err := c.ReleaseGroupImages(ctx, releaseGroupID)
+	if err != nil {
+		return "", err
+	}
+	for _, im := range imgs {
 		if im.Front {
 			return "https://coverartarchive.org/release-group/" + releaseGroupID + "/front-500", nil
 		}

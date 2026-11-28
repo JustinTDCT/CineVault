@@ -69,6 +69,10 @@ type Options struct {
 	// the cache can look it up.
 	Fix        TitleMatcher
 	AfterMatch func()
+	// ArtStore keeps art a person chose or uploaded; Artwork lists what the
+	// sources have. Nil ArtStore turns art editing off.
+	ArtStore ArtStore
+	Artwork  ArtFinder
 	// IsDir checks that a library folder exists; defaults to os.Stat.
 	IsDir func(path string) bool
 	// UI serves the web app for every other GET request; nil for none.
@@ -151,6 +155,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)
+	mux.HandleFunc("GET /api/titles/{id}/art", s.titleArt)
+	mux.HandleFunc("PUT /api/titles/{id}/art", s.setTitleArt)
+	mux.HandleFunc("DELETE /api/titles/{id}/art", s.clearTitleArt)
+	mux.HandleFunc("POST /api/titles/{id}/art/upload", s.uploadTitleArt)
+	mux.HandleFunc("GET /api/art/{id}", s.serveArt)
 	mux.HandleFunc("PUT /api/titles/{id}/locks", s.setTitleLocks)
 	mux.HandleFunc("GET /api/libraries/{id}/titles", s.libraryTitles)
 	mux.HandleFunc("GET /api/libraries/{id}/browse", s.browseLibrary)

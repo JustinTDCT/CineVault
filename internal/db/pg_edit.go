@@ -33,7 +33,8 @@ func splitLocks(stored []string) (fields []string, locked bool) {
 func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error {
 	var sets []string
 	var args []any
-	var locks []string
+	// Empty, not nil: a nil list reaches SQL as NULL, and nothing equals NULL.
+	locks, unlock := []string{}, []string{}
 	add := func(field, assignment string, v any) {
 		args = append(args, v)
 		sets = append(sets, strings.ReplaceAll(assignment, "?", "$"+itoa(len(args)+1)))
@@ -44,7 +45,40 @@ func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error
 	if e.Name != nil {
 		name := strings.TrimSpace(*e.Name)
 		add(catalog.FieldName, "name = ?", name)
-		add(catalog.FieldName, "sort_name = ?", scan.SortName(name))
+		if e.SortName == nil {
+			// A sort title set by hand stays; otherwise it follows the name.
+			args = append(args, scan.SortName(name))
+			sets = append(sets, "sort_name = CASE WHEN 'sort_name' = ANY(locked_fields) THEN sort_name ELSE $"+itoa(len(args)+1)+" END")
+		}
+	}
+	if e.SortName != nil {
+		// Kept as typed ("SW11 Star Wars"); lists sort it ignoring case.
+		sort := strings.TrimSpace(*e.SortName)
+		if sort == "" {
+			// Back to sorting by the name.
+			name := ""
+			if e.Name != nil {
+				name = strings.TrimSpace(*e.Name)
+			} else if err := d.Pool.QueryRow(ctx, `SELECT name FROM titles WHERE id = $1`, id).Scan(&name); errors.Is(err, pgx.ErrNoRows) {
+				return catalog.ErrNotFound
+			} else if err != nil {
+				return err
+			}
+			args = append(args, scan.SortName(name))
+			sets = append(sets, "sort_name = $"+itoa(len(args)+1))
+			unlock = append(unlock, catalog.FieldSortName)
+		} else {
+			add(catalog.FieldSortName, "sort_name = ?", sort)
+		}
+	}
+	if e.OriginalTitle != nil {
+		add(catalog.FieldOriginalTitle, "original_title = NULLIF(?, '')", strings.TrimSpace(*e.OriginalTitle))
+	}
+	if e.Tagline != nil {
+		add(catalog.FieldTagline, "tagline = NULLIF(?, '')", strings.TrimSpace(*e.Tagline))
+	}
+	if e.Directors != nil {
+		add(catalog.FieldDirectors, "directors = ?::text[]", cleanList(*e.Directors))
 	}
 	if e.Year != nil {
 		add(catalog.FieldYear, "year = NULLIF(?::integer, 0)", *e.Year)
@@ -56,13 +90,7 @@ func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error
 		add(catalog.FieldOverview, "overview = NULLIF(?, '')", strings.TrimSpace(*e.Overview))
 	}
 	if e.Genres != nil {
-		g := []string{}
-		for _, x := range *e.Genres {
-			if x = strings.TrimSpace(x); x != "" && !slices.Contains(g, x) {
-				g = append(g, x)
-			}
-		}
-		add(catalog.FieldGenres, "genres = ?::text[]", g)
+		add(catalog.FieldGenres, "genres = ?::text[]", cleanList(*e.Genres))
 	}
 	if e.Series != nil {
 		add(catalog.FieldSeries, "series = NULLIF(?, '')", strings.TrimSpace(*e.Series))
@@ -79,9 +107,10 @@ func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error
 	if len(sets) == 0 {
 		return d.titleExists(ctx, id)
 	}
-	args = append(args, locks)
+	args = append(args, locks, unlock)
 	sql := "UPDATE titles SET " + strings.Join(sets, ", ") +
-		", locked_fields = ARRAY(SELECT DISTINCT unnest(locked_fields || $" + itoa(len(args)+1) + "::text[]) ORDER BY 1)" +
+		", locked_fields = ARRAY(SELECT DISTINCT f FROM unnest(locked_fields || $" + itoa(len(args)) + "::text[]) f" +
+		" WHERE NOT f = ANY($" + itoa(len(args)+1) + "::text[]) ORDER BY 1)" +
 		", updated_at = now() WHERE id = $1"
 	tag, err := d.Pool.Exec(ctx, sql, append([]any{id}, args...)...)
 	if err != nil {
@@ -91,6 +120,17 @@ func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error
 		return catalog.ErrNotFound
 	}
 	return nil
+}
+
+// cleanList trims a list's items and drops empty and repeated ones.
+func cleanList(in []string) []string {
+	out := []string{}
+	for _, x := range in {
+		if x = strings.TrimSpace(x); x != "" && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // SetTitleLocks replaces a title's locks: the whole-title lock and the

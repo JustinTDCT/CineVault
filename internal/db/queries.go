@@ -234,7 +234,7 @@ const (
 	// A library's titles, one row per version, in display order.
 	sqlLibraryTitles = sqlTitleRows + `
 		WHERE t.library_id = $1
-		ORDER BY t.sort_name, t.year NULLS LAST, t.id, et.sort_order, e.id,
+		ORDER BY lower(t.sort_name), t.year NULLS LAST, t.id, et.sort_order, e.id,
 		         v.height DESC NULLS LAST, v.id`
 
 	// One page of a library: the titles whose IDs are $1, in that order.
@@ -287,7 +287,8 @@ const (
 		       COALESCE(pe.season_number, 0), COALESCE(pe.episode_number, 0), COALESCE(pe.name, ''),
 		       COALESCE(t.mb_recording_id, ''), COALESCE(t.album, ''), COALESCE(t.album_year, 0), t.cache_credits,
 		       t.locked_fields, COALESCE(t.publisher, ''), COALESCE(t.cover_url, ''), lib.prefer_local_metadata,
-		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0)
+		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
+		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, '')
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

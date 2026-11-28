@@ -224,6 +224,10 @@ export function fieldLabel(field: string, mediaType: string): string {
       return "Number in series";
     case "poster":
       return "Artwork";
+    case "sort_name":
+      return "Sort title";
+    case "original_title":
+      return "Original title";
   }
   return field.charAt(0).toUpperCase() + field.slice(1).replace(/_/g, " ");
 }

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JustinTDCT/CineVault/internal/artwork"
 	"github.com/JustinTDCT/CineVault/internal/cachesync"
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
@@ -132,9 +133,12 @@ func run(log *slog.Logger) error {
 	var matchFn func(context.Context, int64) (match.Result, error)
 	// Fix Match (one title by hand) uses the same sources as the libraries.
 	fixer := match.Fixer{Store: database, Finders: map[string]match.Finder{}}
+	// The Edit dialog's poster and background choices.
+	art := artwork.Finder{}
 	if cfg.TMDbToken != "" {
 		tmdbClient := tmdb.New(cfg.TMDbToken)
 		fixer.TMDb = tmdbClient
+		art.TMDb = tmdbClient
 		matcher := match.Matcher{Store: database, Source: tmdbClient}
 		matchFn = func(ctx context.Context, libraryID int64) (match.Result, error) {
 			res, err := matcher.MatchLibrary(ctx, libraryID)
@@ -158,6 +162,7 @@ func run(log *slog.Logger) error {
 	mbClient := &musicbrainz.Client{UserAgent: "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"}
 	mvMatcher := match.MusicVideoMatcher{Store: database, Source: mbClient}
 	fixer.MusicVideos = mbClient
+	art.CoverArt = mbClient
 	lookupAfter := func(res match.Result, err error) (match.Result, error) {
 		if err == nil && res.Matched > 0 {
 			go func() {
@@ -192,7 +197,9 @@ func run(log *slog.Logger) error {
 		}
 	}
 	addLookup("music", match.AlbumFinder{MB: mbClient})
-	books := match.BookFinder{OL: &openlibrary.Client{UserAgent: agent}}
+	olClient := &openlibrary.Client{UserAgent: agent}
+	art.OpenLibrary = olClient
+	books := match.BookFinder{OL: olClient}
 	addLookup("book", books)
 	addLookup("audiobook", books)
 	if cfg.ComicVineKey != "" {
@@ -216,6 +223,8 @@ func run(log *slog.Logger) error {
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
 		Fix:                fixer,
+		ArtStore:           database,
+		Artwork:            art,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 			defer cancel()

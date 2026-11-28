@@ -184,6 +184,9 @@ export interface Title {
   locked?: boolean;
   /** Fields edited by hand, kept as they are. */
   locked_fields?: string[];
+  /** A person chose this poster or background (Edit). */
+  poster_custom?: boolean;
+  backdrop_custom?: boolean;
   editions: Edition[];
 }
 
@@ -198,6 +201,11 @@ export interface TitleEdit {
   series_index?: number;
   narrator?: string;
   publisher?: string;
+  /** "" sorts by the name again. */
+  sort_name?: string;
+  original_title?: string;
+  tagline?: string;
+  directors?: string[];
 }
 
 export interface TitleLocks {
@@ -368,6 +376,27 @@ export interface MatchSearch {
   candidates: MatchCandidate[];
 }
 
+/** An image the Edit dialog offers for a poster or background. */
+export interface ArtOption {
+  url: string;
+  thumb_url: string;
+  source: string;
+  label?: string;
+  width?: number;
+  height?: number;
+}
+
+/** GET /api/titles/{id}/art: what the title shows and what its source has. */
+export interface ArtChoices {
+  kind: ArtKind;
+  current?: string;
+  custom: boolean;
+  options: ArtOption[];
+  error?: string;
+}
+
+export type ArtKind = "poster" | "background";
+
 export const api = {
   libraries: () => request<Library[]>("GET", "/api/libraries"),
   createLibrary: (name: string, mediaType: MediaType, paths: string[]) =>
@@ -414,6 +443,16 @@ export const api = {
     request<null>("POST", `/api/titles/${titleId}/match`, { id, ...q }),
   /** Match one title again automatically (Refresh metadata). */
   refreshMatch: (titleId: number) => request<MatchResult>("POST", `/api/titles/${titleId}/refresh`),
+  art: (titleId: number, kind: ArtKind) => request<ArtChoices>("GET", `/api/titles/${titleId}/art?kind=${kind}`),
+  setArt: (titleId: number, kind: ArtKind, url: string) => request<null>("PUT", `/api/titles/${titleId}/art`, { kind, url }),
+  clearArt: (titleId: number, kind: ArtKind) => request<null>("DELETE", `/api/titles/${titleId}/art?kind=${kind}`),
+  /** Uploads an image file as the poster or background. */
+  uploadArt: async (titleId: number, kind: ArtKind, file: Blob) => {
+    const res = await fetch(`/api/titles/${titleId}/art/upload?kind=${kind}`, { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
+    return data as { url: string };
+  },
   editTitle: (titleId: number, e: TitleEdit) => request<null>("PATCH", `/api/titles/${titleId}`, e),
   setLocks: (titleId: number, l: TitleLocks) => request<TitleLocks>("PUT", `/api/titles/${titleId}/locks`, l),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>

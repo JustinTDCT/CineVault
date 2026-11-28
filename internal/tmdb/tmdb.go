@@ -163,6 +163,33 @@ func (c *Client) SearchMovie(ctx context.Context, query string, year int) ([]Sea
 	return out.Results, nil
 }
 
+// Image is a poster or backdrop TMDb has for a title.
+type Image struct {
+	FilePath  string  `json:"file_path"`
+	Width     int     `json:"width"`
+	Height    int     `json:"height"`
+	Language  string  `json:"iso_639_1"` // "" for none (backdrops without text)
+	VoteAvg   float64 `json:"vote_average"`
+	VoteCount int     `json:"vote_count"`
+}
+
+// Images is what TMDb has to choose a poster and backdrop from.
+type Images struct {
+	Posters   []Image `json:"posters"`
+	Backdrops []Image `json:"backdrops"`
+}
+
+// Images lists a movie's (kind "movie") or show's ("tv") posters and
+// backdrops: English ones and ones without text, as TMDb ranks them.
+func (c *Client) Images(ctx context.Context, kind string, id int) (Images, error) {
+	if kind != "movie" && kind != "tv" {
+		return Images{}, fmt.Errorf("TMDb has no %q images", kind)
+	}
+	var out Images
+	err := c.get(ctx, "/"+kind+"/"+strconv.Itoa(id)+"/images", url.Values{"include_image_language": {"en,null"}}, &out)
+	return out, err
+}
+
 // Movie fetches a movie's details by TMDb ID.
 func (c *Client) Movie(ctx context.Context, id int) (Movie, error) {
 	var m Movie

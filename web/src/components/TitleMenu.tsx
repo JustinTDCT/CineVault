@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { api, type Title } from "../api";
 import { matchSource } from "../format";
 import { navigate } from "../router";
-import { Dialog, portalRoot } from "./Dialog";
+import { portalRoot } from "./Dialog";
 import { FixMatchDialog } from "./FixMatch";
-import { TitleEditor } from "./TitleEditor";
+import { EditTitleDialog } from "./EditTitle";
 import { toast } from "./Toast";
 
 /** One line of a title's menu. Items marked soon are shown, dimmed, for
@@ -120,19 +120,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
       <>
         {at ? <Menu items={items} at={at} label={`Actions for ${title.name}`} onClose={() => setAt(null)} /> : null}
         {dialog === "fix" ? <FixMatchDialog title={title} onClose={() => setDialog(null)} onMatched={reload} /> : null}
-        {dialog === "edit" ? (
-          <Dialog title={`Edit ${title.name}`} onClose={() => setDialog(null)}>
-            <TitleEditor
-              title={title}
-              startEditing
-              onDone={() => setDialog(null)}
-              onChanged={() => {
-                toast(`${title.name} is saved. The fields you changed are kept as you set them.`);
-                reload();
-              }}
-            />
-          </Dialog>
-        ) : null}
+        {dialog === "edit" ? <EditTitleDialog title={title} onClose={() => setDialog(null)} onSaved={reload} /> : null}
       </>
     ),
   };
