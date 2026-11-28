@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type BrowsePage, type Library, type ScanResult, type Title, type MatchResult } from "../api";
+import { api, type BrowsePage, type Job, type Library, type ScanResult, type Title, type MatchResult } from "../api";
+import { JobProgress, useJobs } from "../components/Jobs";
+import { isActive, jobFor } from "../jobs";
 import { PosterCard } from "../components/PosterCard";
 import { OverlayDesigner } from "../components/OverlayDesigner";
 import { groupByArtist, itemNoun, matchSource } from "../format";
@@ -49,8 +51,12 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   const [letters, setLetters] = useState<BrowsePage["letters"]>(undefined);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const { jobs, start } = useJobs();
+  const job = jobFor(jobs, libraryId);
+  const busy = !!job && isActive(job);
+  // The finished job to report: one this page saw waiting or running.
+  const watched = useRef(0);
+  const [finished, setFinished] = useState<Job | null>(null);
   // Answers to an older letter or library are dropped.
   const generation = useRef(0);
   const loaded = useRef<{ titles: Title[]; more: boolean; loading: boolean }>({ titles: [], more: false, loading: false });
@@ -91,17 +97,36 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   const load = useCallback(() => fetchPage(from, true), [fetchPage, from]);
 
   const scan = useCallback(async () => {
-    setScanning(true);
-    setScanResult(null);
+    setFinished(null);
     try {
-      setScanResult(await api.scan(libraryId));
-      await load();
+      watched.current = (await start(() => api.scan(libraryId))).id;
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setScanning(false);
     }
-  }, [libraryId, load]);
+  }, [libraryId, start]);
+
+  // While a job runs, titles appear as they're found: the first batch is
+  // fetched again every few seconds (not once you've scrolled past it). When
+  // it ends the page loads again and says what it did.
+  useEffect(() => {
+    if (!job) return;
+    if (isActive(job)) {
+      watched.current = job.id;
+      return;
+    }
+    if (job.id === watched.current) {
+      watched.current = 0;
+      setFinished(job);
+      load();
+    }
+  }, [job, load]);
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setInterval(() => {
+      if (loaded.current.titles.length <= PAGE_SIZE && !loaded.current.loading) load();
+    }, 4000);
+    return () => window.clearInterval(t);
+  }, [busy, load]);
 
   useEffect(() => {
     load();
@@ -143,8 +168,10 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
     top.current?.scrollIntoView?.({ block: "start" });
   };
 
+  const scanResult = finished?.kind === "scan" && finished.state === "done" ? (finished.result as ScanResult) : null;
+  const matchResult = finished && finished.kind !== "scan" && finished.state === "done" ? (finished.result as MatchResult) : null;
   const problems = scanResult
-    ? [...scanResult.errors.map((e) => `${e.path}: ${e.error}`), ...(scanResult.match?.error ? [`${matchSource(library?.media_type ?? "movie")}: ${scanResult.match.error}`] : [])]
+    ? [...(scanResult.errors ?? []).map((e) => `${e.path}: ${e.error}`), ...(scanResult.match?.error ? [`${matchSource(library?.media_type ?? "movie")}: ${scanResult.match.error}`] : [])]
     : [];
   const grouped =
     library?.media_type === "musicvideo" ||
@@ -179,13 +206,24 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
               Poster overlays…
             </button>
           ) : null}
-          <button className="cv-btn cv-btn--primary" onClick={scan} disabled={scanning}>
-            {scanning ? "Scanning…" : "Scan library"}
+          <button className="cv-btn cv-btn--primary" onClick={scan} disabled={busy}>
+            {busy ? (job?.kind === "scan" ? "Scanning…" : "Matching…") : "Scan library"}
           </button>
         </div>
       </div>
       {designing && library ? <OverlayDesigner library={library} onClose={() => setDesigning(false)} onSaved={() => onLibraryChanged?.()} /> : null}
 
+      {job && busy ? <JobProgress job={job} /> : null}
+      {finished && (finished.state === "failed" || finished.state === "stopped") ? (
+        <div className={`cv-notice ${finished.state === "failed" ? "cv-notice--warn" : ""}`} role="status">
+          <p>{finished.state === "failed" ? finished.error : "Stopped. What was done is kept; scan again to carry on."}</p>
+        </div>
+      ) : null}
+      {matchResult ? (
+        <div className={`cv-notice ${matchResult.error ? "cv-notice--warn" : ""}`} role="status">
+          <p>{rematchSummary(matchResult, library?.media_type)}</p>
+        </div>
+      ) : null}
       {scanResult ? (
         <div className={`cv-notice ${problems.length ? "cv-notice--warn" : ""}`} role="status">
           <p>{scanSummary(scanResult, library?.media_type)}</p>
@@ -209,7 +247,11 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
             <p className="cv-sub">Loading…</p>
           ) : total === 0 ? (
             <div className="empty">
-              <p>No {itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.</p>
+              <p>
+                {busy
+                  ? `No ${itemNoun(library?.media_type, 2)} found yet. They show up here as the scan finds them.`
+                  : `No ${itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.`}
+              </p>
             </div>
           ) : grouped ? (
             groupByArtist(titles).map((g, i) => (

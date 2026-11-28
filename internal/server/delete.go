@@ -27,12 +27,11 @@ func (s *Server) deleteLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, `request body must be JSON like {"keep": {"details": true}}`)
 		return
 	}
-	// Not while a scan or match is writing to it.
-	if !s.scanning.TryLock() {
-		writeError(w, http.StatusConflict, "a scan is running; try again when it finishes")
+	// Not while a scan or match is writing to it; ones still waiting are dropped.
+	if s.dropQueuedJobs(lib.ID) {
+		writeError(w, http.StatusConflict, lib.Name+" is being scanned or matched; stop it or try again when it finishes")
 		return
 	}
-	defer s.scanning.Unlock()
 
 	res, err := s.opt.Libraries.DeleteLibrary(r.Context(), lib.ID, req.Keep)
 	if errors.Is(err, catalog.ErrNotFound) {

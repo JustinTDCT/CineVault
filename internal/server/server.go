@@ -136,8 +136,9 @@ type Lookup struct {
 // Server serves the CineVault API.
 type Server struct {
 	opt Options
-	// scanning allows one scan at a time.
+	// scanning is held while a scan or match runs, so hand matches wait.
 	scanning sync.Mutex
+	jobs     jobQueue
 }
 
 // New creates a Server.
@@ -165,6 +166,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)
 	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
 	mux.HandleFunc("GET /api/folders", s.listFolders)
+	mux.HandleFunc("GET /api/jobs", s.listJobs)
+	mux.HandleFunc("DELETE /api/jobs/{id}", s.stopJob)
 	mux.HandleFunc("GET /api/kept", s.kept)
 	mux.HandleFunc("DELETE /api/kept", s.forgetKept)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/JustinTDCT/CineVault/internal/progress"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
 )
 
@@ -82,10 +83,11 @@ func (m Matcher) MatchLibrary(ctx context.Context, libraryID int64) (Result, err
 	if err != nil {
 		return res, fmt.Errorf("load titles to match: %w", err)
 	}
-	for _, t := range titles {
+	for i, t := range titles {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		progress.Report(ctx, "Matching on TMDb", i, len(titles))
 		var (
 			movie tmdb.Movie
 			show  tmdb.Show
@@ -140,7 +142,8 @@ func (m Matcher) MatchLibrary(ctx context.Context, libraryID int64) (Result, err
 	if err != nil {
 		return res, fmt.Errorf("load shows with new episodes: %w", err)
 	}
-	for _, s := range shows {
+	for i, s := range shows {
+		progress.Report(ctx, "Getting new episodes from TMDb", i, len(shows))
 		if err := m.fetchSeasons(ctx, s, &res); err != nil {
 			return res, err
 		}
@@ -155,7 +158,8 @@ func (m Matcher) fetchCredits(ctx context.Context, libraryID int64, res *Result)
 	if err != nil {
 		return fmt.Errorf("load titles needing cast: %w", err)
 	}
-	for _, t := range titles {
+	for i, t := range titles {
+		progress.Report(ctx, "Getting cast from TMDb", i, len(titles))
 		if err := ctx.Err(); err != nil {
 			return err
 		}

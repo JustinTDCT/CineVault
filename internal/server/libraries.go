@@ -305,39 +305,35 @@ type matchSummary struct {
 	Error string `json:"error,omitempty"`
 }
 
-// scanLibrary scans a library now and returns the summary. Only one scan runs
-// at a time; a second request gets 409 Conflict.
+// scanLibrary is POST /api/libraries/{id}/scan: queue a scan, followed by
+// matching new titles. Answers 202 with the job (GET /api/jobs follows it);
+// asking again while it waits or runs returns the same job.
 func (s *Server) scanLibrary(w http.ResponseWriter, r *http.Request) {
 	lib, ok := s.library(w, r)
 	if !ok {
 		return
 	}
-	if !s.scanning.TryLock() {
-		writeError(w, http.StatusConflict, "a scan is already running; try again when it finishes")
-		return
-	}
-	defer s.scanning.Unlock()
-
-	start := time.Now()
-	res, err := s.opt.Scan(r.Context(), lib)
-	if err != nil {
-		s.opt.Log.Error("scan failed", "library", lib.Name, "error", err)
-		writeError(w, http.StatusInternalServerError, "scan failed: "+err.Error())
-		return
-	}
-	s.opt.Log.Info("scan finished", "library", lib.Name, "seen", res.FilesSeen, "added", res.Added,
-		"updated", res.Updated, "unchanged", res.Unchanged, "missing", res.Missing, "errors", len(res.Errors))
-
-	resp := scanResponse{Library: lib, Result: res}
-	if s.matcherFor(lib.MediaType) != nil {
-		resp.Match = s.runMatch(r, lib)
-	}
-	resp.DurationMS = time.Since(start).Milliseconds()
-	writeJSON(w, http.StatusOK, resp)
+	j := s.enqueue(lib, "scan", func(ctx context.Context) (any, error) {
+		start := time.Now()
+		res, err := s.opt.Scan(ctx, lib)
+		if err != nil {
+			s.opt.Log.Error("scan failed", "library", lib.Name, "error", err)
+			return nil, fmt.Errorf("scan failed: %w", err)
+		}
+		s.opt.Log.Info("scan finished", "library", lib.Name, "seen", res.FilesSeen, "added", res.Added,
+			"updated", res.Updated, "unchanged", res.Unchanged, "missing", res.Missing, "errors", len(res.Errors))
+		resp := scanResponse{Library: lib, Result: res}
+		if s.matcherFor(lib.MediaType) != nil {
+			resp.Match = s.runMatch(ctx, lib)
+		}
+		resp.DurationMS = time.Since(start).Milliseconds()
+		return resp, nil
+	})
+	writeJSON(w, http.StatusAccepted, j)
 }
 
 // matchLibrary matches unmatched titles (to TMDb, MusicBrainz, Open Library
-// or Comic Vine) without scanning files.
+// or Comic Vine) without scanning files, as a job like scanLibrary.
 func (s *Server) matchLibrary(w http.ResponseWriter, r *http.Request) {
 	lib, ok := s.library(w, r)
 	if !ok {
@@ -355,18 +351,16 @@ func (s *Server) matchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "This library's titles aren't matched to an outside source")
 		return
 	}
-	if !s.scanning.TryLock() {
-		writeError(w, http.StatusConflict, "a scan is already running; try again when it finishes")
-		return
-	}
-	defer s.scanning.Unlock()
-	writeJSON(w, http.StatusOK, s.runMatch(r, lib))
+	j := s.enqueue(lib, "match", func(ctx context.Context) (any, error) {
+		return s.runMatch(ctx, lib), nil
+	})
+	writeJSON(w, http.StatusAccepted, j)
 }
 
 // rematchLibrary matches every title in a music video, music, book,
 // audiobook or comic library again, matched or not (locked titles are left
-// alone). Movies and shows are matched once; a wrong TMDb match is fixed by
-// hand.
+// alone), as a job. Movies and shows are matched once; a wrong TMDb match is
+// fixed by hand.
 func (s *Server) rematchLibrary(w http.ResponseWriter, r *http.Request) {
 	lib, ok := s.library(w, r)
 	if !ok {
@@ -380,23 +374,21 @@ func (s *Server) rematchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "This library can't be matched again; movies and shows are matched once")
 		return
 	}
-	if !s.scanning.TryLock() {
-		writeError(w, http.StatusConflict, "A scan is already running; try again when it finishes")
-		return
-	}
-	defer s.scanning.Unlock()
-	res, err := rematch(r.Context(), lib.ID)
-	out := &matchSummary{Result: res}
-	if out.Messages == nil {
-		out.Messages = []string{}
-	}
-	if err != nil {
-		out.Error = err.Error()
-		s.opt.Log.Error("rematch failed", "library", lib.Name, "error", err)
-	} else {
-		s.opt.Log.Info("rematch finished", "library", lib.Name, "matched", res.Matched, "not_found", res.NotFound, "errors", res.Errors)
-	}
-	writeJSON(w, http.StatusOK, out)
+	j := s.enqueue(lib, "rematch", func(ctx context.Context) (any, error) {
+		res, err := rematch(ctx, lib.ID)
+		out := &matchSummary{Result: res}
+		if out.Messages == nil {
+			out.Messages = []string{}
+		}
+		if err != nil {
+			out.Error = err.Error()
+			s.opt.Log.Error("rematch failed", "library", lib.Name, "error", err)
+		} else {
+			s.opt.Log.Info("rematch finished", "library", lib.Name, "matched", res.Matched, "not_found", res.NotFound, "errors", res.Errors)
+		}
+		return out, nil
+	})
+	writeJSON(w, http.StatusAccepted, j)
 }
 
 // usesTMDb reports whether a library's titles are matched to TMDb.
@@ -414,8 +406,8 @@ func (s *Server) matcherFor(mediaType string) func(context.Context, int64) (matc
 	return s.opt.Lookups[mediaType].Match
 }
 
-func (s *Server) runMatch(r *http.Request, lib catalog.Library) *matchSummary {
-	res, err := s.matcherFor(lib.MediaType)(r.Context(), lib.ID)
+func (s *Server) runMatch(ctx context.Context, lib catalog.Library) *matchSummary {
+	res, err := s.matcherFor(lib.MediaType)(ctx, lib.ID)
 	out := &matchSummary{Result: res}
 	if out.Messages == nil {
 		out.Messages = []string{}

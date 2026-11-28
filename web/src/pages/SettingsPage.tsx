@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, type CacheSettings, type CacheStatus, type Health, type Library, type ScanResult } from "../api";
+import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
+import { JobProgress, useJobs } from "../components/Jobs";
+import { isActive, jobFor } from "../jobs";
 import { formatDate, itemNoun, timeAgo, canRematch, matchSource } from "../format";
 import { Icon } from "../components/Icon";
 import { linkTo, type SettingsSection } from "../router";
@@ -199,7 +201,7 @@ function StatusChip({ ok, okText, badText }: { ok: boolean; okText: string; badT
 
 function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null; onChanged?: () => void }) {
   const [designing, setDesigning] = useState<Library | null>(null);
-  const [busy, setBusy] = useState<{ id: number; what: "scan" | "rematch" } | null>(null);
+  const { jobs, start } = useJobs();
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
   const [deleting, setDeleting] = useState<Library | null>(null);
@@ -234,28 +236,29 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
     }
   }
 
-  async function rematch(lib: Library) {
-    setBusy({ id: lib.id, what: "rematch" });
+  // Scans and matches run in the background; each row shows its progress,
+  // then what the last one did.
+  async function run(lib: Library, what: "scan" | "rematch") {
+    setResults((x) => {
+      const next = { ...x };
+      delete next[lib.id];
+      return next;
+    });
     try {
-      const r = await api.rematch(lib.id);
-      setResults((x) => ({ ...x, [lib.id]: { text: rematchSummary(r, lib.media_type), problem: !!r.error } }));
+      await start(() => (what === "scan" ? api.scan(lib.id) : api.rematch(lib.id)));
     } catch (e) {
       setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
-    } finally {
-      setBusy(null);
     }
   }
 
-  async function scan(lib: Library) {
-    setBusy({ id: lib.id, what: "scan" });
-    try {
-      const r: ScanResult = await api.scan(lib.id);
-      setResults((x) => ({ ...x, [lib.id]: { text: scanSummary(r, lib.media_type) } }));
-    } catch (e) {
-      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
-    } finally {
-      setBusy(null);
-    }
+  function lastResult(lib: Library): { text: string; problem?: boolean } | undefined {
+    const j = jobFor(jobs, lib.id);
+    if (!j || isActive(j)) return undefined;
+    if (j.state === "failed") return { text: j.error ?? "Failed", problem: true };
+    if (j.state === "stopped") return { text: "Stopped. What was done is kept." };
+    if (j.kind === "scan") return { text: scanSummary(j.result as ScanResult, lib.media_type) };
+    const m = j.result as MatchResult;
+    return { text: rematchSummary(m, lib.media_type), problem: !!m.error };
   }
 
   return (
@@ -263,7 +266,9 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
       {notice ? <p className="settings-notice">{notice}</p> : null}
       {libraries.map((lib) => {
         const kind = KINDS.find((k) => k.type === lib.media_type);
-        const res = results[lib.id];
+        const res = results[lib.id] ?? lastResult(lib);
+        const job = jobFor(jobs, lib.id);
+        const busy = !!job && isActive(job);
         return [
           <Row
             key={lib.id}
@@ -275,7 +280,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
             note={
               <>
                 {kind?.label ?? itemNoun(lib.media_type, 2)} · {lib.paths.join(", ")}
-                {res ? <span className={`settings-result${res.problem ? " is-problem" : ""}`}>{res.text}</span> : null}
+                {busy && job ? <JobProgress job={job} compact /> : res ? <span className={`settings-result${res.problem ? " is-problem" : ""}`}>{res.text}</span> : null}
               </>
             }
           >
@@ -285,17 +290,17 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
             {canRematch(lib.media_type) ? (
               <button
                 className="cv-btn cv-btn--small"
-                onClick={() => rematch(lib)}
-                disabled={busy !== null}
+                onClick={() => run(lib, "rematch")}
+                disabled={busy}
                 title={`Look every title up on ${matchSource(lib.media_type)} again (locked titles are left alone)`}
               >
-                {busy?.id === lib.id && busy.what === "rematch" ? "Matching…" : "Match again"}
+                {busy && job?.kind === "rematch" ? "Matching…" : "Match again"}
               </button>
             ) : null}
-            <button className="cv-btn cv-btn--small" onClick={() => scan(lib)} disabled={busy !== null}>
-              {busy?.id === lib.id && busy.what === "scan" ? "Scanning…" : "Scan now"}
+            <button className="cv-btn cv-btn--small" onClick={() => run(lib, "scan")} disabled={busy}>
+              {busy && job?.kind === "scan" ? "Scanning…" : "Scan now"}
             </button>
-            <button className="cv-btn cv-btn--small cv-btn--danger-quiet" onClick={() => setDeleting(lib)} disabled={busy !== null}>
+            <button className="cv-btn cv-btn--small cv-btn--danger-quiet" onClick={() => setDeleting(lib)} disabled={busy && job?.state === "running"}>
               Delete…
             </button>
           </Row>,

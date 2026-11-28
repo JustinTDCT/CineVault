@@ -329,6 +329,27 @@ export interface ScanResult {
   match: MatchResult | null;
 }
 
+/** A scan, match or rematch running in the background (GET /api/jobs). */
+export interface Job {
+  id: number;
+  library_id: number;
+  library_name: string;
+  media_type: MediaType;
+  kind: "scan" | "match" | "rematch";
+  state: "queued" | "running" | "done" | "failed" | "stopped";
+  /** What it's doing now, e.g. "Matching on MusicBrainz". */
+  step: string;
+  done: number;
+  /** 0 while not known yet. */
+  total: number;
+  queued_at: string;
+  started_at?: string;
+  finished_at?: string;
+  /** A scan's ScanResult, or a match's MatchResult. */
+  result?: ScanResult | MatchResult;
+  error?: string;
+}
+
 export interface MatchResult {
   matched: number;
   not_found: number;
@@ -501,8 +522,10 @@ export const api = {
   report: (titleId: number, edition: string, field: ReportField, message: string) =>
     request<{ report_id: string }>("POST", `/api/titles/${titleId}/report`, { edition, field, message }),
   episodes: (titleId: number) => request<Season[]>("GET", `/api/titles/${titleId}/episodes`),
-  scan: (libraryId: number) => request<ScanResult>("POST", `/api/libraries/${libraryId}/scan`),
-  rematch: (libraryId: number) => request<MatchResult>("POST", `/api/libraries/${libraryId}/rematch`),
+  scan: (libraryId: number) => request<Job>("POST", `/api/libraries/${libraryId}/scan`),
+  rematch: (libraryId: number) => request<Job>("POST", `/api/libraries/${libraryId}/rematch`),
+  jobs: () => request<Job[]>("GET", "/api/jobs"),
+  stopJob: (jobId: number) => request<null>("DELETE", `/api/jobs/${jobId}`),
   play: (versionId: number, caps: ClientCaps) => request<PlayResponse>("POST", "/api/playback", { version_id: versionId, caps }),
   /** Ends a streaming session; keepalive lets it finish while the page closes. */
   stopPlayback: (sessionId: string) => {

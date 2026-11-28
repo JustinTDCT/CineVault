@@ -17,6 +17,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/ebook"
 	"github.com/JustinTDCT/CineVault/internal/mediainfo"
+	"github.com/JustinTDCT/CineVault/internal/progress"
 )
 
 // KnownVersion is a file already recorded for a library.
@@ -143,8 +144,12 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		return res, fmt.Errorf("load known files: %w", err)
 	}
 
-	seen := map[string]bool{}
-	var unchanged []int64
+	// First find the files, so the second pass can say how far it's got.
+	type found struct {
+		root, path string
+		size       int64
+	}
+	var files []found
 	for _, root := range lib.Paths {
 		walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -172,41 +177,9 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 				res.Errors = append(res.Errors, FileError{Path: path, Error: describe(err)})
 				return nil
 			}
-
-			seen[path] = true
-			res.FilesSeen++
-			k, existed := known[path]
-			if existed && k.Size == info.Size() {
-				unchanged = append(unchanged, k.ID)
-				res.Unchanged++
-				return nil
-			}
-			add := s.addFile
-			switch lib.MediaType {
-			case "tv":
-				add = s.addEpisodeFile
-			case "musicvideo":
-				add = s.addMusicVideoFile
-			case "music":
-				add = s.addTrackFile
-			case "audiobook":
-				add = s.addBookFile
-			case "book":
-				add = s.addEbookFile
-			case "comic":
-				add = s.addComicFile
-			}
-			if err := add(ctx, lib, root, types, defaultEdition, path, info.Size()); err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				res.Errors = append(res.Errors, FileError{Path: path, Error: err.Error()})
-				return nil
-			}
-			if existed {
-				res.Updated++
-			} else {
-				res.Added++
+			files = append(files, found{root: root, path: path, size: info.Size()})
+			if len(files)%25 == 0 {
+				progress.Report(ctx, "Finding files", len(files), 0)
 			}
 			return nil
 		})
@@ -214,6 +187,51 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 			return res, walkErr
 		}
 	}
+
+	add := s.addFile
+	switch lib.MediaType {
+	case "tv":
+		add = s.addEpisodeFile
+	case "musicvideo":
+		add = s.addMusicVideoFile
+	case "music":
+		add = s.addTrackFile
+	case "audiobook":
+		add = s.addBookFile
+	case "book":
+		add = s.addEbookFile
+	case "comic":
+		add = s.addComicFile
+	}
+	seen := map[string]bool{}
+	var unchanged []int64
+	for i, f := range files {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		progress.Report(ctx, "Reading files", i, len(files))
+		seen[f.path] = true
+		res.FilesSeen++
+		k, existed := known[f.path]
+		if existed && k.Size == f.size {
+			unchanged = append(unchanged, k.ID)
+			res.Unchanged++
+			continue
+		}
+		if err := add(ctx, lib, f.root, types, defaultEdition, f.path, f.size); err != nil {
+			if ctx.Err() != nil {
+				return res, ctx.Err()
+			}
+			res.Errors = append(res.Errors, FileError{Path: f.path, Error: err.Error()})
+			continue
+		}
+		if existed {
+			res.Updated++
+		} else {
+			res.Added++
+		}
+	}
+	progress.Report(ctx, "Reading files", len(files), len(files))
 
 	var missing []int64
 	for path, k := range known {

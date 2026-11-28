@@ -9,13 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/match"
+	"github.com/JustinTDCT/CineVault/internal/progress"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 )
 
@@ -202,6 +202,31 @@ func TestCreateLibrary(t *testing.T) {
 	}
 }
 
+// runJob sends a request that queues a job, waits for it to finish and
+// returns it as GET /api/jobs lists it, with its result as JSON.
+func runJob(t *testing.T, s *Server, method, target string) (Job, string) {
+	t.Helper()
+	code, body := send(t, s, method, target, "")
+	var queued Job
+	if err := json.Unmarshal([]byte(body), &queued); err != nil || code != http.StatusAccepted || queued.ID == 0 {
+		t.Fatalf("%s %s: code=%d body=%s", method, target, code, body)
+	}
+	s.waitJobs()
+	_, body = send(t, s, "GET", "/api/jobs", "")
+	var jobs []Job
+	if err := json.Unmarshal([]byte(body), &jobs); err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range jobs {
+		if j.ID == queued.ID {
+			res, _ := json.MarshalIndent(j.Result, "", "  ")
+			return j, string(res)
+		}
+	}
+	t.Fatalf("job %d not listed: %s", queued.ID, body)
+	return Job{}, ""
+}
+
 func TestLibraryTitlesAndScan(t *testing.T) {
 	s, _ := libServer(nil)
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
@@ -211,10 +236,10 @@ func TestLibraryTitlesAndScan(t *testing.T) {
 		t.Errorf("list: code=%d body=%s", code, body)
 	}
 
-	code, body = send(t, s, "POST", "/api/libraries/1/scan", "")
+	j, body := runJob(t, s, "POST", "/api/libraries/1/scan")
 	var res scanResponse
-	if err := json.Unmarshal([]byte(body), &res); err != nil || code != http.StatusOK || res.Added != 2 || res.Library.Name != "Movies" {
-		t.Errorf("scan: code=%d body=%s", code, body)
+	if err := json.Unmarshal([]byte(body), &res); err != nil || j.State != "done" || j.Kind != "scan" || j.LibraryName != "Movies" || res.Added != 2 || res.Library.Name != "Movies" {
+		t.Errorf("scan: %+v %s", j, body)
 	}
 
 	code, body = send(t, s, "GET", "/api/libraries/1/titles", "")
@@ -270,28 +295,78 @@ func TestBrowseLibrary(t *testing.T) {
 	}
 }
 
-func TestOnlyOneScanAtATime(t *testing.T) {
-	started, release := make(chan struct{}), make(chan struct{})
-	s, _ := libServer(func(context.Context, catalog.Library) (scan.Result, error) {
-		close(started)
-		<-release
-		return scan.Result{}, nil
+// Jobs run one at a time in order; asking again for one that's waiting or
+// running gives the same job; progress shows while it runs; a job can be
+// stopped.
+func TestJobsQueue(t *testing.T) {
+	started, release := make(chan string, 4), make(chan struct{})
+	s, _ := libServer(func(ctx context.Context, lib catalog.Library) (scan.Result, error) {
+		progress.Report(ctx, "Reading files", 3, 10)
+		started <- lib.Name
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return scan.Result{}, ctx.Err()
+		}
+		return scan.Result{Added: 1}, nil
 	})
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"Kids","media_type":"movie","paths":["/home/jdube/movies"]}`)
 
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() { defer wg.Done(); send(t, s, "POST", "/api/libraries/1/scan", "") }()
-	select {
-	case <-started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("first scan never started")
+	jobOf := func(body string) Job {
+		var j Job
+		if err := json.Unmarshal([]byte(body), &j); err != nil {
+			t.Fatal(err)
+		}
+		return j
 	}
-	if code, body := send(t, s, "POST", "/api/libraries/1/scan", ""); code != http.StatusConflict {
-		t.Errorf("second scan: code=%d body=%s", code, body)
+	_, b1 := send(t, s, "POST", "/api/libraries/1/scan", "")
+	first := jobOf(b1)
+	if name := <-started; name != "Movies" {
+		t.Fatalf("started %s", name)
 	}
-	close(release)
-	wg.Wait()
+	_, again := send(t, s, "POST", "/api/libraries/1/scan", "")
+	if jobOf(again).ID != first.ID {
+		t.Errorf("a second scan of the same library made a new job: %s", again)
+	}
+	_, b2 := send(t, s, "POST", "/api/libraries/2/scan", "")
+	_, b3 := send(t, s, "POST", "/api/libraries/3/scan", "")
+	second, third := jobOf(b2), jobOf(b3)
+	if second.State != "queued" {
+		t.Errorf("second = %+v", second)
+	}
+	_, body := send(t, s, "GET", "/api/jobs", "")
+	var jobs []Job
+	if err := json.Unmarshal([]byte(body), &jobs); err != nil || len(jobs) != 3 || jobs[0].State != "running" ||
+		jobs[0].Step != "Reading files" || jobs[0].Done != 3 || jobs[0].Total != 10 || jobs[1].State != "queued" {
+		t.Fatalf("jobs = %s", body)
+	}
+	// Deleting a library drops its waiting job, and isn't allowed while
+	// its own job runs.
+	if code, _ := send(t, s, "DELETE", "/api/libraries/1", ""); code != http.StatusConflict {
+		t.Errorf("delete during its scan: %d", code)
+	}
+	if code, _ := send(t, s, "DELETE", "/api/libraries/3", ""); code != http.StatusOK {
+		t.Errorf("delete with a waiting scan: %d", code)
+	}
+	_ = third
+	release <- struct{}{} // Movies finishes
+	if name := <-started; name != "TV" {
+		t.Fatalf("started %s", name)
+	}
+	if code, _ := send(t, s, "DELETE", "/api/jobs/"+strconv.FormatInt(second.ID, 10), ""); code != http.StatusNoContent {
+		t.Errorf("stop: %d", code)
+	}
+	s.waitJobs()
+	_, body = send(t, s, "GET", "/api/jobs", "")
+	jobs = nil
+	if err := json.Unmarshal([]byte(body), &jobs); err != nil || len(jobs) != 2 || jobs[0].State != "done" || jobs[1].State != "stopped" {
+		t.Errorf("after = %s", body)
+	}
+	if code, _ := send(t, s, "DELETE", "/api/jobs/99", ""); code != http.StatusNotFound {
+		t.Errorf("stop unknown: %d", code)
+	}
 }
 
 func TestScanRunsMatchWhenConfigured(t *testing.T) {
@@ -301,14 +376,13 @@ func TestScanRunsMatchWhenConfigured(t *testing.T) {
 	}
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
 
-	code, body := send(t, s, "POST", "/api/libraries/1/scan", "")
+	_, body := runJob(t, s, "POST", "/api/libraries/1/scan")
 	var res scanResponse
-	if err := json.Unmarshal([]byte(body), &res); err != nil || code != http.StatusOK || res.Match == nil || res.Match.Matched != 1 {
-		t.Errorf("scan: code=%d body=%s", code, body)
+	if err := json.Unmarshal([]byte(body), &res); err != nil || res.Match == nil || res.Match.Matched != 1 {
+		t.Errorf("scan: %s", body)
 	}
-	code, body = send(t, s, "POST", "/api/libraries/1/match", "")
-	if code != http.StatusOK || !strings.Contains(body, `"matched": 1`) {
-		t.Errorf("match: code=%d body=%s", code, body)
+	if j, body := runJob(t, s, "POST", "/api/libraries/1/match"); j.Kind != "match" || !strings.Contains(body, `"matched": 1`) {
+		t.Errorf("match: %+v %s", j, body)
 	}
 }
 
@@ -318,9 +392,9 @@ func TestMatchErrorsAreReportedNotFatal(t *testing.T) {
 		return match.Result{}, errors.New("TMDb rejected the API token")
 	}
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
-	code, body := send(t, s, "POST", "/api/libraries/1/scan", "")
-	if code != http.StatusOK || !strings.Contains(body, "rejected the API token") || !strings.Contains(body, `"added": 2`) {
-		t.Errorf("scan should succeed and report the match error: code=%d body=%s", code, body)
+	j, body := runJob(t, s, "POST", "/api/libraries/1/scan")
+	if j.State != "done" || !strings.Contains(body, "rejected the API token") || !strings.Contains(body, `"added": 2`) {
+		t.Errorf("scan should succeed and report the match error: %+v %s", j, body)
 	}
 }
 
@@ -330,9 +404,8 @@ func TestMatchWithoutTMDb(t *testing.T) {
 	if code, body := send(t, s, "POST", "/api/libraries/1/match", ""); code != http.StatusServiceUnavailable || !strings.Contains(body, "CINEVAULT_TMDB_TOKEN") {
 		t.Errorf("code=%d body=%s", code, body)
 	}
-	code, body := send(t, s, "POST", "/api/libraries/1/scan", "")
-	if code != http.StatusOK || !strings.Contains(body, `"match": null`) {
-		t.Errorf("scan without TMDb: code=%d body=%s", code, body)
+	if _, body := runJob(t, s, "POST", "/api/libraries/1/scan"); !strings.Contains(body, `"match": null`) {
+		t.Errorf("scan without TMDb: %s", body)
 	}
 }
 
@@ -440,13 +513,6 @@ func TestDeleteLibrary(t *testing.T) {
 	if len(store.libs) != 1 {
 		t.Fatalf("a bad request deleted: %+v", store.libs)
 	}
-
-	// Not during a scan.
-	s.scanning.Lock()
-	if code, _ := send(t, s, "DELETE", "/api/libraries/1", ""); code != http.StatusConflict {
-		t.Errorf("during scan: %d", code)
-	}
-	s.scanning.Unlock()
 
 	code, body := send(t, s, "DELETE", "/api/libraries/1", `{"keep":{"details":true,"progress":true}}`)
 	if code != 200 || !strings.Contains(body, `"kept": 2`) || !store.lastKeep.Details || !store.lastKeep.Progress || store.lastKeep.Art {

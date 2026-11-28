@@ -12,6 +12,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
 	"github.com/JustinTDCT/CineVault/internal/openlibrary"
+	"github.com/JustinTDCT/CineVault/internal/progress"
 )
 
 // LookupItem is an album, book, audiobook or comic series waiting for a
@@ -98,10 +99,11 @@ func (m LookupMatcher) run(ctx context.Context, libraryID int64, all bool) (Resu
 		return res, fmt.Errorf("load titles to match: %w", err)
 	}
 	src := m.Finder.Source()
-	for _, it := range items {
+	for i, it := range items {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		progress.Report(ctx, "Matching on "+src, i, len(items))
 		fail := func(status, msg string) error {
 			if status == "error" {
 				res.Errors++

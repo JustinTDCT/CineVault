@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
+	"github.com/JustinTDCT/CineVault/internal/progress"
 )
 
 // MusicVideo is a music video title waiting for a MusicBrainz match: the
@@ -69,10 +70,11 @@ func (m MusicVideoMatcher) match(ctx context.Context, libraryID int64, all bool)
 	if err != nil {
 		return res, fmt.Errorf("load music videos to match: %w", err)
 	}
-	for _, v := range videos {
+	for i, v := range videos {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		progress.Report(ctx, "Matching on MusicBrainz", i, len(videos))
 		label := v.Song
 		if v.Artist != "" {
 			label = v.Artist + " – " + v.Song

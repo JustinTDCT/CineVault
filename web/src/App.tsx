@@ -10,6 +10,8 @@ import { AudioProvider } from "./components/AudioPlayer";
 import { Icon } from "./components/Icon";
 import { Toaster } from "./components/Toast";
 import { LibrariesContext } from "./components/Overlays";
+import { JobsProvider, useJobs } from "./components/Jobs";
+import { isActive, jobLine } from "./jobs";
 
 export function App() {
   const route = useRoute();
@@ -39,6 +41,7 @@ export function App() {
 
   return (
     <AudioProvider>
+      <JobsProvider>
       <LibrariesContext.Provider value={libraries}>
       <div className="cv-app">
         <nav className="cv-sidebar" aria-label="Main">
@@ -54,6 +57,7 @@ export function App() {
             <a key={l.id} {...linkTo(`/libraries/${l.id}`)} {...current(l.id === currentLibraryId)}>
               <Icon name={l.media_type} />
               {l.name}
+              <NavBusy libraryId={l.id} />
             </a>
           ))}
           <a {...linkTo("/setup")} {...current(route.page === "setup")}>
@@ -119,6 +123,14 @@ export function App() {
         <Toaster />
       </div>
       </LibrariesContext.Provider>
+      </JobsProvider>
     </AudioProvider>
   );
+}
+
+/** A pulsing dot by a library that's being scanned or matched. */
+function NavBusy({ libraryId }: { libraryId: number }) {
+  const { jobs } = useJobs();
+  const j = jobs.find((x) => x.library_id === libraryId && isActive(x));
+  return j ? <span className="cv-nav-busy" title={jobLine(j, jobs)} aria-label={jobLine(j, jobs)} /> : null;
 }
