@@ -207,15 +207,65 @@ func (AlbumFinder) Source() string    { return "MusicBrainz" }
 func (AlbumFinder) NeedsArtist() bool { return true }
 
 func (f AlbumFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
-	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	groups, err := f.searchGroups(ctx, it)
 	if err != nil {
 		return Found{}, false, err
 	}
 	g, ok := PickReleaseGroup(it, groups)
+	if base := AlbumBaseName(it.Name); !ok && base != it.Name {
+		plain := it
+		plain.Name = base
+		g, ok = PickReleaseGroup(plain, groups)
+	}
 	if !ok {
 		return Found{}, false, nil
 	}
 	return f.found(ctx, g)
+}
+
+// searchGroups searches by the album's name and, when it ends in an
+// edition note ("Fumbling Towards Ecstasy (Legacy Edition)"), by the name
+// without it too: MusicBrainz lists editions under the album's own title.
+func (f AlbumFinder) searchGroups(ctx context.Context, it LookupItem) ([]musicbrainz.ReleaseGroup, error) {
+	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	if err != nil {
+		return nil, err
+	}
+	base := AlbumBaseName(it.Name)
+	if base == it.Name {
+		return groups, nil
+	}
+	more, err := f.MB.SearchReleaseGroups(ctx, it.Artist, base)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, g := range groups {
+		seen[g.ID] = true
+	}
+	for _, g := range more {
+		if !seen[g.ID] {
+			groups = append(groups, g)
+		}
+	}
+	return groups, nil
+}
+
+// editionNote matches a trailing bracket that names an edition rather than
+// being part of the title: "(Legacy Edition)", "[Deluxe]", "(2011
+// Remaster)", "(Expanded)", "(25th Anniversary Edition)".
+var editionNote = regexp.MustCompile(`(?i)\s*[(\[][^()\[\]]*\b(edition|deluxe|remaster(ed)?|expanded|anniversary|bonus|reissue|legacy|special|collector'?s|version|super|limited)\b[^()\[\]]*[)\]]\s*$`)
+
+// AlbumBaseName is an album's name without trailing edition notes.
+func AlbumBaseName(name string) string {
+	base := name
+	for {
+		next := strings.TrimSpace(editionNote.ReplaceAllString(base, ""))
+		if next == base || next == "" {
+			return base
+		}
+		base = next
+	}
 }
 
 func (f AlbumFinder) found(ctx context.Context, g musicbrainz.ReleaseGroup) (Found, bool, error) {
@@ -231,7 +281,7 @@ func (f AlbumFinder) found(ctx context.Context, g musicbrainz.ReleaseGroup) (Fou
 }
 
 func (f AlbumFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, error) {
-	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	groups, err := f.searchGroups(ctx, it)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +301,7 @@ func (f AlbumFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, er
 }
 
 func (f AlbumFinder) Get(ctx context.Context, it LookupItem, id string) (Found, bool, error) {
-	groups, err := f.MB.SearchReleaseGroups(ctx, it.Artist, it.Name)
+	groups, err := f.searchGroups(ctx, it)
 	if err != nil {
 		return Found{}, false, err
 	}
