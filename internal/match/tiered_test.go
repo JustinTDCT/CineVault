@@ -168,3 +168,18 @@ func TestBookISBN(t *testing.T) {
 		t.Errorf("%+v %v %v %v", f, ok, err, ol.calls)
 	}
 }
+
+func TestKeepCasing(t *testing.T) {
+	for _, c := range [][3]string{
+		{"RESURGENT", "Resurgent", "Resurgent"},
+		{"RESURGENT", "Something Else", "RESURGENT"},
+		{"Resurgent", "RESURGENT", "Resurgent"},
+		{"IT", "It", "It"},
+		{"1984", "1984", "1984"},
+		{"", "x", ""},
+	} {
+		if got := keepCasing(c[0], c[1]); got != c[2] {
+			t.Errorf("keepCasing(%q, %q) = %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+}

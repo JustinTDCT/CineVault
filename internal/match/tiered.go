@@ -137,7 +137,9 @@ func (f GoogleBooksFinder) Find(ctx context.Context, it LookupItem) (Found, bool
 			return Found{}, false, err
 		}
 		if v, ok := PickBookVolume(it, vols); ok {
-			return bookVolumeFound(v), true, nil
+			f := bookVolumeFound(v)
+			f.Name = keepCasing(f.Name, bookMain(it.Name))
+			return f, true, nil
 		}
 	}
 	return Found{}, false, nil
@@ -279,4 +281,16 @@ func plainText(s string) string {
 	s = reHTMLTag.ReplaceAllString(s, "")
 	s = strings.NewReplacer("&amp;", "&", "&quot;", `"`, "&#39;", "'", "&apos;", "'", "&lt;", "<", "&gt;", ">", "&nbsp;", " ").Replace(s)
 	return strings.TrimSpace(reBlankRuns.ReplaceAllString(s, "\n\n"))
+}
+
+// keepCasing returns the files' own title for a source's title in capitals
+// ("RESURGENT" for "Resurgent") when they're the same words.
+func keepCasing(source, files string) string {
+	if source == "" || source != strings.ToUpper(source) || source == strings.ToLower(source) {
+		return source
+	}
+	if Normalize(source) == Normalize(files) && files != strings.ToUpper(files) {
+		return files
+	}
+	return source
 }
