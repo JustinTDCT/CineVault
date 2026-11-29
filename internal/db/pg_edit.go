@@ -170,6 +170,64 @@ func (d *DB) SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer
 	return d.Library(ctx, libraryID)
 }
 
+// SetRetryNotFoundDays sets how often a library's titles that weren't found
+// are looked up again (0 never).
+func (d *DB) SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET retry_not_found_days = $2 WHERE id = $1`, libraryID, days)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
+// LibrariesDueForRetry lists libraries whose "not found" titles are due to
+// be looked up again.
+func (d *DB) LibrariesDueForRetry(ctx context.Context) ([]catalog.Library, error) {
+	rows, err := d.Pool.Query(ctx, `SELECT id FROM libraries
+		WHERE retry_not_found_days > 0
+		  AND (not_found_retried_at IS NULL OR not_found_retried_at < now() - make_interval(days => retry_not_found_days))
+		ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.Library, 0, len(ids))
+	for _, id := range ids {
+		l, err := d.Library(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// RetryNotFound sends a library's titles that weren't found, and weren't
+// looked up in the last days, back to be matched; it returns how many.
+func (d *DB) RetryNotFound(ctx context.Context, libraryID int64, days int) (int, error) {
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE titles SET match_status = 'unmatched'
+		WHERE library_id = $1 AND match_status = 'not_found' AND NOT '*' = ANY(locked_fields)
+		  AND COALESCE(match_checked_at, updated_at) < now() - make_interval(days => $2)`, libraryID, days)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE libraries SET not_found_retried_at = now() WHERE id = $1`, libraryID); err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), tx.Commit(ctx)
+}
+
 // SetPosterOverlays saves a library's poster overlay layout (JSON, already
 // checked); nil goes back to the default for its kind.
 func (d *DB) SetPosterOverlays(ctx context.Context, libraryID int64, layout []byte) (catalog.Library, error) {

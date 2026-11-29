@@ -67,6 +67,9 @@ type Options struct {
 	Lookups map[string]Lookup
 	// Sources are the metadata source choices; nil hides them.
 	Sources *SourceSettings
+	// EpisodeOrders lists and changes shows' episode orders; nil without
+	// TMDb.
+	EpisodeOrders EpisodeOrders
 	// Fix searches and fixes one title's match by hand; nil turns it off.
 	// AfterMatch runs (in the background) after a title's match changed, so
 	// the cache can look it up.
@@ -117,6 +120,12 @@ type LibraryStore interface {
 	SetTitleLocks(ctx context.Context, titleID int64, l catalog.TitleLocks) (catalog.TitleLocks, error)
 	// SetPreferLocalMetadata sets whether a library's files win over lookups.
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
+	// SetRetryNotFoundDays sets how often "not found" titles are retried.
+	SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error)
+	// LibrariesDueForRetry and RetryNotFound look "not found" titles up
+	// again on each library's schedule.
+	LibrariesDueForRetry(ctx context.Context) ([]catalog.Library, error)
+	RetryNotFound(ctx context.Context, libraryID int64, days int) (int, error)
 	// SetPosterOverlays saves a library's overlay layout (nil: the default).
 	SetPosterOverlays(ctx context.Context, libraryID int64, layout []byte) (catalog.Library, error)
 	// DeleteLibrary deletes a library and its titles, first keeping what
@@ -171,6 +180,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings/sources", s.getSources)
 	mux.HandleFunc("PUT /api/settings/sources", s.putSources)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)
+	mux.HandleFunc("GET /api/titles/{id}/episode-orders", s.episodeOrders)
+	mux.HandleFunc("PUT /api/titles/{id}/episode-order", s.setEpisodeOrder)
 	mux.HandleFunc("DELETE /api/jobs/{id}", s.stopJob)
 	mux.HandleFunc("GET /api/kept", s.kept)
 	mux.HandleFunc("DELETE /api/kept", s.forgetKept)

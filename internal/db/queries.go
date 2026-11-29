@@ -7,15 +7,15 @@ const (
 	sqlCreateLibrary = `
 		INSERT INTO libraries (name, media_type, paths, prefer_local_metadata)
 		VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at`
+		RETURNING id, created_at, retry_not_found_days`
 
 	sqlLibraries = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days
 		FROM libraries
 		ORDER BY name`
 
 	sqlLibrary = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days
 		FROM libraries
 		WHERE id = $1`
 
@@ -39,9 +39,29 @@ const (
 
 	// $5 year and $6 tmdb_id: 0 means unknown.
 	sqlInsertTitle = `
-		INSERT INTO titles (library_id, media_type, name, file_title, sort_name, year, file_year, tmdb_id, artist, file_artist)
-		VALUES ($1, $2, $3, $3, $4, NULLIF($5::integer, 0), NULLIF($5::integer, 0), NULLIF($6::integer, 0), NULLIF($7, ''), NULLIF($7, ''))
+		INSERT INTO titles (library_id, media_type, name, file_title, sort_name, year, file_year, tmdb_id, artist, file_artist,
+		                    hint_imdb_id, tvdb_id)
+		VALUES ($1, $2, $3, $3, $4, NULLIF($5::integer, 0), NULLIF($5::integer, 0), NULLIF($6::integer, 0), NULLIF($7, ''), NULLIF($7, ''),
+		        NULLIF($8, ''), NULLIF($9::integer, 0))
 		RETURNING id`
+
+	// New IDs from names or hint files on a title found again. A different
+	// TMDb ID, or a new IMDb ID, sends an unlocked title back to be matched
+	// (adding {tmdb-…} to a folder fixes a wrong match on the next scan).
+	sqlApplyHints = `
+		UPDATE titles SET
+		    match_status = CASE WHEN '*' = ANY(locked_fields) THEN match_status
+		                        WHEN NULLIF($2::integer, 0) IS NOT NULL AND tmdb_id IS DISTINCT FROM $2 THEN 'unmatched'
+		                        WHEN NULLIF($2::integer, 0) IS NULL AND NULLIF($3, '') IS NOT NULL
+		                             AND hint_imdb_id IS DISTINCT FROM $3 AND imdb_id IS DISTINCT FROM $3 THEN 'unmatched'
+		                        ELSE match_status END,
+		    tmdb_id = CASE WHEN '*' = ANY(locked_fields) THEN tmdb_id
+		                   WHEN NULLIF($2::integer, 0) IS NOT NULL THEN $2
+		                   WHEN NULLIF($3, '') IS NOT NULL AND hint_imdb_id IS DISTINCT FROM $3 AND imdb_id IS DISTINCT FROM $3 THEN NULL
+		                   ELSE tmdb_id END,
+		    hint_imdb_id = COALESCE(NULLIF($3, ''), hint_imdb_id),
+		    tvdb_id = COALESCE(NULLIF($4::integer, 0), tvdb_id)
+		WHERE id = $1`
 
 	// Keeps an existing runtime; fills it in if it was empty.
 	sqlUpsertEdition = `
@@ -164,18 +184,20 @@ const (
 		WHERE v.id = $1`
 
 	sqlTitlesToMatch = `
-		SELECT id, media_type, file_title, COALESCE(file_year, 0), COALESCE(tmdb_id, 0)
+		SELECT id, media_type, file_title, COALESCE(file_year, 0), COALESCE(tmdb_id, 0),
+		       COALESCE(hint_imdb_id, ''), COALESCE(tvdb_id, 0)
 		FROM titles
 		WHERE library_id = $1 AND match_status IN ('unmatched', 'error')
 		ORDER BY sort_name, id`
 
 	// Matched shows with episodes that have no TMDb details yet.
 	sqlShowsNeedingEpisodes = `
-		SELECT t.id, t.name, t.tmdb_id, array_agg(DISTINCT e.season_number ORDER BY e.season_number)
+		SELECT t.id, t.name, t.tmdb_id, array_agg(DISTINCT e.season_number ORDER BY e.season_number),
+		       COALESCE(t.episode_order, ''), COALESCE(t.tvdb_id, 0)
 		FROM titles t
 		JOIN episodes e ON e.title_id = t.id
 		WHERE t.library_id = $1 AND t.media_type = 'tv' AND t.match_status = 'matched'
-		  AND t.tmdb_id IS NOT NULL AND e.tmdb_id IS NULL
+		  AND t.tmdb_id IS NOT NULL AND e.details_from IS NULL
 		GROUP BY t.id, t.name, t.tmdb_id
 		ORDER BY t.id`
 
@@ -188,13 +210,14 @@ const (
 
 	sqlSaveEpisode = `
 		INSERT INTO episodes (title_id, season_number, episode_number, name, overview, air_date,
-		                      runtime_minutes, still_path, rating, tmdb_id)
+		                      runtime_minutes, still_path, rating, tmdb_id, details_from)
 		VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6::text, '')::date,
-		        NULLIF($7::integer, 0), NULLIF($8, ''), NULLIF($9::float8, 0)::numeric(3, 1), $10)
+		        NULLIF($7::integer, 0), NULLIF($8, ''), NULLIF($9::float8, 0)::numeric(3, 1), NULLIF($10::integer, 0), $11)
 		ON CONFLICT (title_id, season_number, episode_number) DO UPDATE SET
 		    name = COALESCE(EXCLUDED.name, episodes.name), overview = EXCLUDED.overview,
 		    air_date = EXCLUDED.air_date, runtime_minutes = EXCLUDED.runtime_minutes,
-		    still_path = EXCLUDED.still_path, rating = EXCLUDED.rating, tmdb_id = EXCLUDED.tmdb_id`
+		    still_path = EXCLUDED.still_path, rating = EXCLUDED.rating, tmdb_id = EXCLUDED.tmdb_id,
+		    details_from = EXCLUDED.details_from`
 
 	// One row per episode file (or per episode with no file); specials last.
 	sqlTitleEpisodes = `
@@ -228,7 +251,7 @@ const (
 		ORDER BY sort_name, id`
 
 	sqlSaveMatchFailure = `
-		UPDATE titles SET match_status = $2, match_error = $3, updated_at = now()
+		UPDATE titles SET match_status = $2, match_error = $3, match_checked_at = now(), updated_at = now()
 		WHERE id = $1`
 
 	// A library's titles, one row per version, in display order.
@@ -289,7 +312,8 @@ const (
 		       t.locked_fields, COALESCE(t.publisher, ''), COALESCE(t.cover_url, ''), lib.prefer_local_metadata,
 		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
 		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, ''),
-		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, '')
+		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
+		       COALESCE(t.episode_order, '')
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

@@ -46,6 +46,9 @@ type Info struct {
 	PageCount int     `xml:"PageCount"`
 	Count     int     `xml:"Count"`
 	Rating    float64 `xml:"CommunityRating"`
+	// Web and Notes often hold the Comic Vine link or ID taggers used.
+	Web   string `xml:"Web"`
+	Notes string `xml:"Notes"`
 }
 
 // Reader opens comic archives. Bsdtar is the bsdtar binary ("" to look it

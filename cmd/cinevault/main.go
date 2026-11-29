@@ -37,6 +37,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/thumb"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
 	"github.com/JustinTDCT/CineVault/internal/transcode"
+	"github.com/JustinTDCT/CineVault/internal/tvdb"
 	"github.com/JustinTDCT/CineVault/internal/webui"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
 	"github.com/JustinTDCT/CineVault/pkg/imagecache"
@@ -154,11 +155,19 @@ func run(log *slog.Logger) error {
 	fixer := match.Fixer{Store: database, Finders: map[string]match.Finder{}}
 	// The Edit dialog's poster and background choices.
 	art := artwork.Finder{}
+	// Shows' episode orders: TMDb's, plus TheTVDB's with a key.
+	var episodeOrders server.EpisodeOrders
 	if cfg.TMDbToken != "" {
 		tmdbClient := tmdb.New(cfg.TMDbToken)
 		fixer.TMDb = tmdbClient
 		art.TMDb = tmdbClient
-		matcher := match.Matcher{Store: database, Source: tmdbClient}
+		orders := &match.Orders{Store: database, TMDb: tmdbClient}
+		if cfg.TVDBKey != "" {
+			orders.TVDB = &tvdb.Client{Key: cfg.TVDBKey, PIN: cfg.TVDBPIN, UserAgent: "CineVault/" + version}
+		}
+		episodeOrders = orders
+		fixer.Orders = orders
+		matcher := match.Matcher{Store: database, Source: tmdbClient, Orders: orders}
 		matchFn = func(ctx context.Context, libraryID int64) (match.Result, error) {
 			res, err := matcher.MatchLibrary(ctx, libraryID)
 			if err == nil {
@@ -173,7 +182,7 @@ func run(log *slog.Logger) error {
 			}
 			return res, err
 		}
-		log.Info("metadata", "source", "TMDb")
+		log.Info("metadata", "source", "TMDb", "tvdb_orders", cfg.TVDBKey != "")
 	} else {
 		log.Warn("metadata: CINEVAULT_TMDB_TOKEN not set; titles won't be matched to TMDb")
 	}
@@ -259,6 +268,7 @@ func run(log *slog.Logger) error {
 		MatchMusicVideos:   matchMusicVideos,
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
+		EpisodeOrders:      episodeOrders,
 		Sources: &server.SourceSettings{
 			Get: func() server.MetadataSources { return server.MetadataSources{Audible: audibleOn.Load()} },
 			Set: func(ctx context.Context, s server.MetadataSources) error {
@@ -299,6 +309,26 @@ func run(log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Titles that weren't found are looked up again on each library's
+	// schedule (a week by default): checked hourly, from 10 minutes in.
+	go func() {
+		select {
+		case <-time.After(10 * time.Minute):
+		case <-ctx.Done():
+			return
+		}
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			api.RetryNotFound(ctx)
+			select {
+			case <-t.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	reaperDone := make(chan struct{})
 	go func() { streamer.RunReaper(ctx); close(reaperDone) }()
 	go cache.Run(ctx)

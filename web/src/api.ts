@@ -13,6 +13,16 @@ export interface Library {
   prefer_local_metadata: boolean;
   /** What its posters show; null for the default layout of its kind. */
   poster_overlays?: Layout | null;
+  /** How often titles not found are looked up again, in days; 0 never. */
+  retry_not_found_days?: number;
+}
+
+/** One way to number a show's episodes. */
+export interface EpisodeOrder {
+  id: string;
+  name: string;
+  source: string;
+  note?: string;
 }
 
 /** What to keep when a library is deleted, for a rebuild over the same files. */
@@ -185,7 +195,8 @@ export interface Title {
   genres: string[];
   rating?: number;
   collection_name?: string;
-  match_status: "unmatched" | "matched" | "not_found" | "error";
+  /** "review": a close match waits for a person to confirm it in Fix Match. */
+  match_status: "unmatched" | "matched" | "not_found" | "error" | "review";
   match_error?: string;
   /** Music videos and albums: who performs it. */
   artist?: string;
@@ -226,6 +237,8 @@ export interface Title {
   isbn?: string;
   google_books_id?: string;
   match_source?: string;
+  /** A show's episode order when not TMDb's aired one ("tmdb-group:…", "tvdb:dvd"). */
+  episode_order?: string;
   publisher?: string;
   /** No lookup or cache record changes a locked title. */
   locked?: boolean;
@@ -367,6 +380,8 @@ export interface MatchResult {
   matched: number;
   not_found: number;
   errors: number;
+  /** Close matches held for a person to confirm. */
+  review?: number;
   episodes?: number;
   messages: string[];
   error?: string;
@@ -532,7 +547,10 @@ export const api = {
   saveSources: (s: MetadataSources) => request<MetadataSources>("PUT", "/api/settings/sources", s),
   folders: (path?: string) => request<FolderList>("GET", `/api/folders${path ? `?path=${encodeURIComponent(path)}` : ""}`),
   forgetKept: () => request<null>("DELETE", "/api/kept"),
-  updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>
+  episodeOrders: (titleId: number) => request<{ current: string; orders: EpisodeOrder[] }>("GET", `/api/titles/${titleId}/episode-orders`),
+  setEpisodeOrder: (titleId: number, order: string) =>
+    request<{ order: string; episodes: number }>("PUT", `/api/titles/${titleId}/episode-order`, { order }),
+  updateLibrary: (libraryId: number, s: { prefer_local_metadata?: boolean; retry_not_found_days?: number }) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
   report: (titleId: number, edition: string, field: ReportField, message: string) =>
     request<{ report_id: string }>("POST", `/api/titles/${titleId}/report`, { edition, field, message }),

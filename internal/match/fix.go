@@ -39,6 +39,9 @@ type FixTitle struct {
 	MatchID string
 	// Locked: the whole title is locked, so nothing may change it.
 	Locked bool
+	// A show's episode order and TVDB series, kept by Refresh.
+	EpisodeOrder string
+	TVDBID       int
 }
 
 // FixStore is what fixing a match needs from the database.
@@ -70,6 +73,7 @@ type Fixer struct {
 	TMDb        Source           // movies and shows
 	MusicVideos MusicVideoSource // MusicBrainz recordings
 	Finders     map[string]Finder
+	Orders      *Orders // a show's chosen episode order, kept by Refresh
 }
 
 // Source names where a title of this media type is matched, "" for none.
@@ -302,9 +306,14 @@ func (f Fixer) applyTMDb(ctx context.Context, t FixTitle, id int) error {
 		for _, s := range show.Seasons {
 			seasons = append(seasons, s.SeasonNumber)
 		}
-		m := Matcher{Store: nilMatchStore{f.Store}, Source: f.TMDb}
+		m := Matcher{Store: nilMatchStore{f.Store}, Source: f.TMDb, Orders: f.Orders}
 		var res Result
-		return m.fetchSeasons(ctx, ShowSeasons{TitleID: t.ID, Name: t.Name, TMDbID: show.ID, Seasons: seasons}, &res)
+		order := t.EpisodeOrder
+		if strconv.Itoa(id) != t.MatchID {
+			order = "" // another show: its orders differ (SaveMatch cleared it)
+		}
+		return m.fetchSeasons(ctx, ShowSeasons{TitleID: t.ID, Name: t.Name, TMDbID: show.ID, Seasons: seasons,
+			Order: order, TVDBID: t.TVDBID}, &res)
 	}
 	movie, err := f.TMDb.Movie(ctx, id)
 	if errors.Is(err, tmdb.ErrNotFound) {

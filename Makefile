@@ -5,6 +5,7 @@ TMDB_ENV ?= $(HOME)/.config/cinevault/tmdb.env
 CACHE_ENV ?= $(HOME)/.config/cinevault/cache.env
 COMICVINE_ENV ?= $(HOME)/.config/cinevault/comicvine.env
 GOOGLEBOOKS_ENV ?= $(HOME)/.config/cinevault/googlebooks.env
+TVDB_ENV ?= $(HOME)/.config/cinevault/tvdb.env
 
 .PHONY: build web test test-web test-db vet fmt run
 
@@ -45,11 +46,11 @@ fmt:
 # Runs the server against the development database container.
 # Reads credentials from $(DB_ENV) and, if present, the TMDb token from
 # $(TMDB_ENV), the CineVault Cache URL and token from $(CACHE_ENV) and the
-# Comic Vine key from $(COMICVINE_ENV) and the Google Books key from
-# $(GOOGLEBOOKS_ENV)
+# Comic Vine key from $(COMICVINE_ENV), the Google Books key from
+# $(GOOGLEBOOKS_ENV) and the TheTVDB key from $(TVDB_ENV)
 # (see docs/environment/test-server.md).
 run: build
 	@test -f "$(DB_ENV)" || { echo "Missing $(DB_ENV)"; exit 1; }
-	@set -a; . "$(DB_ENV)"; if [ -f "$(TMDB_ENV)" ]; then . "$(TMDB_ENV)"; fi; if [ -f "$(CACHE_ENV)" ]; then . "$(CACHE_ENV)"; fi; if [ -f "$(COMICVINE_ENV)" ]; then . "$(COMICVINE_ENV)"; fi; if [ -f "$(GOOGLEBOOKS_ENV)" ]; then . "$(GOOGLEBOOKS_ENV)"; fi; set +a; \
+	@set -a; . "$(DB_ENV)"; if [ -f "$(TMDB_ENV)" ]; then . "$(TMDB_ENV)"; fi; if [ -f "$(CACHE_ENV)" ]; then . "$(CACHE_ENV)"; fi; if [ -f "$(COMICVINE_ENV)" ]; then . "$(COMICVINE_ENV)"; fi; if [ -f "$(GOOGLEBOOKS_ENV)" ]; then . "$(GOOGLEBOOKS_ENV)"; fi; if [ -f "$(TVDB_ENV)" ]; then . "$(TVDB_ENV)"; fi; set +a; \
 	CINEVAULT_DATABASE_URL="postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@127.0.0.1:5432/$$POSTGRES_DB" \
 	./bin/cinevault

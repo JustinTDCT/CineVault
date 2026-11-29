@@ -24,6 +24,7 @@ type fakeLibraries struct {
 	lastEdit   catalog.TitleEdit
 	lastBrowse string
 	lastKeep   catalog.Keep
+	retried    []int64
 	kept       catalog.Kept
 }
 
@@ -454,6 +455,31 @@ func TestPosterOverlays(t *testing.T) {
 	}
 }
 
+func (f *fakeLibraries) SetRetryNotFoundDays(_ context.Context, id int64, days int) (catalog.Library, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs[i].RetryNotFoundDays = days
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
+func (f *fakeLibraries) LibrariesDueForRetry(context.Context) ([]catalog.Library, error) {
+	var out []catalog.Library
+	for _, l := range f.libs {
+		if l.RetryNotFoundDays > 0 {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeLibraries) RetryNotFound(_ context.Context, id int64, _ int) (int, error) {
+	f.retried = append(f.retried, id)
+	return 2, nil
+}
+
 func (f *fakeLibraries) SetPreferLocalMetadata(_ context.Context, id int64, prefer bool) (catalog.Library, error) {
 	for i := range f.libs {
 		if f.libs[i].ID == id {
@@ -523,5 +549,38 @@ func TestDeleteLibrary(t *testing.T) {
 	}
 	if code, _ := send(t, s, "DELETE", "/api/kept", ""); code != http.StatusNoContent || store.kept.Titles != 0 {
 		t.Errorf("forget: %d", code)
+	}
+}
+
+// "Not found" titles are looked up again on each library's schedule, as a
+// match job.
+func TestRetryNotFound(t *testing.T) {
+	s, store := libServer(nil)
+	matched := 0
+	s.opt.Match = func(context.Context, int64) (match.Result, error) {
+		matched++
+		return match.Result{Matched: 2, Messages: []string{}}, nil
+	}
+	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"Books","media_type":"book","paths":["/home/jdube/movies"]}`)
+
+	for _, bad := range []string{`{"retry_not_found_days":-1}`, `{"retry_not_found_days":400}`, `{}`} {
+		if code, _ := send(t, s, "PATCH", "/api/libraries/1", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if code, body := send(t, s, "PATCH", "/api/libraries/1", `{"retry_not_found_days":7}`); code != 200 || !strings.Contains(body, `"retry_not_found_days": 7`) {
+		t.Fatalf("patch: %d %s", code, body)
+	}
+	send(t, s, "PATCH", "/api/libraries/2", `{"retry_not_found_days":7}`) // no matcher for books here: skipped
+
+	s.RetryNotFound(context.Background())
+	s.waitJobs()
+	if len(store.retried) != 1 || store.retried[0] != 1 || matched != 1 {
+		t.Errorf("retried %v, matched %d", store.retried, matched)
+	}
+	_, body := send(t, s, "GET", "/api/jobs", "")
+	if !strings.Contains(body, `"kind": "match"`) || !strings.Contains(body, `"library_name": "Movies"`) {
+		t.Errorf("jobs: %s", body)
 	}
 }

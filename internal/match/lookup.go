@@ -26,9 +26,14 @@ type LookupItem struct {
 	Artist    string
 	Year      int
 	// ASIN and ISBN are exact IDs the files carry (audiobooks and ebooks),
-	// looked up before any search.
-	ASIN string
-	ISBN string
+	// looked up before any search; so are an album's MusicBrainz IDs and a
+	// comic's Comic Vine IDs.
+	ASIN           string
+	ISBN           string
+	MBReleaseGroup string
+	MBRelease      string
+	CVVolume       int
+	CVIssue        int
 }
 
 func (it LookupItem) label() string {
@@ -128,7 +133,7 @@ func (m LookupMatcher) run(ctx context.Context, libraryID int64, all bool) (Resu
 			res.Messages = append(res.Messages, it.label()+": "+msg)
 			return m.Store.SaveMatchFailure(ctx, it.ID, status, msg)
 		}
-		if m.Finder.NeedsArtist() && Normalize(it.Artist) == "" {
+		if m.Finder.NeedsArtist() && Normalize(it.Artist) == "" && !it.hasIDs() {
 			if err := fail("not_found", "no artist or author in the tags or file names"); err != nil {
 				return res, err
 			}
@@ -137,6 +142,15 @@ func (m LookupMatcher) run(ctx context.Context, libraryID int64, all bool) (Resu
 		f, ok, err := m.Finder.Find(ctx, it)
 		if errors.Is(err, comicvine.ErrBadKey) {
 			return res, err // every other title would fail the same way
+		}
+		var review *ReviewError
+		if errors.As(err, &review) {
+			res.Review++
+			res.Messages = append(res.Messages, it.label()+": "+review.Error())
+			if serr := m.Store.SaveMatchFailure(ctx, it.ID, "review", review.Error()); serr != nil {
+				return res, serr
+			}
+			continue
 		}
 		if err != nil {
 			if serr := fail("error", err.Error()); serr != nil {
@@ -243,6 +257,8 @@ func bookMain(name string) string {
 type AlbumFinder struct {
 	MB interface {
 		SearchReleaseGroups(ctx context.Context, artist, album string) ([]musicbrainz.ReleaseGroup, error)
+		ReleaseGroup(ctx context.Context, id string) (musicbrainz.ReleaseGroup, bool, error)
+		ReleaseGroupOfRelease(ctx context.Context, releaseID string) (musicbrainz.ReleaseGroup, bool, error)
 		ReleaseGroupGenres(ctx context.Context, id string, max int) ([]string, error)
 		CoverArtURL(ctx context.Context, releaseGroupID string) (string, error)
 	}
@@ -252,6 +268,28 @@ func (AlbumFinder) Source() string    { return "MusicBrainz" }
 func (AlbumFinder) NeedsArtist() bool { return true }
 
 func (f AlbumFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
+	// Picard's tags name the album exactly.
+	if it.MBReleaseGroup != "" {
+		g, ok, err := f.MB.ReleaseGroup(ctx, it.MBReleaseGroup)
+		if err != nil {
+			return Found{}, false, err
+		}
+		if ok {
+			return f.found(ctx, g)
+		}
+	}
+	if it.MBRelease != "" {
+		g, ok, err := f.MB.ReleaseGroupOfRelease(ctx, it.MBRelease)
+		if err != nil {
+			return Found{}, false, err
+		}
+		if ok {
+			return f.found(ctx, g)
+		}
+	}
+	if Normalize(it.Artist) == "" {
+		return Found{}, false, nil
+	}
 	groups, err := f.searchGroups(ctx, it)
 	if err != nil {
 		return Found{}, false, err
@@ -263,7 +301,15 @@ func (f AlbumFinder) Find(ctx context.Context, it LookupItem) (Found, bool, erro
 		g, ok = PickReleaseGroup(plain, groups)
 	}
 	if !ok {
-		return Found{}, false, nil
+		name := AlbumBaseName(it.Name)
+		return Found{}, false, closest(groups,
+			func(g musicbrainz.ReleaseGroup) bool { return g.ID != "" && sameArtist(g.Artist, it.Artist) },
+			func(g musicbrainz.ReleaseGroup) float64 {
+				return max(Similarity(g.Title, it.Name), Similarity(g.Title, name)) - yearPenalty(it.Year, yearOf(g.FirstReleaseDate))
+			},
+			func(g musicbrainz.ReleaseGroup) string {
+				return g.Artist + " – " + withYear(g.Title, yearOf(g.FirstReleaseDate))
+			})
 	}
 	return f.found(ctx, g)
 }
@@ -446,6 +492,7 @@ func (f BookFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error
 	// and Commentary, together with Sellic Spell"), then by the whole name.
 	var w openlibrary.Work
 	ok := false
+	var seen []openlibrary.Work
 	for _, q := range searchTitles(it.Name) {
 		works, err := f.OL.Search(ctx, q, it.Artist)
 		if err != nil {
@@ -454,9 +501,13 @@ func (f BookFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error
 		if w, ok = PickWork(it, works); ok {
 			break
 		}
+		seen = append(seen, works...)
 	}
 	if !ok {
-		return Found{}, false, nil
+		return Found{}, false, closest(seen,
+			func(w openlibrary.Work) bool { return w.ID != "" && anyArtist(w.Authors, it.Artist) },
+			func(w openlibrary.Work) float64 { return Similarity(bookMain(w.Title), bookMain(it.Name)) },
+			func(w openlibrary.Work) string { return withYear(w.Title, w.FirstPublishYear) })
 	}
 	return f.found(ctx, w)
 }
@@ -547,6 +598,8 @@ func PickWork(it LookupItem, works []openlibrary.Work) (openlibrary.Work, bool) 
 type ComicFinder struct {
 	CV interface {
 		SearchVolumes(ctx context.Context, name string) ([]comicvine.Volume, error)
+		Volume(ctx context.Context, id int) (comicvine.Volume, bool, error)
+		VolumeOfIssue(ctx context.Context, issueID int) (int, error)
 	}
 }
 
@@ -554,10 +607,29 @@ func (ComicFinder) Source() string    { return "Comic Vine" }
 func (ComicFinder) NeedsArtist() bool { return false }
 
 func (f ComicFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
+	// ComicInfo.xml's Comic Vine link names the series (or an issue of it).
+	volume := it.CVVolume
+	if volume == 0 && it.CVIssue > 0 {
+		v, err := f.CV.VolumeOfIssue(ctx, it.CVIssue)
+		if err != nil {
+			return Found{}, false, err
+		}
+		volume = v
+	}
+	if volume > 0 {
+		v, ok, err := f.CV.Volume(ctx, volume)
+		if err != nil {
+			return Found{}, false, err
+		}
+		if ok {
+			return volumeFound(v), true, nil
+		}
+	}
 	// "Aliens - Book One" is the series "Aliens": try the name as it is,
 	// then without a trailing book or volume number.
 	var v comicvine.Volume
 	ok := false
+	var seen []comicvine.Volume
 	for _, name := range seriesNames(it.Name) {
 		vols, err := f.CV.SearchVolumes(ctx, name)
 		if err != nil {
@@ -568,9 +640,20 @@ func (f ComicFinder) Find(ctx context.Context, it LookupItem) (Found, bool, erro
 		if v, ok = PickVolume(try, vols); ok {
 			break
 		}
+		seen = append(seen, vols...)
 	}
 	if !ok {
-		return Found{}, false, nil
+		names := seriesNames(it.Name)
+		return Found{}, false, closest(seen,
+			func(v comicvine.Volume) bool { return v.ID > 0 },
+			func(v comicvine.Volume) float64 {
+				s := 0.0
+				for _, n := range names {
+					s = max(s, Similarity(v.Name, n))
+				}
+				return s - yearPenalty(it.Year, v.StartYear)
+			},
+			func(v comicvine.Volume) string { return withYear(v.Name, v.StartYear) })
 	}
 	return volumeFound(v), true, nil
 }
@@ -657,4 +740,19 @@ func PickVolume(it LookupItem, vols []comicvine.Volume) (comicvine.Volume, bool)
 		return ok[i].StartYear < ok[j].StartYear
 	})
 	return ok[0], true
+}
+
+// anyArtist reports whether one of a candidate's authors is the files'.
+func anyArtist(authors []string, artist string) bool {
+	for _, a := range authors {
+		if sameArtist(a, artist) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasIDs reports whether the files gave an exact ID, which needs no artist.
+func (it LookupItem) hasIDs() bool {
+	return it.ASIN != "" || it.ISBN != "" || it.MBReleaseGroup != "" || it.MBRelease != "" || it.CVVolume > 0 || it.CVIssue > 0
 }

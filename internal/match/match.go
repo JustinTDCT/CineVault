@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -19,6 +20,10 @@ type Title struct {
 	Name      string // as read from file names
 	Year      int    // 0 when unknown
 	TMDbID    int    // from a {tmdb-…} tag, 0 when absent
+	// IMDbID and TVDBID come from names or hint files; the matcher turns them
+	// into a TMDb ID.
+	IMDbID string
+	TVDBID int
 }
 
 // Store is what the matcher needs from the database.
@@ -47,6 +52,8 @@ type Source interface {
 	SearchTV(ctx context.Context, query string, year int) ([]tmdb.SearchResult, error)
 	TV(ctx context.Context, id int) (tmdb.Show, error)
 	Season(ctx context.Context, showID, season int) (tmdb.Season, error)
+	// Find turns an IMDb or TVDB ID into TMDb's.
+	Find(ctx context.Context, id, source string) (tmdb.Found, error)
 }
 
 // ShowSeasons is a matched show and the seasons to fetch for it.
@@ -55,6 +62,10 @@ type ShowSeasons struct {
 	Name    string
 	TMDbID  int
 	Seasons []int
+	// Order is the show's episode order ("" for TMDb's aired order) and
+	// TVDBID its TVDB series, for TVDB orders.
+	Order  string
+	TVDBID int
 }
 
 // Result summarizes a matching run.
@@ -62,6 +73,8 @@ type Result struct {
 	Matched  int `json:"matched"`
 	NotFound int `json:"not_found"`
 	Errors   int `json:"errors"`
+	// Review is how many came close but need a person to confirm.
+	Review int `json:"review"`
 	// Episodes is how many TV episodes had details fetched.
 	Episodes int `json:"episodes"`
 	// Credits is how many titles matched earlier had their cast fetched.
@@ -73,6 +86,9 @@ type Result struct {
 type Matcher struct {
 	Store  Store
 	Source Source
+	// Orders fetches shows' episodes in another order than TMDb's aired
+	// one; nil leaves such shows' new episodes without details.
+	Orders *Orders
 }
 
 // MatchLibrary matches every unmatched title in the library. A rejected TMDb
@@ -88,6 +104,13 @@ func (m Matcher) MatchLibrary(ctx context.Context, libraryID int64) (Result, err
 			return res, err
 		}
 		progress.Report(ctx, "Matching on TMDb", i, len(titles))
+		if t.TMDbID == 0 {
+			id, err := m.fromOtherID(ctx, t)
+			if errors.Is(err, tmdb.ErrUnauthorized) {
+				return res, err
+			}
+			t.TMDbID = id // a failed lookup falls back to searching
+		}
 		var (
 			movie tmdb.Movie
 			show  tmdb.Show
@@ -100,9 +123,16 @@ func (m Matcher) MatchLibrary(ctx context.Context, libraryID int64) (Result, err
 		} else {
 			movie, found, err = m.find(ctx, t)
 		}
+		var review *ReviewError
 		switch {
 		case errors.Is(err, tmdb.ErrUnauthorized):
 			return res, err
+		case errors.As(err, &review):
+			res.Review++
+			res.Messages = append(res.Messages, label(t)+": "+review.Error())
+			if serr := m.Store.SaveMatchFailure(ctx, t.ID, "review", review.Error()); serr != nil {
+				return res, serr
+			}
 		case err != nil:
 			res.Errors++
 			res.Messages = append(res.Messages, fmt.Sprintf("%s: %v", label(t), err))
@@ -191,6 +221,25 @@ func (m Matcher) fetchCredits(ctx context.Context, libraryID int64, res *Result)
 // fetchSeasons stores each season's episodes. A season TMDb doesn't have is
 // skipped; other failures are reported and the rest carry on.
 func (m Matcher) fetchSeasons(ctx context.Context, s ShowSeasons, res *Result) error {
+	if s.Order != "" && s.Order != OrderTMDb {
+		// Another order: all its seasons come in one go.
+		if m.Orders == nil {
+			return nil
+		}
+		seasons, err := m.Orders.Seasons(ctx, ShowOrder{TitleID: s.TitleID, TMDbID: s.TMDbID, TVDBID: s.TVDBID}, s.Order)
+		if err != nil {
+			res.Errors++
+			res.Messages = append(res.Messages, fmt.Sprintf("%s episodes: %v", s.Name, err))
+			return nil
+		}
+		for _, season := range seasons {
+			if err := m.Store.SaveSeason(ctx, s.TitleID, season); err != nil {
+				return fmt.Errorf("save %s season %d: %w", s.Name, season.SeasonNumber, err)
+			}
+			res.Episodes += len(season.Episodes)
+		}
+		return nil
+	}
 	for _, n := range s.Seasons {
 		season, err := m.Source.Season(ctx, s.TMDbID, n)
 		switch {
@@ -225,13 +274,15 @@ func (m Matcher) findShow(ctx context.Context, t Title) (tmdb.Show, bool, error)
 	}
 	best, ok := Pick(t, results)
 	if !ok && t.Year > 0 {
-		if results, err = m.Source.SearchTV(ctx, t.Name, 0); err != nil {
+		more, err := m.Source.SearchTV(ctx, t.Name, 0)
+		if err != nil {
 			return tmdb.Show{}, false, err
 		}
-		best, ok = Pick(t, results)
+		best, ok = Pick(t, more)
+		results = append(results, more...)
 	}
 	if !ok {
-		return tmdb.Show{}, false, nil
+		return tmdb.Show{}, false, closestTMDb(t, results)
 	}
 	show, err := m.Source.TV(ctx, best.ID)
 	return show, err == nil, err
@@ -252,13 +303,15 @@ func (m Matcher) find(ctx context.Context, t Title) (tmdb.Movie, bool, error) {
 	best, ok := Pick(t, results)
 	if !ok && t.Year > 0 {
 		// Release years differ between countries; retry without the year.
-		if results, err = m.Source.SearchMovie(ctx, t.Name, 0); err != nil {
+		more, err := m.Source.SearchMovie(ctx, t.Name, 0)
+		if err != nil {
 			return tmdb.Movie{}, false, err
 		}
-		best, ok = Pick(t, results)
+		best, ok = Pick(t, more)
+		results = append(results, more...)
 	}
 	if !ok {
-		return tmdb.Movie{}, false, nil
+		return tmdb.Movie{}, false, closestTMDb(t, results)
 	}
 	movie, err := m.Source.Movie(ctx, best.ID)
 	return movie, err == nil, err
@@ -342,3 +395,38 @@ var accents = strings.NewReplacer(
 )
 
 func foldAccents(s string) string { return accents.Replace(s) }
+
+// closestTMDb offers the nearest search result for review when none matched
+// outright: a similar title, or the same title years apart.
+func closestTMDb(t Title, results []tmdb.SearchResult) error {
+	return closest(results,
+		func(r tmdb.SearchResult) bool { return r.ID > 0 },
+		func(r tmdb.SearchResult) float64 {
+			return max(Similarity(r.Title, t.Name), Similarity(r.OriginalTitle, t.Name)) - yearPenalty(t.Year, r.Year())
+		},
+		func(r tmdb.SearchResult) string { return withYear(r.Title, r.Year()) })
+}
+
+// fromOtherID turns an IMDb or TVDB ID from names or hint files into a TMDb
+// ID of the title's kind; 0 when TMDb doesn't know it.
+func (m Matcher) fromOtherID(ctx context.Context, t Title) (int, error) {
+	try := func(id, source string) (int, error) {
+		f, err := m.Source.Find(ctx, id, source)
+		if err != nil {
+			return 0, err
+		}
+		if t.MediaType == "tv" {
+			return f.TVID, nil
+		}
+		return f.MovieID, nil
+	}
+	if t.IMDbID != "" {
+		if id, err := try(t.IMDbID, "imdb_id"); err != nil || id > 0 {
+			return id, err
+		}
+	}
+	if t.TVDBID > 0 && t.MediaType == "tv" {
+		return try(strconv.Itoa(t.TVDBID), "tvdb_id")
+	}
+	return 0, nil
+}

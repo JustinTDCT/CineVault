@@ -24,6 +24,8 @@ type ParsedName struct {
 	SortName       string
 	Year           int // 0 when unknown
 	TMDbID         int // from a {tmdb-123} tag, 0 when absent
+	IMDbID         string
+	TVDBID         int
 	EditionTypeID  string
 	EditionSource  string
 	UnmatchedLabel string // the {edition-…} text when it matched nothing
@@ -53,8 +55,14 @@ var (
 func ParseName(path string, types []catalog.EditionType, defaultEdition string) ParsedName {
 	p := ParsedName{EditionTypeID: defaultEdition, EditionSource: EditionDefault}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	ids := NameIDs(base)
+	base = stripNameIDs(base)
 
 	text, explicit, tmdb := extractTags(base)
+	if tmdb == 0 {
+		tmdb = ids.TMDb
+	}
+	p.IMDbID, p.TVDBID = ids.IMDb, ids.TVDB
 	p.TMDbID = tmdb
 	text, brackets := extractBrackets(text)
 	text = normalizeSeparators(text)
@@ -230,4 +238,25 @@ func longestAlias(s string, types []catalog.EditionType) (string, int) {
 		}
 	}
 	return best, bestLen
+}
+
+// withIDs adds what IDs from names and hint files say to a parsed title. A
+// .plexmatch title and year replace the names'.
+func withIDs(p ParsedName, ids IDs) ParsedName {
+	if p.TMDbID == 0 {
+		p.TMDbID = ids.TMDb
+	}
+	if p.IMDbID == "" {
+		p.IMDbID = ids.IMDb
+	}
+	if p.TVDBID == 0 {
+		p.TVDBID = ids.TVDB
+	}
+	if ids.Title != "" {
+		p.Title, p.SortName = ids.Title, SortName(ids.Title)
+		if ids.Year > 0 {
+			p.Year = ids.Year
+		}
+	}
+	return p
 }

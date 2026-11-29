@@ -37,7 +37,7 @@ var (
 func ParseEpisode(root, path string) (ParsedEpisode, bool) {
 	var p ParsedEpisode
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	text, _, _ := extractTags(base)
+	text, _, _ := extractTags(stripNameIDs(base))
 	text, _ = extractBrackets(text)
 	text = normalizeSeparators(text)
 
@@ -59,14 +59,18 @@ func ParseEpisode(root, path string) (ParsedEpisode, bool) {
 	}
 	p.FromPath = showText
 
-	rest, _, tmdb := extractTags(showText)
+	ids := NameIDs(showText)
+	rest, _, tmdb := extractTags(stripNameIDs(showText))
+	if tmdb == 0 {
+		tmdb = ids.TMDb
+	}
 	rest, _ = extractBrackets(rest)
 	if !strings.Contains(strings.TrimSpace(rest), " ") {
 		rest = strings.ReplaceAll(rest, ".", " ") // "The.Expanse"
 	}
 	rest = strings.Trim(normalizeSeparators(rest), " -–—")
 	title, year, _ := splitYear(rest)
-	p.Show = ParsedName{Title: strings.Trim(title, " -–—"), Year: year, TMDbID: tmdb}
+	p.Show = ParsedName{Title: strings.Trim(title, " -–—"), Year: year, TMDbID: tmdb, IMDbID: ids.IMDb, TVDBID: ids.TVDB}
 	p.Show.SortName = SortName(p.Show.Title)
 	p.Name = episodeTitle(after)
 	return p, p.Show.Title != ""

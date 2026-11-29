@@ -3,9 +3,11 @@ package match
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/JustinTDCT/CineVault/internal/audible"
+	"github.com/JustinTDCT/CineVault/internal/comicvine"
 	"github.com/JustinTDCT/CineVault/internal/googlebooks"
 	"github.com/JustinTDCT/CineVault/internal/openlibrary"
 )
@@ -181,5 +183,39 @@ func TestKeepCasing(t *testing.T) {
 		if got := keepCasing(c[0], c[1]); got != c[2] {
 			t.Errorf("keepCasing(%q, %q) = %q, want %q", c[0], c[1], got, c[2])
 		}
+	}
+}
+
+type fakeCV struct{ calls []string }
+
+func (f *fakeCV) SearchVolumes(_ context.Context, name string) ([]comicvine.Volume, error) {
+	f.calls = append(f.calls, "search:"+name)
+	return []comicvine.Volume{{ID: 7, Name: "The Walking Dead", StartYear: 2003}}, nil
+}
+func (f *fakeCV) Volume(_ context.Context, id int) (comicvine.Volume, bool, error) {
+	f.calls = append(f.calls, fmt.Sprintf("volume:%d", id))
+	return comicvine.Volume{ID: id, Name: "Saga", StartYear: 2012}, id == 43750, nil
+}
+func (f *fakeCV) VolumeOfIssue(_ context.Context, id int) (int, error) {
+	f.calls = append(f.calls, fmt.Sprintf("issue:%d", id))
+	return 43750, nil
+}
+
+func TestComicFinderIDs(t *testing.T) {
+	cv := &fakeCV{}
+	f := ComicFinder{CV: cv}
+	found, ok, err := f.Find(context.Background(), LookupItem{Name: "Saga", CVIssue: 314512})
+	if err != nil || !ok || found.ComicVineID != 43750 || len(cv.calls) != 2 || cv.calls[0] != "issue:314512" {
+		t.Fatalf("issue id: %+v %v %v %v", found, ok, err, cv.calls)
+	}
+	cv.calls = nil
+	if found, ok, _ := f.Find(context.Background(), LookupItem{Name: "Saga", CVVolume: 43750}); !ok || found.ComicVineID != 43750 || len(cv.calls) != 1 {
+		t.Errorf("volume id: %+v %v %v", found, ok, cv.calls)
+	}
+	// Close series name: review.
+	_, ok, err = f.Find(context.Background(), LookupItem{Name: "The Walking Deed"})
+	var r *ReviewError
+	if ok || !errors.As(err, &r) || r.Candidate != "The Walking Dead (2003)" {
+		t.Errorf("review: %v %v", ok, err)
 	}
 }

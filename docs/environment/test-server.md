@@ -163,6 +163,14 @@ printf 'CINEVAULT_GOOGLE_BOOKS_KEY=%s\n' "$K" > ~/.config/cinevault/googlebooks.
 chmod 600 ~/.config/cinevault/googlebooks.env
 ```
 
+**TheTVDB key** (optional; turns on TheTVDB's DVD, absolute and other episode orders for shows) is in `~/.config/cinevault/tvdb.env` (mode 600) as `CINEVAULT_TVDB_KEY=…` (and `CINEVAULT_TVDB_PIN=…` for a user-supported key). Get one at thetvdb.com/api-information. `make run` loads it if the file exists:
+
+```bash
+read -rsp 'TheTVDB API key: ' K; echo
+printf 'CINEVAULT_TVDB_KEY=%s\n' "$K" > ~/.config/cinevault/tvdb.env; unset K
+chmod 600 ~/.config/cinevault/tvdb.env
+```
+
 Albums (MusicBrainz) and books and audiobooks (Open Library) need no key.
 
 **CineVault Cache** URL and subscription token are in `~/.config/cinevault/cache.env` (mode 600) as `CINEVAULT_CACHE_URL=…` and `CINEVAULT_CACHE_TOKEN=…`. `make run` loads it if the file exists. Since 27 Nov 2026 the token can be saved in Settings → CineVault Cache instead; the variable, when set, wins. Without a token the server still shares its titles with the cache (Settings, "Help build the CineVault Cache").

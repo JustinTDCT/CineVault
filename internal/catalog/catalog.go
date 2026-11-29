@@ -65,6 +65,9 @@ type Library struct {
 	// PosterOverlays is what its posters show (overlay.Layout); null for the
 	// default layout of its kind.
 	PosterOverlays json.RawMessage `json:"poster_overlays"`
+	// RetryNotFoundDays is how often titles that weren't found are looked up
+	// again, in days; 0 never. 7 by default.
+	RetryNotFoundDays int `json:"retry_not_found_days"`
 }
 
 // Title is one work (a movie, show, album...) with its editions.
@@ -146,6 +149,9 @@ type Title struct {
 	ISBN          string `json:"isbn,omitempty"`
 	GoogleBooksID string `json:"google_books_id,omitempty"`
 	MatchSource   string `json:"match_source,omitempty"`
+	// EpisodeOrder is a show's episode order when not TMDb's aired one
+	// ("tmdb-group:…", "tvdb:dvd").
+	EpisodeOrder string `json:"episode_order,omitempty"`
 
 	// Locked means no lookup or cache record changes the title; LockedFields
 	// are the fields edited by hand, which are kept the same way.

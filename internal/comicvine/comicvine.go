@@ -185,13 +185,88 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		switch status.StatusCode {
 		case 100:
 			return ErrBadKey
+		case 101:
+			return errNotFound
 		case 107:
 			return errors.New("Comic Vine's hourly limit is used up; try again in an hour")
 		}
 		return fmt.Errorf("Comic Vine: %s", status.Error)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return errNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("Comic Vine answered %d", resp.StatusCode)
 	}
 	return json.Unmarshal(body, out)
 }
+
+type rawVolume struct {
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	StartYear string `json:"start_year"`
+	Publisher *struct {
+		Name string `json:"name"`
+	} `json:"publisher"`
+	Deck        string `json:"deck"`
+	Description string `json:"description"`
+	Image       *struct {
+		MediumURL   string `json:"medium_url"`
+		OriginalURL string `json:"original_url"`
+	} `json:"image"`
+	CountOfIssues int `json:"count_of_issues"`
+}
+
+func (r rawVolume) volume() Volume {
+	v := Volume{ID: r.ID, Name: r.Name, Deck: strings.TrimSpace(r.Deck), Description: PlainText(r.Description), IssueCount: r.CountOfIssues}
+	v.StartYear, _ = strconv.Atoi(strings.TrimSpace(r.StartYear))
+	if r.Publisher != nil {
+		v.Publisher = r.Publisher.Name
+	}
+	if r.Image != nil {
+		v.ImageURL = r.Image.MediumURL
+		if v.ImageURL == "" {
+			v.ImageURL = r.Image.OriginalURL
+		}
+	}
+	return v
+}
+
+// Volume returns a series by its Comic Vine ID (4050-…); false when
+// there's none.
+func (c *Client) Volume(ctx context.Context, id int) (Volume, bool, error) {
+	var out struct {
+		Results rawVolume `json:"results"`
+	}
+	err := c.get(ctx, "/volume/4050-"+strconv.Itoa(id)+"/", url.Values{
+		"field_list": {"id,name,start_year,publisher,deck,description,image,count_of_issues"}}, &out)
+	if errors.Is(err, errNotFound) {
+		return Volume{}, false, nil
+	}
+	if err != nil {
+		return Volume{}, false, err
+	}
+	return out.Results.volume(), out.Results.ID > 0, nil
+}
+
+// VolumeOfIssue returns the series ID of an issue (4000-…, the ID
+// ComicTagger writes); 0 when there's none.
+func (c *Client) VolumeOfIssue(ctx context.Context, issueID int) (int, error) {
+	var out struct {
+		Results struct {
+			Volume *struct {
+				ID int `json:"id"`
+			} `json:"volume"`
+		} `json:"results"`
+	}
+	err := c.get(ctx, "/issue/4000-"+strconv.Itoa(issueID)+"/", url.Values{"field_list": {"volume"}}, &out)
+	if errors.Is(err, errNotFound) {
+		return 0, nil
+	}
+	if err != nil || out.Results.Volume == nil {
+		return 0, err
+	}
+	return out.Results.Volume.ID, nil
+}
+
+var errNotFound = errors.New("Comic Vine has nothing with that ID")

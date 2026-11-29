@@ -26,6 +26,9 @@ type ParsedTrack struct {
 	Name   string // the song
 	Artist string // the track's artist when it differs from the album artist
 	Genre  string
+	// The album's MusicBrainz IDs, from tags Picard writes.
+	MBReleaseGroup string
+	MBRelease      string
 }
 
 var (
@@ -41,6 +44,8 @@ var (
 func ParseTrack(root, path string, info mediainfo.Info, types []catalog.EditionType, defaultEdition string) (ParsedTrack, bool) {
 	var t ParsedTrack
 	t.Album = ParsedName{EditionTypeID: defaultEdition, EditionSource: EditionDefault}
+	t.MBReleaseGroup = mbid(info.Tag("musicbrainz_releasegroupid", "musicbrainz release group id"))
+	t.MBRelease = mbid(info.Tag("musicbrainz_albumid", "musicbrainz album id"))
 
 	var dirs []string
 	if rel, err := filepath.Rel(root, filepath.Dir(path)); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {

@@ -68,8 +68,8 @@ func (f *fakeStore) FindOrCreateTrack(_ context.Context, titleID int64, disc, nu
 	return f.tracks[key], nil
 }
 
-func (f *fakeStore) SetBookIDs(_ context.Context, id int64, asin, isbn string) error {
-	f.books = append(f.books, fmt.Sprintf("%d ids %s %s", id, asin, isbn))
+func (f *fakeStore) SetFileIDs(_ context.Context, id int64, ids FileIDs) error {
+	f.books = append(f.books, fmt.Sprintf("%d ids %+v", id, ids))
 	return nil
 }
 

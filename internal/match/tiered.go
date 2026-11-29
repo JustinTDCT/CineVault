@@ -2,6 +2,7 @@ package match
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -48,11 +49,21 @@ func (t Tiered) Source() string {
 func (Tiered) NeedsArtist() bool { return false }
 
 func (t Tiered) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
+	// A close match from one source waits while later ones are asked: one
+	// of them may have the title outright.
+	var review *ReviewError
 	for _, f := range t.Tiers {
 		if !active(f) {
 			continue
 		}
 		found, ok, err := f.Find(ctx, it)
+		var r *ReviewError
+		if errors.As(err, &r) {
+			if review == nil || r.Score > review.Score {
+				review = r
+			}
+			continue
+		}
 		if err != nil {
 			return Found{}, false, err
 		}
@@ -60,6 +71,9 @@ func (t Tiered) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
 			found.Source = f.Source()
 			return found, true, nil
 		}
+	}
+	if review != nil {
+		return Found{}, false, review
 	}
 	return Found{}, false, nil
 }
@@ -131,6 +145,7 @@ func (f GoogleBooksFinder) Find(ctx context.Context, it LookupItem) (Found, bool
 	if Normalize(it.Artist) == "" {
 		return Found{}, false, nil
 	}
+	var seen []googlebooks.Volume
 	for _, q := range searchTitles(it.Name) {
 		vols, err := f.GB.Search(ctx, q, it.Artist)
 		if err != nil {
@@ -141,8 +156,12 @@ func (f GoogleBooksFinder) Find(ctx context.Context, it LookupItem) (Found, bool
 			f.Name = keepCasing(f.Name, bookMain(it.Name))
 			return f, true, nil
 		}
+		seen = append(seen, vols...)
 	}
-	return Found{}, false, nil
+	return Found{}, false, closest(seen,
+		func(v googlebooks.Volume) bool { return v.ID != "" && anyArtist(v.Authors, it.Artist) },
+		func(v googlebooks.Volume) float64 { return Similarity(bookMain(v.Title), bookMain(it.Name)) },
+		func(v googlebooks.Volume) string { return withYear(v.Title, v.Year()) })
 }
 
 // PickBookVolume chooses a book's Google Books volume: the same title (subtitles aside) by

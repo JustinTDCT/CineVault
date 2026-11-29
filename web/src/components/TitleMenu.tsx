@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { EpisodeOrderDialog } from "./EpisodeOrder";
 import { api, type Title } from "../api";
 import { matchSource } from "../format";
 import { navigate } from "../router";
@@ -23,7 +24,16 @@ const soon = (id: string, label: string): MenuItem => ({ kind: "item", id, label
  */
 export function titleMenuItems(
   t: Title,
-  act: { play: () => void; open: () => void; refresh: () => void; fixMatch: () => void; edit: () => void; lock: () => void; report: () => void },
+  act: {
+    play: () => void;
+    open: () => void;
+    refresh: () => void;
+    fixMatch: () => void;
+    edit: () => void;
+    lock: () => void;
+    report: () => void;
+    episodeOrder?: () => void;
+  },
   opts: { onTitlePage?: boolean } = {},
 ): MenuItem[] {
   const video = ["movie", "tv", "musicvideo"].includes(t.media_type);
@@ -41,6 +51,7 @@ export function titleMenuItems(
   if (source) {
     items.push(item("refresh", t.match_status === "matched" ? "Match again" : "Match", act.refresh));
     items.push(item("fix", "Fix match…", act.fixMatch));
+    if (t.media_type === "tv" && t.match_status === "matched" && act.episodeOrder) items.push(item("order", "Episode order…", act.episodeOrder));
     items.push(soon("unmatch", "Unmatch"));
   }
   items.push(item("edit", "Edit…", act.edit));
@@ -63,7 +74,7 @@ export function titleMenuItems(
  */
 export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
-  const [dialog, setDialog] = useState<"fix" | "edit" | null>(null);
+  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | null>(null);
   const href = `/libraries/${title.library_id}/titles/${title.id}`;
 
   const reload = async () => {
@@ -79,6 +90,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     open: () => navigate(href),
     report: () => navigate(href),
     fixMatch: () => setDialog("fix"),
+    episodeOrder: () => setDialog("order"),
     edit: () => setDialog("edit"),
     refresh: async () => {
       toast(`Matching ${title.name} with ${matchSource(title.media_type)}…`);
@@ -121,6 +133,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
         {at ? <Menu items={items} at={at} label={`Actions for ${title.name}`} onClose={() => setAt(null)} /> : null}
         {dialog === "fix" ? <FixMatchDialog title={title} onClose={() => setDialog(null)} onMatched={reload} /> : null}
         {dialog === "edit" ? <EditTitleDialog title={title} onClose={() => setDialog(null)} onSaved={reload} /> : null}
+        {dialog === "order" ? <EpisodeOrderDialog title={title} onClose={() => setDialog(null)} onChanged={reload} /> : null}
       </>
     ),
   };

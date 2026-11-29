@@ -288,3 +288,35 @@ func yearOf(date string) int {
 	y, _ := strconv.Atoi(date[:4])
 	return y
 }
+
+// Found is what an outside ID points to on TMDb (0 when nothing).
+type Found struct {
+	MovieID int
+	TVID    int
+}
+
+type findResponse struct {
+	Movies []struct {
+		ID int `json:"id"`
+	} `json:"movie_results"`
+	TV []struct {
+		ID int `json:"id"`
+	} `json:"tv_results"`
+}
+
+// Find turns an IMDb ID ("tt0372784") or a TVDB series ID into TMDb's:
+// source is "imdb_id" or "tvdb_id".
+func (c *Client) Find(ctx context.Context, id, source string) (Found, error) {
+	var resp findResponse
+	if err := c.get(ctx, "/find/"+url.PathEscape(id), url.Values{"external_source": {source}}, &resp); err != nil {
+		return Found{}, err
+	}
+	var f Found
+	if len(resp.Movies) > 0 {
+		f.MovieID = resp.Movies[0].ID
+	}
+	if len(resp.TV) > 0 {
+		f.TVID = resp.TV[0].ID
+	}
+	return f, nil
+}

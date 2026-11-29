@@ -58,6 +58,10 @@ func (f *fakeSource) SearchMovie(_ context.Context, q string, year int) ([]tmdb.
 		return []tmdb.SearchResult{r(348, "Alien", "1979-05-25")}, nil
 	case q == "Blade Runner" && year == 0:
 		return []tmdb.SearchResult{r(78, "Blade Runner", "1982-06-25")}, nil
+	case q == "Spiderman Homecomming":
+		return []tmdb.SearchResult{r(315635, "Spider-Man: Homecoming", "2017-07-05"), r(1, "Something Else", "2017-01-01")}, nil
+	case q == "Heat":
+		return []tmdb.SearchResult{r(949, "Heat", "1995-12-15")}, nil
 	}
 	return []tmdb.SearchResult{}, nil
 }
@@ -70,6 +74,17 @@ func (f *fakeSource) Movie(_ context.Context, id int) (tmdb.Movie, error) {
 		Cast: []tmdb.CastMember{{Name: "Second", Order: 1}, {Name: "First", Character: "Ripley", Order: 0}},
 		Crew: []tmdb.CrewMember{{Name: "Ridley Scott", Job: "Director"}, {Name: "Someone", Job: "Editor"}},
 	}}, nil
+}
+
+func (f *fakeSource) Find(_ context.Context, id, source string) (tmdb.Found, error) {
+	f.searches = append(f.searches, "find:"+source+":"+id)
+	switch id {
+	case "tt0372784":
+		return tmdb.Found{MovieID: 272}, nil
+	case "78804":
+		return tmdb.Found{TVID: 57243}, nil
+	}
+	return tmdb.Found{}, nil
 }
 
 func (f *fakeSource) SearchTV(_ context.Context, q string, year int) ([]tmdb.SearchResult, error) {
@@ -226,5 +241,67 @@ func TestMatchFetchesMissingCredits(t *testing.T) {
 	}
 	if d := c.Directors(); len(d) != 1 || d[0] != "Ridley Scott" {
 		t.Errorf("directors = %v", d)
+	}
+}
+
+// IDs from names or hint files match exactly; a close title is held for
+// review instead of being taken or called not found.
+func TestMatchHintsAndReview(t *testing.T) {
+	store := &fakeStore{
+		titles: []Title{
+			{ID: 1, Name: "Batman Begins", IMDbID: "tt0372784"},
+			{ID: 2, Name: "Spiderman Homecomming", Year: 2017},
+			{ID: 3, Name: "Heat", Year: 1986},             // same title, years apart
+			{ID: 4, Name: "Unknown", IMDbID: "tt9999999"}, // TMDb doesn't know it: search instead
+		},
+		matched: map[int64]int{}, failures: map[int64]string{},
+	}
+	src := &fakeSource{}
+	res, err := Matcher{Store: store, Source: src}.MatchLibrary(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.matched[1] != 272 {
+		t.Errorf("imdb hint: %v", store.matched)
+	}
+	if store.failures[2] != "review" || store.failures[3] != "review" || store.failures[4] != "not_found" {
+		t.Errorf("failures = %v", store.failures)
+	}
+	if res.Review != 2 || res.Matched != 1 {
+		t.Errorf("result = %+v", res)
+	}
+	found := false
+	for _, s := range src.searches {
+		found = found || s == "Unknown"
+	}
+	if !found {
+		t.Errorf("no search after an unknown IMDb ID: %v", src.searches)
+	}
+
+	shows := &fakeStore{titles: []Title{{ID: 9, MediaType: "tv", Name: "Doctor Who", TVDBID: 78804}}, matched: map[int64]int{}, failures: map[int64]string{}}
+	if _, err := (Matcher{Store: shows, Source: &fakeSource{}}).MatchLibrary(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if shows.matched[9] != 57243 {
+		t.Errorf("tvdb hint: %v", shows.matched)
+	}
+}
+
+func TestSimilarity(t *testing.T) {
+	if s := Similarity("Spider-Man: Homecoming", "spiderman homecomming"); s < CloseMatch || s >= 1 {
+		t.Errorf("close: %v", s)
+	}
+	if s := Similarity("Alien", "Aliens"); s < CloseMatch {
+		t.Errorf("alien/aliens: %v", s)
+	}
+	if s := Similarity("Heat", "Up"); s > 0.3 {
+		t.Errorf("far: %v", s)
+	}
+	if Similarity("", "x") != 0 || Similarity("The Matrix", "Matrix") != 1 {
+		t.Error("edges")
+	}
+	e := &ReviewError{Candidate: "Heat (1995)", Score: 0.854}
+	if e.Error() != "close match: Heat (1995) (85% alike); check it with Fix Match" {
+		t.Errorf("%q", e.Error())
 	}
 }

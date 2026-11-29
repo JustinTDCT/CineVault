@@ -244,3 +244,32 @@ func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
 	}
 	writeError(w, http.StatusNotFound, "job not found")
 }
+
+// RetryNotFound looks "not found" titles up again in every library that's
+// due (each library's retry_not_found_days, a week by default), as match
+// jobs. main runs it every hour.
+func (s *Server) RetryNotFound(ctx context.Context) {
+	libs, err := s.opt.Libraries.LibrariesDueForRetry(ctx)
+	if err != nil {
+		s.opt.Log.Warn("retry not found", "error", err)
+		return
+	}
+	for _, lib := range libs {
+		if s.matcherFor(lib.MediaType) == nil {
+			continue
+		}
+		n, err := s.opt.Libraries.RetryNotFound(ctx, lib.ID, lib.RetryNotFoundDays)
+		if err != nil {
+			s.opt.Log.Warn("retry not found", "library", lib.Name, "error", err)
+			continue
+		}
+		if n == 0 {
+			continue
+		}
+		s.opt.Log.Info("looking up titles not found before", "library", lib.Name, "titles", n)
+		l := lib
+		s.enqueue(l, "match", func(ctx context.Context) (any, error) {
+			return s.runMatch(ctx, l), nil
+		})
+	}
+}

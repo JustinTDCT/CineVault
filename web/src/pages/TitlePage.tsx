@@ -268,7 +268,9 @@ function MatchNote({ title }: { title: Title }) {
           ? "TMDb has no show with this name, so there are no posters or episode details. Check the show's folder name."
           : "TMDb has no movie with this name and year, so there's no poster or description. Check the file name."
         : `${source} has no match${title.match_error ? ` (${title.match_error})` : ""}. Check the name and artist or author, or fix them with Edit details and use Match again.`
-      : title.match_status === "error"
+      : title.match_status === "review"
+        ? `Not matched yet: ${title.match_error ?? "a close match was found"}. Open Fix match from the ⋯ menu to confirm it or pick another.`
+        : title.match_status === "error"
         ? `Matching with ${source} failed: ${title.match_error ?? "unknown error"}. It will be retried on the next scan.`
         : `Not matched with ${source} yet. It will be matched on the next scan.`;
   return <p className="match-note">{text}</p>;
@@ -533,9 +535,10 @@ function ReportForm({ title, edition, onDone }: { title: Title; edition: Edition
 
 /** Where a book's details came from, when it isn't the usual source:
  * Google Books asks to be credited wherever its data shows. */
-export function sourceCredit(t: { match_source?: string; match_status?: string }): string {
+export function sourceCredit(t: { match_source?: string; match_status?: string; episode_order?: string }): string {
   if (t.match_status !== "matched") return "";
   if (t.match_source === "Google Books") return "Details from Google Books";
   if (t.match_source === "Audible") return "Details from Audible";
+  if (t.episode_order?.startsWith("tvdb:")) return "Episode details from TheTVDB";
   return "";
 }

@@ -16,7 +16,8 @@ var _ match.LookupStore = (*DB)(nil)
 func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]match.LookupItem, error) {
 	rows, err := d.Pool.Query(ctx, `
 		SELECT id, media_type, name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0),
-		       COALESCE(asin, ''), COALESCE(isbn, '')
+		       COALESCE(asin, ''), COALESCE(isbn, ''), COALESCE(hint_mb_release_group, ''), COALESCE(hint_mb_release, ''),
+		       COALESCE(hint_comicvine_volume, 0), COALESCE(hint_comicvine_issue, 0)
 		FROM titles
 		WHERE library_id = $1 AND NOT ('*' = ANY(locked_fields))
 		  AND ($2 OR match_status IN ('unmatched', 'error'))
@@ -28,7 +29,8 @@ func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]matc
 	out := []match.LookupItem{}
 	for rows.Next() {
 		var it match.LookupItem
-		if err := rows.Scan(&it.ID, &it.MediaType, &it.Name, &it.Artist, &it.Year, &it.ASIN, &it.ISBN); err != nil {
+		if err := rows.Scan(&it.ID, &it.MediaType, &it.Name, &it.Artist, &it.Year, &it.ASIN, &it.ISBN, &it.MBReleaseGroup, &it.MBRelease,
+			&it.CVVolume, &it.CVIssue); err != nil {
 			return nil, err
 		}
 		out = append(out, it)

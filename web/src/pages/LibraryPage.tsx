@@ -31,6 +31,7 @@ export function scanSummary(r: ScanResult, mediaType?: string): string {
   let text = parts.length ? `Scanned ${files}: ${parts.join(", ")}.` : `Scanned ${files}. Nothing changed.`;
   if (r.match && r.match.matched) text += ` Matched ${r.match.matched} to ${matchSource(mediaType ?? "movie") || "TMDb"}.`;
   if (r.match?.episodes) text += ` Fetched details for ${r.match.episodes} episodes.`;
+  if (r.match?.review) text += ` ${r.match.review} close ${r.match.review === 1 ? "match" : "matches"} to check with Fix match.`;
   return text;
 }
 
@@ -39,6 +40,7 @@ export function rematchSummary(r: MatchResult, mediaType = "musicvideo"): string
   if (r.error) return `Matching stopped: ${r.error}`;
   const parts = [`Matched ${r.matched} to ${matchSource(mediaType)}`];
   if (r.not_found) parts.push(`${r.not_found} not found`);
+  if (r.review) parts.push(`${r.review} close ${r.review === 1 ? "match" : "matches"} to check with Fix match`);
   if (r.errors) parts.push(`${r.errors} failed (try again in a minute)`);
   return parts.join(", ") + ".";
 }

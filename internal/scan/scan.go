@@ -60,9 +60,9 @@ type Store interface {
 	// SetBookInfo fills in a book's series, number in the series, narrator
 	// and description where they're still empty.
 	SetBookInfo(ctx context.Context, titleID int64, series string, index float64, narrator, overview string) error
-	// SetBookIDs records the ASIN and ISBN a book's files carry, for exact
+	// SetFileIDs records the source IDs a title's files carry, for exact
 	// lookups.
-	SetBookIDs(ctx context.Context, titleID int64, asin, isbn string) error
+	SetFileIDs(ctx context.Context, titleID int64, ids FileIDs) error
 	// SaveChapters replaces the chapter marks of the file at path.
 	SaveChapters(ctx context.Context, path string, chapters []mediainfo.Chapter) error
 	// SetGenres sets a title's genres if it has none yet.
@@ -96,6 +96,8 @@ type Scanner struct {
 	Prober mediainfo.Prober
 	// Comics reads comic archives; nil means a default reader.
 	Comics *comic.Reader
+
+	hints *hintFiles // .plexmatch and .nfo files read during one scan
 }
 
 // VideoExtensions are the file types scanned in movie and TV libraries.
@@ -108,6 +110,7 @@ var VideoExtensions = map[string]bool{
 // with what's on disk. Unchanged files (same path and size) aren't probed again.
 func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) {
 	res := Result{Errors: []FileError{}}
+	s.hints = &hintFiles{}
 	exts := VideoExtensions
 	switch lib.MediaType {
 	case "movie", "tv", "musicvideo":
@@ -252,7 +255,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 	return res, nil
 }
 
-func (s Scanner) addFile(ctx context.Context, lib catalog.Library, _ string, types []catalog.EditionType, defaultEdition, path string, size int64) error {
+func (s Scanner) addFile(ctx context.Context, lib catalog.Library, root string, types []catalog.EditionType, defaultEdition, path string, size int64) error {
 	info, err := s.Prober.Probe(ctx, path)
 	if err != nil {
 		return err
@@ -262,6 +265,7 @@ func (s Scanner) addFile(ctx context.Context, lib catalog.Library, _ string, typ
 		return fmt.Errorf("fingerprint: %w", describeErr(err))
 	}
 	p := ParseName(path, types, defaultEdition)
+	p = withIDs(p, s.hints.PathIDs(root, path, false))
 	if p.Title == "" {
 		return errors.New("could not work out a title from the file name")
 	}
@@ -327,6 +331,11 @@ func (s Scanner) addTrackFile(ctx context.Context, lib catalog.Library, root str
 	if err != nil {
 		return fmt.Errorf("save album: %w", err)
 	}
+	if ids := (FileIDs{MBReleaseGroup: t.MBReleaseGroup, MBRelease: t.MBRelease}); ids.Any() {
+		if err := s.Store.SetFileIDs(ctx, titleID, ids); err != nil {
+			return fmt.Errorf("save album IDs: %w", err)
+		}
+	}
 	if t.Genre != "" {
 		if err := s.Store.SetGenres(ctx, titleID, splitGenres(t.Genre)); err != nil {
 			return fmt.Errorf("save genre: %w", err)
@@ -357,6 +366,14 @@ func (s Scanner) addBookFile(ctx context.Context, lib catalog.Library, root stri
 	if !ok {
 		return errors.New("could not work out the book's title from its tags or file name")
 	}
+	if opf := s.hints.OPFIDs(filepath.Dir(path)); b.ASIN == "" || b.ISBN == "" {
+		if b.ASIN == "" {
+			b.ASIN = opf.ASIN
+		}
+		if b.ISBN == "" {
+			b.ISBN = opf.ISBN
+		}
+	}
 	fp, err := Fingerprint(path)
 	if err != nil {
 		return fmt.Errorf("fingerprint: %w", describeErr(err))
@@ -368,8 +385,8 @@ func (s Scanner) addBookFile(ctx context.Context, lib catalog.Library, root stri
 	if err := s.Store.SetBookInfo(ctx, titleID, b.Series, b.SeriesIndex, b.Narrator, b.Overview); err != nil {
 		return fmt.Errorf("save book details: %w", err)
 	}
-	if b.ASIN != "" || b.ISBN != "" {
-		if err := s.Store.SetBookIDs(ctx, titleID, b.ASIN, b.ISBN); err != nil {
+	if ids := (FileIDs{ASIN: b.ASIN, ISBN: b.ISBN}); ids.Any() {
+		if err := s.Store.SetFileIDs(ctx, titleID, ids); err != nil {
 			return fmt.Errorf("save book IDs: %w", err)
 		}
 	}
@@ -410,8 +427,8 @@ func (s Scanner) addEbookFile(ctx context.Context, lib catalog.Library, root str
 	if err := s.Store.SetBookInfo(ctx, titleID, b.Series, b.SeriesIndex, "", b.Overview); err != nil {
 		return fmt.Errorf("save book details: %w", err)
 	}
-	if b.ASIN != "" || b.ISBN != "" {
-		if err := s.Store.SetBookIDs(ctx, titleID, b.ASIN, b.ISBN); err != nil {
+	if ids := (FileIDs{ASIN: b.ASIN, ISBN: b.ISBN}); ids.Any() {
+		if err := s.Store.SetFileIDs(ctx, titleID, ids); err != nil {
 			return fmt.Errorf("save book IDs: %w", err)
 		}
 	}
@@ -449,6 +466,11 @@ func (s Scanner) addComicFile(ctx context.Context, lib catalog.Library, root str
 	titleID, err := s.Store.FindOrCreateTitle(ctx, lib.ID, lib.MediaType, c.Series)
 	if err != nil {
 		return fmt.Errorf("save series: %w", err)
+	}
+	if ids := (FileIDs{CVVolume: c.CVVolume, CVIssue: c.CVIssue}); ids.Any() {
+		if err := s.Store.SetFileIDs(ctx, titleID, ids); err != nil {
+			return fmt.Errorf("save series IDs: %w", err)
+		}
 	}
 	if c.Overview != "" {
 		if err := s.Store.SetBookInfo(ctx, titleID, "", 0, "", c.Overview); err != nil {
@@ -497,6 +519,7 @@ func (s Scanner) addEpisodeFile(ctx context.Context, lib catalog.Library, root s
 	if err != nil {
 		return fmt.Errorf("fingerprint: %w", describeErr(err))
 	}
+	p.Show = withIDs(p.Show, s.hints.PathIDs(root, path, true))
 	titleID, err := s.Store.FindOrCreateTitle(ctx, lib.ID, lib.MediaType, p.Show)
 	if err != nil {
 		return fmt.Errorf("save show: %w", err)

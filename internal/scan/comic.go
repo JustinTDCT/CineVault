@@ -16,6 +16,9 @@ type ParsedComic struct {
 	Number   float64 // issue number; 0 when unknown
 	Issue    string  // the issue's name, or "Issue 2"
 	Overview string
+	// Comic Vine IDs from ComicInfo.xml's Web and Notes.
+	CVVolume int
+	CVIssue  int
 }
 
 var (
@@ -28,6 +31,9 @@ var (
 // the folder (the series) and the file name ("Aliens - Book One - 2.cbr").
 func ParseComic(root, path string, info *comic.Info) ParsedComic {
 	var c ParsedComic
+	if info != nil {
+		c.CVVolume, c.CVIssue = ComicVineIDs(info.Web, info.Notes)
+	}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	name, _ := extractBrackets(base)
 	// "(1988)", "(Digital)", "(Scanner)" after the number.

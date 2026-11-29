@@ -90,6 +90,7 @@ export const ATTRIBUTIONS: { name: string; url: string; what: string; note?: str
   { name: "Open Library", url: "https://openlibrary.org", what: "Book and audiobook information" },
   { name: "Google Books", url: "https://books.google.com", what: "Books and audiobooks Open Library doesn't have" },
   { name: "Audible", url: "https://www.audible.com", what: "Audiobooks with an Audible ID in their files, when turned on" },
+  { name: "TheTVDB", url: "https://thetvdb.com", what: "Shows' DVD, absolute and other episode orders, when a key is set" },
   { name: "Comic Vine", url: "https://comicvine.gamespot.com", what: "Comic information" },
 ];
 
@@ -204,6 +205,15 @@ function GeneralSettings() {
   );
 }
 
+/** How often "not found" titles are looked up again: days, and how it reads. */
+export const RETRY_CHOICES: [number, string][] = [
+  [1, "Every day"],
+  [7, "Every week"],
+  [14, "Every two weeks"],
+  [30, "Every month"],
+  [0, "Never"],
+];
+
 /** Audible for audiobooks whose files carry an ASIN: off unless turned on. */
 function AudibleRow() {
   const [sources, setSources] = useState<MetadataSources | null>(null);
@@ -249,6 +259,17 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const { jobs, start } = useJobs();
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
+  const [retryDays, setRetryDays] = useState<Record<number, number>>({});
+  async function setRetry(lib: Library, days: number) {
+    setRetryDays((x) => ({ ...x, [lib.id]: days }));
+    try {
+      await api.updateLibrary(lib.id, { retry_not_found_days: days });
+      onChanged?.();
+    } catch (e) {
+      setRetryDays((x) => ({ ...x, [lib.id]: lib.retry_not_found_days ?? 7 }));
+      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
+    }
+  }
   const [deleting, setDeleting] = useState<Library | null>(null);
   const [notice, setNotice] = useState("");
   const [kept, setKept] = useState<Kept | null>(null);
@@ -366,6 +387,30 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
               />
             </div>
           </div>,
+          matchSource(lib.media_type) ? (
+            <div key={`${lib.id}-retry`} className="cv-setting settings-sub">
+              <div className="cv-setting__text">
+                <div className="cv-setting__label">Look up titles not found again</div>
+                <div className="cv-setting__note">
+                  {matchSource(lib.media_type)} adds titles all the time, so titles it didn't have are looked up again on this schedule.
+                </div>
+              </div>
+              <div className="cv-setting__control">
+                <select
+                  className="cv-select"
+                  aria-label={`How often ${lib.name} looks up titles not found again`}
+                  value={retryDays[lib.id] ?? lib.retry_not_found_days ?? 7}
+                  onChange={(e) => setRetry(lib, Number(e.target.value))}
+                >
+                  {RETRY_CHOICES.map(([days, label]) => (
+                    <option key={days} value={days}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null,
           <div key={`${lib.id}-overlays`} className="cv-setting settings-sub">
             <div className="cv-setting__text">
               <div className="cv-setting__label">Poster overlays</div>

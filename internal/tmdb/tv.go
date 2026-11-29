@@ -24,6 +24,7 @@ type Show struct {
 	} `json:"genres"`
 	ExternalIDs struct {
 		IMDbID string `json:"imdb_id"`
+		TVDBID int    `json:"tvdb_id"`
 	} `json:"external_ids"`
 	Seasons []SeasonSummary `json:"seasons"`
 	Credits Credits         `json:"credits"`
@@ -48,6 +49,8 @@ type Season struct {
 	PosterPath   string    `json:"poster_path"`
 	AirDate      string    `json:"air_date"`
 	Episodes     []Episode `json:"episodes"`
+	// Source is where the details came from when not TMDb ("tvdb").
+	Source string `json:"-"`
 }
 
 // Episode is one episode of a season.
@@ -129,4 +132,66 @@ func (c *Client) Season(ctx context.Context, showID, season int) (Season, error)
 	var s Season
 	err := c.get(ctx, "/tv/"+strconv.Itoa(showID)+"/season/"+strconv.Itoa(season), url.Values{}, &s)
 	return s, err
+}
+
+// EpisodeGroupTypes names TMDb's kinds of episode group (alternative
+// episode orders).
+var EpisodeGroupTypes = map[int]string{
+	1: "Original air date", 2: "Absolute", 3: "DVD", 4: "Digital", 5: "Story arc", 6: "Production", 7: "TV",
+}
+
+// EpisodeGroupSummary is an alternative episode order of a show.
+type EpisodeGroupSummary struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Type         int    `json:"type"`
+	EpisodeCount int    `json:"episode_count"`
+	GroupCount   int    `json:"group_count"`
+}
+
+// EpisodeGroups lists a show's alternative episode orders.
+func (c *Client) EpisodeGroups(ctx context.Context, showID int) ([]EpisodeGroupSummary, error) {
+	var out struct {
+		Results []EpisodeGroupSummary `json:"results"`
+	}
+	err := c.get(ctx, "/tv/"+strconv.Itoa(showID)+"/episode_groups", url.Values{}, &out)
+	return out.Results, err
+}
+
+// EpisodeGroup is an alternative order: groups (seasons) of episodes, each
+// with its place in the group.
+type EpisodeGroup struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Groups []struct {
+		Name     string `json:"name"`
+		Order    int    `json:"order"`
+		Episodes []struct {
+			Episode
+			Order int `json:"order"`
+		} `json:"episodes"`
+	} `json:"groups"`
+}
+
+// EpisodeGroupDetails fetches an alternative order with its episodes.
+func (c *Client) EpisodeGroupDetails(ctx context.Context, id string) (EpisodeGroup, error) {
+	var g EpisodeGroup
+	err := c.get(ctx, "/tv/episode_group/"+url.PathEscape(id), url.Values{}, &g)
+	return g, err
+}
+
+// Seasons turns the group into seasons as the files number them: each
+// group is a season (its order), each episode its place in it, from 1.
+func (g EpisodeGroup) Seasons() []Season {
+	out := make([]Season, 0, len(g.Groups))
+	for _, grp := range g.Groups {
+		s := Season{SeasonNumber: grp.Order, Name: grp.Name}
+		for _, e := range grp.Episodes {
+			ep := e.Episode
+			ep.SeasonNumber, ep.EpisodeNumber = grp.Order, e.Order+1
+			s.Episodes = append(s.Episodes, ep)
+		}
+		out = append(out, s)
+	}
+	return out
 }

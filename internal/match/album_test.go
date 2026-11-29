@@ -2,6 +2,8 @@ package match
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
@@ -30,10 +32,21 @@ type fakeAlbums struct{ queries []string }
 
 func (f *fakeAlbums) SearchReleaseGroups(_ context.Context, artist, album string) ([]musicbrainz.ReleaseGroup, error) {
 	f.queries = append(f.queries, album)
-	if album == "Fumbling Towards Ecstasy" {
+	if album == "Fumbling Towards Ecstasy" || album == "Fumbling Toward Ecstasy" {
 		return []musicbrainz.ReleaseGroup{{ID: "rg1", Title: "Fumbling Towards Ecstasy", Artist: "Sarah McLachlan", PrimaryType: "Album", Score: 100, FirstReleaseDate: "1993-10-22"}}, nil
 	}
 	return nil, nil
+}
+func (f *fakeAlbums) ReleaseGroup(_ context.Context, id string) (musicbrainz.ReleaseGroup, bool, error) {
+	f.queries = append(f.queries, "id:"+id)
+	if id == "11111111-2222-3333-4444-555555555555" {
+		return musicbrainz.ReleaseGroup{ID: id, Title: "Surfacing", Artist: "Sarah McLachlan", FirstReleaseDate: "1997-07-15"}, true, nil
+	}
+	return musicbrainz.ReleaseGroup{}, false, nil
+}
+func (f *fakeAlbums) ReleaseGroupOfRelease(_ context.Context, id string) (musicbrainz.ReleaseGroup, bool, error) {
+	f.queries = append(f.queries, "release:"+id)
+	return f.ReleaseGroup(context.Background(), "11111111-2222-3333-4444-555555555555")
 }
 func (f *fakeAlbums) ReleaseGroupGenres(context.Context, string, int) ([]string, error) {
 	return nil, nil
@@ -108,5 +121,26 @@ func TestSearchTitlesWithoutArticle(t *testing.T) {
 	if _, ok := PickWork(LookupItem{Name: "The Path of Water: The Way of Dan Series, Book 2", Artist: "Franklin Horton"},
 		[]openlibrary.Work{{ID: "OL1W", Title: "Path of Water", Authors: []string{"Franklin Horton"}}}); !ok {
 		t.Error("Path of Water not picked")
+	}
+}
+
+// Picard's tags name the album: no search, no artist needed.
+func TestAlbumFinderTagIDs(t *testing.T) {
+	mb := &fakeAlbums{}
+	f := AlbumFinder{MB: mb}
+	found, ok, err := f.Find(context.Background(), LookupItem{Name: "whatever", MBReleaseGroup: "11111111-2222-3333-4444-555555555555"})
+	if err != nil || !ok || found.MBReleaseGroupID != "11111111-2222-3333-4444-555555555555" || found.Year != 1997 || len(mb.queries) != 1 {
+		t.Fatalf("group id: %+v %v %v %v", found, ok, err, mb.queries)
+	}
+	mb.queries = nil
+	if found, ok, _ := f.Find(context.Background(), LookupItem{Name: "x", MBRelease: "aaaaaaaa-2222-3333-4444-555555555555"}); !ok || found.Name != "Surfacing" {
+		t.Errorf("release id: %+v %v", found, ok)
+	}
+	// A close title is held for review.
+	mb.queries = nil
+	_, ok, err = f.Find(context.Background(), LookupItem{Name: "Fumbling Toward Ecstasy", Artist: "Sarah McLachlan"})
+	var r *ReviewError
+	if ok || !errors.As(err, &r) || !strings.Contains(r.Candidate, "Fumbling Towards Ecstasy") {
+		t.Errorf("review: %v %v", ok, err)
 	}
 }

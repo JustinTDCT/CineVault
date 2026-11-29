@@ -90,4 +90,7 @@ var sqlSaveMatch = automaticUpdate([]set{
 	"cache_error = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_error END",
 	"cache_withdrawn = CASE WHEN "+sqlNewTMDb+" THEN false ELSE cache_withdrawn END",
 	"cache_sources = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE cache_sources END",
-	"contributed_hash = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE contributed_hash END")
+	"contributed_hash = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE contributed_hash END",
+	// Another show's episode orders and TVDB series differ.
+	"episode_order = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE episode_order END",
+	"match_checked_at = now()")

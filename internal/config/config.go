@@ -43,6 +43,10 @@ type Config struct {
 	// GoogleBooksKey is an optional Google Books API key, for more than the
 	// small anonymous quota.
 	GoogleBooksKey string
+	// TVDBKey (and TVDBPIN for user-supported keys) turn on TheTVDB's
+	// episode orders (DVD, absolute…) for shows.
+	TVDBKey string
+	TVDBPIN string
 	// CacheURL is the CineVault Cache service; CacheToken is a subscriber's
 	// token (empty on free servers, which only share titles with it).
 	CacheURL   string
@@ -71,6 +75,8 @@ func load(getenv func(string) string) (Config, error) {
 		TMDbToken:      getenv("CINEVAULT_TMDB_TOKEN"),
 		ComicVineKey:   getenv("CINEVAULT_COMICVINE_KEY"),
 		GoogleBooksKey: getenv("CINEVAULT_GOOGLE_BOOKS_KEY"),
+		TVDBKey:        getenv("CINEVAULT_TVDB_KEY"),
+		TVDBPIN:        getenv("CINEVAULT_TVDB_PIN"),
 		TranscodeMode:  getenv("CINEVAULT_TRANSCODE"),
 		TranscodeGPU:   getenv("CINEVAULT_TRANSCODE_GPU"),
 		TranscodeDir:   getenv("CINEVAULT_TRANSCODE_DIR"),

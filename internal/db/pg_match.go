@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -29,7 +30,7 @@ func (d *DB) TitlesToMatch(ctx context.Context, libraryID int64) ([]match.Title,
 	out := []match.Title{}
 	for rows.Next() {
 		var t match.Title
-		if err := rows.Scan(&t.ID, &t.MediaType, &t.Name, &t.Year, &t.TMDbID); err != nil {
+		if err := rows.Scan(&t.ID, &t.MediaType, &t.Name, &t.Year, &t.TMDbID, &t.IMDbID, &t.TVDBID); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -92,8 +93,9 @@ func (d *DB) FixTitle(ctx context.Context, id int64) (match.FixTitle, error) {
 		         WHEN 'audiobook' THEN CASE WHEN match_source = 'Audible' THEN asin ELSE COALESCE(ol_work_id, google_books_id) END
 		         WHEN 'comic' THEN comicvine_id::text
 		         ELSE tmdb_id::text END, ''),
-		       '*' = ANY(locked_fields)
-		FROM titles WHERE id = $1`, id).Scan(&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.Artist, &t.Year, &t.MatchID, &t.Locked)
+		       '*' = ANY(locked_fields), COALESCE(episode_order, ''), COALESCE(tvdb_id, 0)
+		FROM titles WHERE id = $1`, id).Scan(&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.Artist, &t.Year, &t.MatchID, &t.Locked,
+		&t.EpisodeOrder, &t.TVDBID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, fmt.Errorf("title %d: %w", id, match.ErrNoTitle)
 	}
@@ -158,9 +160,13 @@ func (d *DB) SaveSeason(ctx context.Context, titleID int64, s tmdb.Season) error
 	if _, err := tx.Exec(ctx, sqlSaveSeason, titleID, s.SeasonNumber, s.Name, s.Overview, s.PosterPath, s.AirDate); err != nil {
 		return err
 	}
+	from := s.Source
+	if from == "" {
+		from = "tmdb"
+	}
 	for _, e := range s.Episodes {
 		if _, err := tx.Exec(ctx, sqlSaveEpisode, titleID, s.SeasonNumber, e.EpisodeNumber, e.Name, e.Overview,
-			e.AirDate, e.Runtime, e.StillPath, e.VoteAverage, e.ID); err != nil {
+			e.AirDate, e.Runtime, e.StillPath, e.VoteAverage, e.ID, from); err != nil {
 			return err
 		}
 	}
@@ -178,7 +184,7 @@ func (d *DB) ShowsNeedingEpisodes(ctx context.Context, libraryID int64) ([]match
 	for rows.Next() {
 		var s match.ShowSeasons
 		var seasons []int32
-		if err := rows.Scan(&s.TitleID, &s.Name, &s.TMDbID, &seasons); err != nil {
+		if err := rows.Scan(&s.TitleID, &s.Name, &s.TMDbID, &seasons, &s.Order, &s.TVDBID); err != nil {
 			return nil, err
 		}
 		for _, n := range seasons {
@@ -244,3 +250,55 @@ var sqlSaveMusicVideoMatch = automaticUpdate([]set{
 	"cache_credits = CASE WHEN "+sqlNewRecording+" THEN NULL ELSE cache_credits END",
 	"contributed_hash = CASE WHEN "+sqlNewRecording+" THEN NULL ELSE contributed_hash END",
 )
+
+// ShowForOrder implements match.OrderStore.
+func (d *DB) ShowForOrder(ctx context.Context, titleID int64) (match.ShowOrder, error) {
+	s := match.ShowOrder{TitleID: titleID}
+	err := d.Pool.QueryRow(ctx, `
+		SELECT media_type, match_status = 'matched', COALESCE(tmdb_id, 0), COALESCE(tvdb_id, 0),
+		       COALESCE(episode_order, ''), '*' = ANY(locked_fields)
+		FROM titles WHERE id = $1`, titleID).Scan(&s.MediaType, &s.Matched, &s.TMDbID, &s.TVDBID, &s.Order, &s.Locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s, fmt.Errorf("title %d: %w", titleID, match.ErrNoTitle)
+	}
+	return s, err
+}
+
+// SetTVDBID implements match.OrderStore.
+func (d *DB) SetTVDBID(ctx context.Context, titleID int64, id int) error {
+	_, err := d.Pool.Exec(ctx, `UPDATE titles SET tvdb_id = $2 WHERE id = $1`, titleID, id)
+	return err
+}
+
+// SetEpisodeOrder implements match.OrderStore: the order is saved, the
+// show's seasons and the details of its episodes are cleared, and episodes
+// with no file go, so the new order's fill them.
+func (d *DB) SetEpisodeOrder(ctx context.Context, titleID int64, order string) error {
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	for _, q := range []string{
+		`UPDATE titles SET episode_order = NULLIF($2, ''), updated_at = now() WHERE id = $1`,
+		`DELETE FROM episodes e WHERE e.title_id = $1
+		   AND NOT EXISTS (SELECT 1 FROM versions v WHERE v.episode_id = e.id)`,
+		`UPDATE episodes SET overview = NULL, air_date = NULL, runtime_minutes = NULL, still_path = NULL,
+		        rating = NULL, tmdb_id = NULL, details_from = NULL
+		 WHERE title_id = $1`,
+		`DELETE FROM seasons WHERE title_id = $1`,
+		// Seasons the files have stay listed even if the new order lacks them.
+		`INSERT INTO seasons (title_id, season_number)
+		 SELECT DISTINCT title_id, season_number FROM episodes WHERE title_id = $1
+		 ON CONFLICT DO NOTHING`,
+	} {
+		args := []any{titleID}
+		if strings.Contains(q, "$2") {
+			args = append(args, order)
+		}
+		if _, err := tx.Exec(ctx, q, args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}

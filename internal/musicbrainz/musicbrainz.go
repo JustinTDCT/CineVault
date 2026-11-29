@@ -6,6 +6,7 @@ package musicbrainz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -290,6 +291,9 @@ func (c *Client) try(ctx context.Context, u string, out any) (time.Duration, err
 	if resp.StatusCode == http.StatusServiceUnavailable {
 		return retryAfter(resp.Header.Get("Retry-After")), fmt.Errorf("MusicBrainz answered 503 (rate limited)")
 	}
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
+		return 0, ErrNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
 		return 0, fmt.Errorf("MusicBrainz answered %d", resp.StatusCode)
 	}
@@ -486,4 +490,58 @@ func titleCase(s string) string {
 		}
 	}
 	return strings.Join(words, " ")
+}
+
+// ErrNotFound means MusicBrainz has nothing with that ID.
+var ErrNotFound = errors.New("MusicBrainz has nothing with that ID")
+
+type rawGroup struct {
+	ID               string   `json:"id"`
+	Title            string   `json:"title"`
+	PrimaryType      string   `json:"primary-type"`
+	SecondaryTypes   []string `json:"secondary-types"`
+	FirstReleaseDate string   `json:"first-release-date"`
+	ArtistCredit     []struct {
+		Name       string `json:"name"`
+		JoinPhrase string `json:"joinphrase"`
+	} `json:"artist-credit"`
+}
+
+func (g rawGroup) group() ReleaseGroup {
+	var b strings.Builder
+	for _, a := range g.ArtistCredit {
+		b.WriteString(a.Name + a.JoinPhrase)
+	}
+	return ReleaseGroup{ID: g.ID, Title: g.Title, Artist: strings.TrimSpace(b.String()), Score: 100,
+		PrimaryType: g.PrimaryType, SecondaryTypes: g.SecondaryTypes, FirstReleaseDate: g.FirstReleaseDate}
+}
+
+// ReleaseGroup returns an album by its release group ID (the
+// MUSICBRAINZ_RELEASEGROUPID tag Picard writes); false when there's none.
+func (c *Client) ReleaseGroup(ctx context.Context, id string) (ReleaseGroup, bool, error) {
+	var g rawGroup
+	err := c.get(ctx, "/release-group/"+url.PathEscape(id), url.Values{"inc": {"artist-credits"}}, &g)
+	if errors.Is(err, ErrNotFound) {
+		return ReleaseGroup{}, false, nil
+	}
+	if err != nil {
+		return ReleaseGroup{}, false, err
+	}
+	return g.group(), g.ID != "", nil
+}
+
+// ReleaseGroupOfRelease returns the album a release belongs to (the
+// MUSICBRAINZ_ALBUMID tag is a release); false when there's none.
+func (c *Client) ReleaseGroupOfRelease(ctx context.Context, releaseID string) (ReleaseGroup, bool, error) {
+	var r struct {
+		Group rawGroup `json:"release-group"`
+	}
+	err := c.get(ctx, "/release/"+url.PathEscape(releaseID), url.Values{"inc": {"release-groups artist-credits"}}, &r)
+	if errors.Is(err, ErrNotFound) {
+		return ReleaseGroup{}, false, nil
+	}
+	if err != nil {
+		return ReleaseGroup{}, false, err
+	}
+	return r.Group.group(), r.Group.ID != "", nil
 }

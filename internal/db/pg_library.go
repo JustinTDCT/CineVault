@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,7 +27,7 @@ func (d *DB) CreateLibrary(ctx context.Context, lib catalog.Library) (catalog.Li
 	}
 	defer tx.Rollback(ctx)
 	err = tx.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata).
-		Scan(&lib.ID, &lib.CreatedAt)
+		Scan(&lib.ID, &lib.CreatedAt, &lib.RetryNotFoundDays)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
 		return lib, catalog.ErrConflict
@@ -50,7 +51,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -61,7 +62,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}
@@ -112,7 +113,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.LockedFields, &t.Publisher, &coverURL, &preferLocal,
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
 			&posterOverride, &backdropOverride,
-			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource,
+			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource, &t.EpisodeOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -199,12 +200,18 @@ func (d *DB) FindOrCreateTitle(ctx context.Context, libraryID int64, mediaType s
 	var id int64
 	err := d.Pool.QueryRow(ctx, sqlFindTitle, libraryID, p.Title, p.Year, p.Artist).Scan(&id)
 	if err == nil {
+		if p.TMDbID > 0 || p.IMDbID != "" || p.TVDBID > 0 {
+			if _, err := d.Pool.Exec(ctx, sqlApplyHints, id, p.TMDbID, p.IMDbID, p.TVDBID); err != nil {
+				return 0, err
+			}
+		}
 		return id, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return 0, err
 	}
-	err = d.Pool.QueryRow(ctx, sqlInsertTitle, libraryID, mediaType, p.Title, p.SortName, p.Year, p.TMDbID, p.Artist).Scan(&id)
+	err = d.Pool.QueryRow(ctx, sqlInsertTitle, libraryID, mediaType, p.Title, p.SortName, p.Year, p.TMDbID, p.Artist,
+		p.IMDbID, p.TVDBID).Scan(&id)
 	return id, err
 }
 
@@ -302,7 +309,9 @@ func (d *DB) TitleEpisodes(ctx context.Context, titleID int64) ([]catalog.Season
 		season := &out[len(out)-1]
 		if n := len(season.Episodes); n == 0 || season.Episodes[n-1].ID != e.ID {
 			e.Season = s.Number
-			if still != "" {
+			if strings.HasPrefix(still, "http") {
+				e.StillURL = still // TheTVDB's images are full addresses
+			} else if still != "" {
 				e.StillURL = tmdb.ImageBaseURL + "w300" + still
 			}
 			e.Versions = []catalog.Version{}
@@ -410,18 +419,26 @@ func (d *DB) addChapters(ctx context.Context, eds []catalog.AlbumEdition) error 
 	return rows.Err()
 }
 
-// SetBookIDs implements scan.Store. A title not found before is looked up
-// again when its files bring an ID it didn't have.
-func (d *DB) SetBookIDs(ctx context.Context, titleID int64, asin, isbn string) error {
+// SetFileIDs implements scan.Store. A title not found (or held for review)
+// is looked up again when its files bring an ID it didn't have.
+func (d *DB) SetFileIDs(ctx context.Context, titleID int64, ids scan.FileIDs) error {
 	_, err := d.Pool.Exec(ctx, `
 		UPDATE titles SET
-		    match_status = CASE WHEN match_status = 'not_found'
+		    match_status = CASE WHEN match_status IN ('not_found', 'review')
 		                          AND ((NULLIF($2, '') IS NOT NULL AND asin IS DISTINCT FROM $2)
-		                            OR (NULLIF($3, '') IS NOT NULL AND isbn IS DISTINCT FROM $3))
+		                            OR (NULLIF($3, '') IS NOT NULL AND isbn IS DISTINCT FROM $3)
+		                            OR (NULLIF($4, '') IS NOT NULL AND hint_mb_release_group IS DISTINCT FROM $4)
+		                            OR (NULLIF($5, '') IS NOT NULL AND hint_mb_release IS DISTINCT FROM $5)
+		                            OR (NULLIF($6::integer, 0) IS NOT NULL AND hint_comicvine_volume IS DISTINCT FROM $6)
+		                            OR (NULLIF($7::integer, 0) IS NOT NULL AND hint_comicvine_issue IS DISTINCT FROM $7))
 		                        THEN 'unmatched' ELSE match_status END,
 		    asin = COALESCE(NULLIF($2, ''), asin),
-		    isbn = COALESCE(NULLIF($3, ''), isbn)
-		WHERE id = $1`, titleID, asin, isbn)
+		    isbn = COALESCE(NULLIF($3, ''), isbn),
+		    hint_mb_release_group = COALESCE(NULLIF($4, ''), hint_mb_release_group),
+		    hint_mb_release = COALESCE(NULLIF($5, ''), hint_mb_release),
+		    hint_comicvine_volume = COALESCE(NULLIF($6::integer, 0), hint_comicvine_volume),
+		    hint_comicvine_issue = COALESCE(NULLIF($7::integer, 0), hint_comicvine_issue)
+		WHERE id = $1`, titleID, ids.ASIN, ids.ISBN, ids.MBReleaseGroup, ids.MBRelease, ids.CVVolume, ids.CVIssue)
 	return err
 }
 

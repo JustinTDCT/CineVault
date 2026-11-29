@@ -408,6 +408,8 @@ func (stubTMDb) TV(_ context.Context, id int) (tmdb.Show, error) {
 		Seasons: []tmdb.SeasonSummary{{SeasonNumber: 1, EpisodeCount: 8}}}, nil
 }
 
+func (stubTMDb) Find(context.Context, string, string) (tmdb.Found, error) { return tmdb.Found{}, nil }
+
 func (stubTMDb) Season(_ context.Context, _ int, n int) (tmdb.Season, error) {
 	if n != 1 {
 		return tmdb.Season{}, tmdb.ErrNotFound

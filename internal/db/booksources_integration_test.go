@@ -39,7 +39,7 @@ func TestIntegrationBookSources(t *testing.T) {
 	if err := d.SaveMatchFailure(ctx, blood, "not_found", "no match"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetBookIDs(ctx, blood, "B08G9PRS1K", ""); err != nil {
+	if err := d.SetFileIDs(ctx, blood, scan.FileIDs{ASIN: "B08G9PRS1K"}); err != nil {
 		t.Fatal(err)
 	}
 	items, err := d.LookupItems(ctx, lib.ID, false)
@@ -55,7 +55,7 @@ func TestIntegrationBookSources(t *testing.T) {
 	if err := d.SaveMatchFailure(ctx, blood, "not_found", "no match"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetBookIDs(ctx, blood, "B08G9PRS1K", ""); err != nil {
+	if err := d.SetFileIDs(ctx, blood, scan.FileIDs{ASIN: "B08G9PRS1K"}); err != nil {
 		t.Fatal(err)
 	}
 	if items, _ := d.LookupItems(ctx, lib.ID, false); len(items) != 1 {

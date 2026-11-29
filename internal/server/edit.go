@@ -128,15 +128,30 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		PreferLocalMetadata *bool `json:"prefer_local_metadata"`
+		RetryNotFoundDays   *int  `json:"retry_not_found_days"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || body.PreferLocalMetadata == nil {
-		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false}")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
+		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil) {
+		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false} or {\"retry_not_found_days\": 0-365}")
 		return
 	}
-	out, err := s.opt.Libraries.SetPreferLocalMetadata(r.Context(), lib.ID, *body.PreferLocalMetadata)
-	if err != nil {
-		s.internalError(w, "save the library", err)
+	if d := body.RetryNotFoundDays; d != nil && (*d < 0 || *d > 365) {
+		writeError(w, http.StatusBadRequest, "retry_not_found_days must be 0 (never) to 365")
 		return
+	}
+	out := lib
+	var err error
+	if body.PreferLocalMetadata != nil {
+		if out, err = s.opt.Libraries.SetPreferLocalMetadata(r.Context(), lib.ID, *body.PreferLocalMetadata); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
+	if body.RetryNotFoundDays != nil {
+		if out, err = s.opt.Libraries.SetRetryNotFoundDays(r.Context(), lib.ID, *body.RetryNotFoundDays); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
