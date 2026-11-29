@@ -231,7 +231,8 @@ func TestCheckLooksUpNewTitlesThenSyncs(t *testing.T) {
 
 	// Second check: cached and pending titles go in one sync; the unknown
 	// title waits out its 30 days.
-	fc.changed = []cacheapi.Changed{{Kind: cacheapi.KindMovie, TMDbID: 348, RecordVersion: 9}}
+	// A changed entry with no ID (an old cache bug) is skipped, not fatal.
+	fc.changed = []cacheapi.Changed{{Kind: cacheapi.KindAudiobook, RecordVersion: 2}, {Kind: cacheapi.KindMovie, TMDbID: 348, RecordVersion: 9}}
 	fc.lookups = nil
 	res, err = s.Check(context.Background())
 	if err != nil {

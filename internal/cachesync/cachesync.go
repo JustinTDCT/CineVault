@@ -383,6 +383,12 @@ func (s *Service) check(ctx context.Context, res *CheckResult) error {
 	}
 	var keys []cacheapi.Key
 	for _, c := range resp.Changed {
+		// The cache promises valid keys; a bad one is a bug there. Skip it
+		// so one entry can't stop the whole check.
+		if err := c.Key().Validate(); err != nil {
+			s.Log.Warn("cache sent a bad changed entry", "error", err)
+			continue
+		}
 		keys = append(keys, c.Key())
 	}
 	if len(keys) == 0 {
