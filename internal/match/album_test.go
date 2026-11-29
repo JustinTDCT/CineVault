@@ -63,3 +63,22 @@ func TestAlbumFinderEditionName(t *testing.T) {
 		t.Errorf("plain: %v %v", ok, mb.queries)
 	}
 }
+
+func TestBookMain(t *testing.T) {
+	for in, want := range map[string]string{
+		"The Borrowed World, Book 10 - The Reset Roadhouse":            "The Reset Roadhouse",
+		"The Mad Mick, Book 6 - Ultraviolent":                          "Ultraviolent",
+		"American Oligarch: The Mad Mick Series, Book 8":               "American Oligarch",
+		"Dislocated: Book Ten in The Mad Mick Series":                  "Dislocated",
+		"The Death Dealer's Manual: Book Seven in the Mad Mick Series": "The Death Dealer's Manual",
+		"The Rotten Belly Society":                                     "The Rotten Belly Society",
+		"Spider-Man - Homecoming":                                      "Spider-Man - Homecoming",
+	} {
+		if got := bookMain(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	if got := searchTitles("The Mad Mick, Book 6 - Ultraviolent"); len(got) != 2 || got[0] != "Ultraviolent" {
+		t.Errorf("search titles %q", got)
+	}
+}

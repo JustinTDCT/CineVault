@@ -320,6 +320,8 @@ export interface Season {
 }
 
 export interface ScanResult {
+  /** The library scanned (in a scan job's result). */
+  library?: Library;
   files_seen: number;
   added: number;
   updated: number;

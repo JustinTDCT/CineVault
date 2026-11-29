@@ -6,7 +6,23 @@ import { PosterCard } from "../components/PosterCard";
 import { OverlayDesigner } from "../components/OverlayDesigner";
 import { groupByArtist, itemNoun, matchSource } from "../format";
 
+/** The files each kind of library is read from, for a scan that found none. */
+export const FILE_TYPES: Record<string, string> = {
+  movie: ".mkv, .mp4, .m4v, .avi, .mov and other video",
+  tv: ".mkv, .mp4, .m4v, .avi, .mov and other video",
+  musicvideo: ".mkv, .mp4, .m4v, .avi, .mov and other video",
+  music: ".flac, .mp3, .m4a, .ogg, .opus, .wav and other audio",
+  audiobook: ".m4b, .mp3, .m4a, .flac and other audio",
+  book: ".epub, .azw3, .mobi, .pdf and .fb2",
+  comic: ".cbz, .cbr, .cb7 and .cbt",
+};
+
 export function scanSummary(r: ScanResult, mediaType?: string): string {
+  if (r.files_seen === 0 && !r.missing) {
+    const where = r.library?.paths.length ? ` in ${r.library.paths.join(", ")}` : "";
+    const types = mediaType && FILE_TYPES[mediaType] ? ` It reads ${FILE_TYPES[mediaType]} files.` : "";
+    return `Found no ${itemNoun(mediaType, 2)}${where}.${types} Check the folder in Settings → Libraries.`;
+  }
   const parts: string[] = [];
   if (r.added) parts.push(`${r.added} new`);
   if (r.updated) parts.push(`${r.updated} changed`);

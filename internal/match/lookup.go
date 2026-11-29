@@ -174,10 +174,7 @@ func firstLast(s string) string {
 // searchTitles are the titles to search a book by: its main title, before
 // a subtitle or a bracket, and then the whole name when they differ.
 func searchTitles(name string) []string {
-	main := name
-	if i := strings.IndexAny(name, ":("); i > 0 {
-		main = strings.TrimSpace(name[:i])
-	}
+	main := bookMain(name)
 	if main == name {
 		return []string{name}
 	}
@@ -187,10 +184,25 @@ func searchTitles(name string) []string {
 // mainTitle is a book title without its subtitle: "Dune: Deluxe Edition"
 // and "Dune" compare equal.
 func mainTitle(s string) string {
-	if i := strings.IndexAny(s, ":("); i > 0 {
-		s = s[:i]
+	return Normalize(bookMain(s))
+}
+
+// seriesFirst is a name that puts the series before the title: "The
+// Borrowed World, Book 10 - The Reset Roadhouse", "The Mad Mick, Book 6 -
+// Ultraviolent".
+var seriesFirst = regexp.MustCompile(`(?i)^.+?,?\s+(?:book|vol\.?|volume|part)\s+[\w.]+\s+[-–—]\s+(.+)$`)
+
+// bookMain is a book's own title: before a subtitle or bracket ("Dune:
+// Deluxe Edition"), or after the series ("The Borrowed World, Book 10 - The
+// Reset Roadhouse").
+func bookMain(name string) string {
+	if m := seriesFirst.FindStringSubmatch(name); m != nil {
+		return strings.TrimSpace(m[1])
 	}
-	return Normalize(s)
+	if i := strings.IndexAny(name, ":("); i > 0 {
+		return strings.TrimSpace(name[:i])
+	}
+	return name
 }
 
 // AlbumFinder matches albums to MusicBrainz release groups, with genres and
