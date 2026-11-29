@@ -135,14 +135,14 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
-| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  | **Not started** | — | User accounts and sign-in; libraries per user; parental controls by age rating (ratings are stored since 29 Nov). Needed before remote access. Earlier notes: A registered owner account, shared accounts and sub-accounts with child safeguards. Library permissions per user, local and remote: None (hidden), View or Edit. |
+| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  | **Not started** | — | Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access. Earlier notes: A registered owner account, shared accounts and sub-accounts with child safeguards. Library permissions per user, local and remote: None (hidden), View or Edit. |
 | USR-02 | Quick profile switching | Yes | Yes | In progress | 154 (Jellyfin) |  | **Not started** | — | Profiles to switch between, with PINs. Earlier notes: Fast user switching with a PIN (4 digits by default). |
 | USR-03 | User groups **Gap** | — | Requested | Requested | 202 (Jellyfin) |  | **Not started** | — | User groups. |
 | USR-04 | Single sign-on (OIDC / OAuth) **Gap** | Partial | Requested | Planned | 1,191 (Jellyfin) | Centralized login is Emby's top tracked server request. | **Not started** | — | OIDC sign-in. |
 | USR-05 | LDAP | No | Paid | Plugin | — |  | **Not started** | — | LDAP. |
 | USR-06 | Two-factor authentication | Yes | Requested | Planned | 1,653 (Plex) | Implemented in Plex. Jellyfin 1,103 votes; Emby's most active thread (459 replies). | **Not started** | — | Two-factor sign-in. |
 | USR-07 | Sign in on a TV with a code or QR | Yes | — | Yes | 225 (Jellyfin) | Jellyfin Quick Connect exists; QR code is planned. | **Not started** | — | Sign in on a TV with a code or QR. |
-| USR-08 | Self-service sign-up or invite page | Yes | — | Requested | 227 (Jellyfin) |  | **Not started** | — | Invite links. |
+| USR-08 | Self-service sign-up or invite page | Yes | — | Requested | 227 (Jellyfin) |  | **Not started** | — | Guest accounts made by the owner, and invitations for linked servers (accounts-and-sharing spec). |
 | USR-09 | Per-user interface language **Gap** | — | — | Requested | 219 (Jellyfin) |  | **Not started** | — | Interface languages (the app is English only). |
 | USR-10 | Works without a cloud account | No | Partial | Yes | — |  | **Done** | No account needed; the cache is optional and can be turned off. | — |
 | USR-11 | No tracking or telemetry | No | — | Yes | — |  | **Done** | No telemetry; the cache never logs who asked for what (spec §9). | — |
@@ -193,7 +193,7 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | REM-07 | Merge or federate libraries from several servers **Gap** | — | Requested | Requested | — | Open requests on Jellyfin's and Emby's boards. | **Not started** | — | Merge libraries from several servers. |
 | REM-08 | Bandwidth limits per user | Yes | Yes | Yes | — |  | **Not started** | — | Bandwidth limits per user. |
 | REM-09 | IPv6 remote access **Gap** | Requested | — | — | 549 (Plex) |  | **Not started** | — | IPv6 remote access. |
-| REM-10 | Link servers: share with another server's owner, who passes it to their household under both servers' limits | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Server-to-server links: the sharing owner sets what the other owner's server may see and do; that server applies its own household limits on top, and the stricter wins. See the open questions in the reply of 29 Nov. |
+| REM-10 | Link servers: share with another server's owner, who passes it to their household under both servers' limits | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing. |
 
 ## Offline & downloads
 
@@ -253,7 +253,7 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | ADM-07 | Scheduled maintenance tasks | Yes | Yes | Yes | — |  | **Partial** | Not-found titles retried hourly per library; the cache update check runs on a schedule. | A Scheduled tasks page: see, run and time each task. |
 | ADM-08 | Backup and restore | Partial | Paid | Yes | — | Jellyfin 10.11 lets you pick database, metadata, trickplay and subtitles. | **Not started** | — | Backup and restore of the database and settings. |
 | ADM-09 | Choice of database (MySQL, PostgreSQL) **Gap** | No | Requested | In progress | 663 (Jellyfin) |  | **Not planned** | PostgreSQL only (decision 0001). | Not planned. |
-| ADM-10 | Usage statistics and reports **Gap** | Partial | Plugin | Plugin | — | Plex users rely on Tautulli. | **Not started** | — | Usage statistics. |
+| ADM-10 | Usage statistics and reports **Gap** | Partial | Plugin | Plugin | — | Plex users rely on Tautulli. | **Not started** | — | Plays recorded by source (household member, guest, linked server) with reports such as "not watched by anyone since…" (accounts-and-sharing spec §7). |
 | ADM-11 | Custom branding and splash screen | — | — | Yes | — |  | **Not started** | — | Custom branding. |
 | ADM-12 | Storage checks and startup status screen | — | — | Yes | — |  | **Partial** | Settings → General shows database status; a first-run setup page. | Check library folders and free space; a startup status screen. |
 | ADM-13 | Keep the computer awake while streaming or recording **Gap** | — | — | Requested | 222 (Plex) | Plex: sleep/wake around DVR recordings. Jellyfin: inhibit idle while streaming. | **Not planned** | — | Not planned: CineVault runs on a server. |

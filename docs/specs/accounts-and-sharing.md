@@ -1,0 +1,99 @@
+# Feature spec: Accounts, households and sharing
+
+Status: Draft 1 · 29 Nov 2026 · 3 open questions · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+
+## Decisions log
+
+| # | Question | Decision (29 Nov 2026) |
+|---|---|---|
+| 1 | Can someone without a CineVault server use mine? | **Yes, as a guest account** I create on my server. Guests are hidden from my household: they never appear in profile pickers, user switching or household activity, in the web app or in later apps (mobile, Roku, Fire TV). |
+| 2 | Can a friend I share with share my server on to others? | **No.** A linked server passes my content only to its own household; guests can't invite anyone. |
+| 3 | Where do my titles appear on a linked server? | **A separate section** ("From Justin's server"). **Search covers both**: the friend's own titles first, mine after, and a title in both shows the friend's copy first. |
+| 4 | Who streams the video? | **My server, directly** to the friend's apps. My conversion and bandwidth limits apply to the link. |
+| 5 | What does my server learn about the friend's household? | **The minimum:** an anonymous, stable ID per viewer (for resume points) and that viewer's age limit. No names. More can be added later. |
+| 6 | Can I see what's watched through a share? | **Yes.** Every play is recorded against its source: my household (per person), each guest, each linked server (as a whole). So I can tell what nobody in my household watches but someone I share with does, and what nobody watches at all. |
+
+## 1. Goal
+
+One server owner, their household, people they share with, and other CineVault owners they link to, each seeing exactly what the owner allows. Age limits follow a viewer everywhere: a child limited to PG-13 on a friend's server gets PG-13 on mine too.
+
+## 2. Who's who
+
+| Kind | Lives on | Created by | Notes |
+|---|---|---|---|
+| **Owner** | My server | Setup (first run) | One per server. Registers the server (USR-13); the only one who can change links, guests and server settings. |
+| **Household member** | My server | Owner | Adults in my home. Can be made admins. |
+| **Child** | My server | Owner or a household admin | A household member with safeguards (§4). |
+| **Guest** | My server | Owner | Someone without their own server. Hidden from the household (§3). |
+| **Linked server** | Their server | Them, after accepting my invite | Another CineVault owner (Bob). I set what the link allows; Bob's server passes it to Bob's household (§5). |
+
+Every account has a name, email, password (USR-12 rules), optional PIN for quick switching (USR-02, 4 digits by default), avatar (USR-14) and its own profile settings (overlays, playback defaults, autoplay per media type; see the earlier notes).
+
+## 3. Guests are invisible to the household
+
+- Not listed in "Who's watching?", fast user switching, or any app's profile picker. A guest signs in with email and password on their own device.
+- Their plays don't show in household rows (Continue, Recently watched) or household activity. The owner sees them under **Sharing → Guests**, and in reports (§7) as their own source.
+- A guest has library permissions like anyone else (None, View; never Edit) and an optional age limit, stream limit and expiry date.
+- A guest can't create accounts or invite anyone.
+
+## 4. Library permissions and age limits
+
+- Per library and per account: **None** (hidden entirely), **View**, or **Edit** (change titles and the library; household only).
+- **Age limit** per account: the highest rating allowed in the account's rating region, for example PG-13 (US) or 12 (GB). Titles above it are hidden everywhere: libraries, Home, search, collections, Continue. Ratings come from `titles.content_ratings` (migration 0022), which hold every country's rating, so each viewer is checked in their own region.
+- Children also get: no Settings, no Edit, a PIN to leave the child profile, and optional time limits later.
+
+## 5. Linking servers
+
+**Setting up.** I create an invitation for Bob in Sharing → Linked servers, choosing what it allows. Bob pastes the invitation into his server, which then holds a key for my server; I can pause or remove the link at any time, and Bob can leave it.
+
+**What I set per link** (Bob can't change any of it):
+- Which libraries Bob's server sees (a library can never be Edit over a link).
+- A **ceiling** age rating: nothing above it reaches Bob's household, whatever his own settings say.
+- Downloads allowed or not; maximum streams at once; maximum quality or bitrate; an optional expiry.
+
+**What Bob's server does:**
+- Shows my libraries as a separate section, under my server's name, to the household members Bob allows.
+- Applies Bob's own limits too: if his child is limited to PG-13, my R-rated titles are hidden from her.
+- Searches my server alongside his own: his titles first, then mine; when both have a title (same TMDb or other ID), his copy leads and mine is listed as "Also on Justin's server".
+
+**How limits are enforced.** Bob's server asks my server for lists, search results and playback on behalf of one viewer, sending that viewer's anonymous ID, age limit and rating region. **My server checks every request itself:** it applies the stricter of my ceiling for the link and the viewer's limit, so a misbehaving or out-of-date server can't loosen either. Titles are filtered before anything is returned, so a hidden title is never listed, searched or playable.
+
+**No re-sharing.** Content from a link is only offered to Bob's household members: never to Bob's guests or Bob's own links. My stream limit for the link is the backstop.
+
+**Streaming.** My server gives Bob's app a short-lived playback ticket, and the app streams straight from my server: direct play or my conversion, within the link's quality and stream limits. This needs my server reachable from outside: HTTPS (ADM-15) and remote access (REM-01).
+
+## 6. Privacy
+
+- My server never learns names, emails or devices in Bob's household: only the anonymous viewer ID, age limit and region per request. The ID is stable per viewer per link, so resume points work, and means nothing outside the link.
+- Bob's server learns nothing about my household.
+- Guests see only what their permissions allow, and nothing about other accounts.
+
+## 7. Tracking plays
+
+Every play is recorded: title, version, when, how long, and its **source**: a household member, a guest, or a linked server (as a whole; the anonymous viewer IDs are kept only for resume). This gives the owner:
+
+- **Activity:** live streams, with linked ones shown as "Bob's server".
+- **Reports:** per title, plays by my household vs. by guests vs. by each link; "Not watched by the household, watched by someone I share with"; "Not watched by anyone since…" for clearing space.
+
+## 8. Data (first sketch)
+
+- `users`: kind (owner, member, child, guest), parent, name, email, password hash, PIN hash, avatar, rating region, age limit, admin flag, disabled, expires.
+- `library_access`: user, library, level (none, view, edit).
+- `server_links`: name, direction (I share / shared with me), key, status (invited, active, paused, removed), ceiling rating and region, download, max streams, max bitrate, expires; plus the libraries shared.
+- `link_viewers`: link, anonymous viewer ID, first and last seen (for resume points).
+- `plays`: title, version, source kind and ID, viewer (user or link viewer), started, seconds.
+- Progress (resume points) moves from per server to per viewer.
+
+## 9. Build order
+
+1. **Accounts:** owner (from first-run setup), household members and children, sign-in, PINs and switching, password rules, permissions and age limits. Existing installs: the first sign-in creates the owner, who keeps all current settings and progress.
+2. **Guests**, hidden from the household (§3).
+3. **HTTPS and remote access** (ADM-15, REM-01).
+4. **Linked servers:** invitations, browsing, search, streaming, enforcement (§5).
+5. **Plays and reports** (§7). Recording starts with step 1, so there's history by the time reports are built.
+
+## 10. Open questions
+
+1. **Titles with no rating** (home videos, many music videos, some imports): hidden from viewers with an age limit, or shown? *Suggest: hidden from children, shown to other limited viewers; the owner can rate a title by hand.*
+2. **Different countries:** Bob's child in Germany is limited to FSK 12 and my ceiling for Bob is US PG-13. *Suggest: each limit is checked in its own region, and a title must pass both; a title without a rating in that region counts as unrated (question 1).*
+3. **Guests and linked users in reports by name?** Guests are mine, so they're shown by name; linked servers only as the link. Confirm that's what you want from decision 6.
