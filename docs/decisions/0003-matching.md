@@ -52,6 +52,15 @@ files win, read IDs taggers write into files, and score candidates.
    same order. Matching another show forgets the order. The show's TVDB ID
    comes from names or hint files, else from TMDb.
 
+## Shared with the cache
+
+`pkg/titlematch` holds Normalize, Similarity, YearPenalty, the 0.80 close
+match and Mentions (whether a page names a title as words), so the
+CineVault Cache scores names the same way. The cache uses it to keep only
+web pages about the title it researches, to suggest the closest Edition
+List entry for editions it couldn't name, and it retries not-found titles
+weekly too (cache decision 14).
+
 ## Terms
 
 TheTVDB asks to be credited and limits commercial use without a licence:
