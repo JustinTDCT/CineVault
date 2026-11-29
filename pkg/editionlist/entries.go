@@ -1,6 +1,6 @@
 package editionlist
 
-// builtin is the built-in Edition List as migrations 0001, 0004 and 0019 leave it
+// builtin is the built-in Edition List as migrations 0001, 0004, 0019 and 0021 leave it
 // (0004 also adds musicvideo and comic to some 0001 entries). A migration
 // that changes built-in entries must change this list and Version too;
 // TestIntegrationEditionListMatchesPackage (internal/db) checks they agree.
@@ -27,10 +27,11 @@ var builtin = []Entry{
 	{ID: "widescreen", DisplayName: "Widescreen", ShortLabel: "Widescreen", MediaTypes: []string{"tv"}, Aliases: []string{"widescreen", "16x9", "16:9"}, SortOrder: 220, IsDefault: false},
 	{ID: "original", DisplayName: "Original", ShortLabel: "Original", MediaTypes: []string{"music", "book", "comic"}, Aliases: []string{"original"}, SortOrder: 300, IsDefault: true},
 	{ID: "remaster", DisplayName: "Remaster", ShortLabel: "Remaster", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"remaster", "remastered"}, SortOrder: 310, IsDefault: false},
-	{ID: "deluxe", DisplayName: "Deluxe/Expanded", ShortLabel: "Deluxe", MediaTypes: []string{"music"}, Aliases: []string{"deluxe", "deluxe edition", "expanded", "expanded edition"}, SortOrder: 320, IsDefault: false},
-	{ID: "anniversary", DisplayName: "Anniversary", ShortLabel: "Anniversary", MediaTypes: []string{"music"}, Aliases: []string{"anniversary", "anniversary edition"}, SortOrder: 330, IsDefault: false},
+	{ID: "deluxe", DisplayName: "Deluxe/Expanded", ShortLabel: "Deluxe", MediaTypes: []string{"music", "book"}, Aliases: []string{"deluxe", "deluxe edition", "expanded", "expanded edition", "bonus track version", "bonus tracks", "bonus disc", "bonus disc edition", "super deluxe", "legacy edition", "collector's edition", "collectors edition"}, SortOrder: 320, IsDefault: false},
+	{ID: "anniversary", DisplayName: "Anniversary", ShortLabel: "Anniversary", MediaTypes: []string{"music", "book"}, Aliases: []string{"anniversary", "anniversary edition"}, SortOrder: 330, IsDefault: false},
 	{ID: "mono", DisplayName: "Mono", ShortLabel: "Mono", MediaTypes: []string{"music"}, Aliases: []string{"mono"}, SortOrder: 340, IsDefault: false},
 	{ID: "stereo", DisplayName: "Stereo", ShortLabel: "Stereo", MediaTypes: []string{"music"}, Aliases: []string{"stereo"}, SortOrder: 350, IsDefault: false},
+	{ID: "spatial", DisplayName: "Spatial/Surround", ShortLabel: "Spatial", MediaTypes: []string{"music"}, Aliases: []string{"spatial", "spatial audio", "dolby atmos", "atmos", "360 reality audio", "surround", "multichannel", "quadraphonic", "5.1"}, SortOrder: 355, IsDefault: false},
 	{ID: "live", DisplayName: "Live", ShortLabel: "Live", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"live"}, SortOrder: 360, IsDefault: false},
 	{ID: "explicit", DisplayName: "Explicit", ShortLabel: "Explicit", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"explicit"}, SortOrder: 370, IsDefault: false},
 	{ID: "clean", DisplayName: "Clean", ShortLabel: "Clean", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"clean", "edited"}, SortOrder: 380, IsDefault: false},
@@ -43,6 +44,7 @@ var builtin = []Entry{
 	{ID: "revised", DisplayName: "Revised", ShortLabel: "Revised", MediaTypes: []string{"book", "comic"}, Aliases: []string{"revised", "revised edition"}, SortOrder: 610, IsDefault: false},
 	{ID: "annotated", DisplayName: "Annotated", ShortLabel: "Annotated", MediaTypes: []string{"book", "comic"}, Aliases: []string{"annotated"}, SortOrder: 620, IsDefault: false},
 	{ID: "omnibus", DisplayName: "Collected/Omnibus", ShortLabel: "Omnibus", MediaTypes: []string{"book", "comic"}, Aliases: []string{"omnibus", "collected", "collected edition"}, SortOrder: 630, IsDefault: false},
+	{ID: "illustrated", DisplayName: "Illustrated", ShortLabel: "Illustrated", MediaTypes: []string{"book"}, Aliases: []string{"illustrated", "illustrated edition"}, SortOrder: 640, IsDefault: false},
 	{ID: "official_video", DisplayName: "Official Video", ShortLabel: "Official", MediaTypes: []string{"musicvideo"}, Aliases: []string{"official video", "official music video", "official"}, SortOrder: 700, IsDefault: true},
 	{ID: "acoustic", DisplayName: "Acoustic/Unplugged", ShortLabel: "Acoustic", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"acoustic", "unplugged", "mtv unplugged", "acoustic version"}, SortOrder: 710, IsDefault: false},
 	{ID: "lyric_video", DisplayName: "Lyric Video", ShortLabel: "Lyric", MediaTypes: []string{"musicvideo"}, Aliases: []string{"lyric video", "lyrics video", "lyric", "lyrics"}, SortOrder: 720, IsDefault: false},

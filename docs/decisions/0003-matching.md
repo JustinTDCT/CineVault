@@ -81,6 +81,18 @@ and *Vapor Trails*:
   and shows matched to the same TMDb ID are not joined: a wrong match would
   merge two different films.
 
+## Edition List version 4 (29 Nov 2026)
+
+The first full research run on the cache found editions the list had no
+entry for. Migration 0021 adds them: bonus-track, bonus-disc, super deluxe,
+legacy and collector's releases count as **Deluxe/Expanded**, which now
+applies to books too; **Anniversary** applies to books; and two new entries,
+**Spatial/Surround** for albums (Dolby Atmos, 360 Reality Audio,
+multichannel, quadraphonic) and **Illustrated** for books. Pressings,
+printings, club and promo copies, country releases and catalogue numbers
+are not editions: they are versions of the same content, and the cache no
+longer sends them to review.
+
 ## Shared with the cache
 
 `pkg/titlematch` holds Normalize, Similarity, YearPenalty, the 0.80 close

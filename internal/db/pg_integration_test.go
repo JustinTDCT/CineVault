@@ -117,9 +117,9 @@ func TestIntegrationEditionList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 38 approved in 0001, plus 5 music video editions in 0004.
-	if len(types) != 43 {
-		t.Errorf("got %d edition types, want the 43 built-ins", len(types))
+	// 38 approved in 0001, 5 music video editions in 0004, 2 in 0021.
+	if len(types) != 45 {
+		t.Errorf("got %d edition types, want the 45 built-ins", len(types))
 	}
 
 	defaults := map[string][]string{}

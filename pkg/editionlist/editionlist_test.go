@@ -9,8 +9,8 @@ import (
 
 func TestListShape(t *testing.T) {
 	all := All()
-	if len(all) != 43 {
-		t.Fatalf("got %d built-in entries, want 43 (migrations 0001 and 0004)", len(all))
+	if len(all) != 45 {
+		t.Fatalf("got %d built-in entries, want 45 (migrations 0001, 0004 and 0021)", len(all))
 	}
 	seen := map[string]bool{}
 	for i, e := range all {
@@ -119,13 +119,13 @@ func TestMentions(t *testing.T) {
 // going up. After changing the list on purpose, bump Version and put the new
 // hash here.
 func TestVersionPinned(t *testing.T) {
-	const want = "7a71bbe8f78e9d5c6d9762b7c2b269abf4b1c40d9c3880c6470d4da22897692f"
+	const want = "956b5f42eaa62cf26d2fcbcfbcf35dda38c9760d2bbbf1454371a37bc2846049"
 	b, err := json.Marshal(All())
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(b)
-	if got := hex.EncodeToString(sum[:]); Version != 3 || got != want {
+	if got := hex.EncodeToString(sum[:]); Version != 4 || got != want {
 		t.Fatalf("Edition List changed (hash %s, Version %d): bump Version and update this test", got, Version)
 	}
 }
