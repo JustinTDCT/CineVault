@@ -65,6 +65,8 @@ type Options struct {
 	// Lookups match the other media types: "music" (MusicBrainz), "book" and
 	// "audiobook" (Open Library), "comic" (Comic Vine, only with a key).
 	Lookups map[string]Lookup
+	// Sources are the metadata source choices; nil hides them.
+	Sources *SourceSettings
 	// Fix searches and fixes one title's match by hand; nil turns it off.
 	// AfterMatch runs (in the background) after a title's match changed, so
 	// the cache can look it up.
@@ -166,6 +168,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)
 	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
 	mux.HandleFunc("GET /api/folders", s.listFolders)
+	mux.HandleFunc("GET /api/settings/sources", s.getSources)
+	mux.HandleFunc("PUT /api/settings/sources", s.putSources)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)
 	mux.HandleFunc("DELETE /api/jobs/{id}", s.stopJob)
 	mux.HandleFunc("GET /api/kept", s.kept)

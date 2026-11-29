@@ -25,6 +25,83 @@ type ParsedBook struct {
 	// chapters) is part 1, named after the book.
 	Part     int
 	PartName string
+	// ASIN (Audible's product ID) and ISBN, when the name or tags carry them.
+	ASIN string
+	ISBN string
+}
+
+// reASIN finds an ASIN in a name: "[asin-B08G9PRS1K]", "{ASIN.B08G9PRS1K}",
+// or a bare "[B08G9PRS1K]" as Audiobookshelf writes it.
+var reASIN = regexp.MustCompile(`(?i)\s*[\[{(]\s*(?:asin[\s:._=-]*([0-9a-z]{10})|(b0[0-9a-z]{8}))\s*[\]})]`)
+
+// findASIN returns the ASIN in a name or the tags, and the name without it.
+func findASIN(name string, info mediainfo.Info) (asin, rest string) {
+	rest = name
+	if m := reASIN.FindStringSubmatch(name); m != nil {
+		asin = strings.ToUpper(m[1] + m[2])
+		rest = strings.TrimSpace(reASIN.ReplaceAllString(name, " "))
+	}
+	if asin == "" {
+		if t := strings.ToUpper(strings.TrimSpace(info.Tag("asin", "audible_asin", "audibleasin", "----:com.apple.itunes:asin"))); reBareASIN.MatchString(t) {
+			asin = t
+		}
+	}
+	return asin, rest
+}
+
+var reBareASIN = regexp.MustCompile(`^[0-9A-Z]{10}$`)
+
+// CleanISBN returns a valid ISBN-10 or ISBN-13 from text like
+// "urn:isbn:978-0-441-01359-3", or "".
+func CleanISBN(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	for _, p := range []string{"URN:ISBN:", "ISBN:", "ISBN "} {
+		s = strings.TrimPrefix(s, p)
+	}
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9', r == 'X':
+			b.WriteRune(r)
+		case r == '-' || r == ' ':
+		default:
+			return ""
+		}
+	}
+	d := b.String()
+	switch len(d) {
+	case 10:
+		sum := 0
+		for i, r := range d {
+			v := int(r - '0')
+			if r == 'X' {
+				if i != 9 {
+					return ""
+				}
+				v = 10
+			}
+			sum += v * (10 - i)
+		}
+		if sum%11 == 0 {
+			return d
+		}
+	case 13:
+		if strings.Contains(d, "X") {
+			return ""
+		}
+		sum := 0
+		for i, r := range d {
+			v := int(r - '0')
+			if i%2 == 1 {
+				v *= 3
+			}
+			sum += v
+		}
+		if sum%10 == 0 {
+			return d
+		}
+	}
+	return ""
 }
 
 var (
@@ -54,7 +131,7 @@ func ParseBook(root, path string, info mediainfo.Info, types []catalog.EditionTy
 func ParseEbook(root, path string, meta ebook.Meta, types []catalog.EditionType, defaultEdition string) (ParsedBook, bool) {
 	info := mediainfo.Info{Tags: map[string]string{
 		"title": meta.Title, "artist": strings.Join(meta.Authors, " & "), "description": meta.Description,
-		"date": meta.Date, "series": meta.Series,
+		"date": meta.Date, "series": meta.Series, "isbn": meta.ISBN,
 	}}
 	if meta.SeriesIndex > 0 {
 		info.Tags["series_index"] = strconv.FormatFloat(meta.SeriesIndex, 'f', -1, 64)
@@ -71,6 +148,8 @@ func parseBook(root, path string, info mediainfo.Info, types []catalog.EditionTy
 		dirs = strings.Split(filepath.ToSlash(rel), "/")
 	}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	b.ASIN, base = findASIN(base, info)
+	b.ISBN = CleanISBN(info.Tag("isbn"))
 	whole = whole || len(dirs) == 0
 
 	// The folders above the book: the nearest may be a series, the next the author.
@@ -89,6 +168,13 @@ func parseBook(root, path string, info mediainfo.Info, types []catalog.EditionTy
 		}
 		if len(dirs) > 0 {
 			above = dirs[:len(dirs)-1]
+		}
+	}
+
+	if asin, rest := findASIN(title, mediainfo.Info{}); asin != "" {
+		title = rest
+		if b.ASIN == "" {
+			b.ASIN = asin
 		}
 	}
 

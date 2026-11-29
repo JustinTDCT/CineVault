@@ -88,8 +88,8 @@ func (d *DB) FixTitle(ctx context.Context, id int64) (match.FixTitle, error) {
 		       COALESCE(CASE media_type
 		         WHEN 'musicvideo' THEN mb_recording_id
 		         WHEN 'music' THEN mb_release_group_id
-		         WHEN 'book' THEN ol_work_id
-		         WHEN 'audiobook' THEN ol_work_id
+		         WHEN 'book' THEN COALESCE(ol_work_id, google_books_id)
+		         WHEN 'audiobook' THEN CASE WHEN match_source = 'Audible' THEN asin ELSE COALESCE(ol_work_id, google_books_id) END
 		         WHEN 'comic' THEN comicvine_id::text
 		         ELSE tmdb_id::text END, ''),
 		       '*' = ANY(locked_fields)

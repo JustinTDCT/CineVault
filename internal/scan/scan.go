@@ -60,6 +60,9 @@ type Store interface {
 	// SetBookInfo fills in a book's series, number in the series, narrator
 	// and description where they're still empty.
 	SetBookInfo(ctx context.Context, titleID int64, series string, index float64, narrator, overview string) error
+	// SetBookIDs records the ASIN and ISBN a book's files carry, for exact
+	// lookups.
+	SetBookIDs(ctx context.Context, titleID int64, asin, isbn string) error
 	// SaveChapters replaces the chapter marks of the file at path.
 	SaveChapters(ctx context.Context, path string, chapters []mediainfo.Chapter) error
 	// SetGenres sets a title's genres if it has none yet.
@@ -365,6 +368,11 @@ func (s Scanner) addBookFile(ctx context.Context, lib catalog.Library, root stri
 	if err := s.Store.SetBookInfo(ctx, titleID, b.Series, b.SeriesIndex, b.Narrator, b.Overview); err != nil {
 		return fmt.Errorf("save book details: %w", err)
 	}
+	if b.ASIN != "" || b.ISBN != "" {
+		if err := s.Store.SetBookIDs(ctx, titleID, b.ASIN, b.ISBN); err != nil {
+			return fmt.Errorf("save book IDs: %w", err)
+		}
+	}
 	editionID, err := s.Store.FindOrCreateEdition(ctx, titleID, b.Book.EditionTypeID, 0)
 	if err != nil {
 		return fmt.Errorf("save edition: %w", err)
@@ -401,6 +409,11 @@ func (s Scanner) addEbookFile(ctx context.Context, lib catalog.Library, root str
 	}
 	if err := s.Store.SetBookInfo(ctx, titleID, b.Series, b.SeriesIndex, "", b.Overview); err != nil {
 		return fmt.Errorf("save book details: %w", err)
+	}
+	if b.ASIN != "" || b.ISBN != "" {
+		if err := s.Store.SetBookIDs(ctx, titleID, b.ASIN, b.ISBN); err != nil {
+			return fmt.Errorf("save book IDs: %w", err)
+		}
 	}
 	editionID, err := s.Store.FindOrCreateEdition(ctx, titleID, b.Book.EditionTypeID, 0)
 	if err != nil {

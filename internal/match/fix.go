@@ -130,7 +130,9 @@ func (f Fixer) Search(ctx context.Context, t FixTitle, name, artist string, year
 		out = []Candidate{}
 	}
 	for i := range out {
-		out[i].Current = t.MatchID != "" && out[i].ID == t.MatchID
+		// Results from several sources carry the source's place ("2:abc").
+		_, id, cut := strings.Cut(out[i].ID, ":")
+		out[i].Current = t.MatchID != "" && (out[i].ID == t.MatchID || (cut && id == t.MatchID))
 	}
 	return out, nil
 }

@@ -27,6 +27,8 @@ type Meta struct {
 	Series      string
 	SeriesIndex float64
 	Language    string
+	// ISBN is the first identifier that's an ISBN, as written.
+	ISBN string
 }
 
 // ErrNoCover means the file has no cover image.
@@ -73,10 +75,14 @@ type opf struct {
 			Role string `xml:"role,attr"`
 			ID   string `xml:"id,attr"`
 		} `xml:"creator"`
-		Description string   `xml:"description"`
-		Date        []string `xml:"date"`
-		Language    string   `xml:"language"`
-		Metas       []struct {
+		Description string `xml:"description"`
+		Identifiers []struct {
+			Value  string `xml:",chardata"`
+			Scheme string `xml:"scheme,attr"`
+		} `xml:"identifier"`
+		Date     []string `xml:"date"`
+		Language string   `xml:"language"`
+		Metas    []struct {
 			Name     string `xml:"name,attr"`
 			Content  string `xml:"content,attr"`
 			Property string `xml:"property,attr"`
@@ -141,6 +147,14 @@ func readEPUB(p string, m Meta) (Meta, error) {
 		m.Date = clean(md.Date[0])
 	}
 	m.Language = clean(md.Language)
+	for _, id := range md.Identifiers {
+		v := clean(id.Value)
+		low := strings.ToLower(v)
+		if strings.EqualFold(id.Scheme, "isbn") || strings.HasPrefix(low, "urn:isbn:") || strings.HasPrefix(low, "isbn:") || isbnShaped(v) {
+			m.ISBN = v
+			break
+		}
+	}
 	collections := map[string]string{} // id -> name, for EPUB 3 collections
 	for _, mt := range md.Metas {
 		switch {
@@ -378,4 +392,19 @@ func stripTags(s string) string {
 		out = strings.ReplaceAll(out, e[0], e[1])
 	}
 	return out
+}
+
+// isbnShaped reports whether an identifier looks like a bare ISBN: 10 or 13
+// digits (an ISBN-10 may end in X), hyphens aside. The scanner checks it.
+func isbnShaped(v string) bool {
+	d := strings.ReplaceAll(strings.ReplaceAll(v, "-", ""), " ", "")
+	if len(d) != 10 && len(d) != 13 {
+		return false
+	}
+	for i, r := range d {
+		if (r < '0' || r > '9') && !(r == 'X' && i == len(d)-1 && len(d) == 10) {
+			return false
+		}
+	}
+	return true
 }

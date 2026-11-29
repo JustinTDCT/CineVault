@@ -41,6 +41,8 @@ func TestEPUB2(t *testing.T) {
   <dc:description>&lt;p&gt;The &lt;b&gt;first&lt;/b&gt; age.&lt;/p&gt;</dc:description>
   <dc:date>1977-09-15</dc:date>
   <dc:language>en</dc:language>
+  <dc:identifier opf:scheme="calibre">4b1f-uuid</dc:identifier>
+  <dc:identifier opf:scheme="ISBN">978-0-618-39111-9</dc:identifier>
   <meta name="calibre:series" content="Middle-earth"/>
   <meta name="calibre:series_index" content="5.0"/>
   <meta name="cover" content="cover-img"/>
@@ -52,7 +54,8 @@ func TestEPUB2(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.Format != "epub" || m.Title != "The Silmarillion" || len(m.Authors) != 1 || m.Authors[0] != "J.R.R. Tolkien" ||
-		m.Description != "The first age." || m.Date != "1977-09-15" || m.Series != "Middle-earth" || m.SeriesIndex != 5 {
+		m.Description != "The first age." || m.Date != "1977-09-15" || m.Series != "Middle-earth" || m.SeriesIndex != 5 ||
+		m.ISBN != "978-0-618-39111-9" {
 		t.Errorf("meta = %+v", m)
 	}
 	b, mime, err := Cover(p)

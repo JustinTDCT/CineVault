@@ -25,6 +25,10 @@ type LookupItem struct {
 	Name      string
 	Artist    string
 	Year      int
+	// ASIN and ISBN are exact IDs the files carry (audiobooks and ebooks),
+	// looked up before any search.
+	ASIN string
+	ISBN string
 }
 
 func (it LookupItem) label() string {
@@ -39,6 +43,12 @@ type Found struct {
 	MBReleaseGroupID string // albums
 	OLWorkID         string // books and audiobooks
 	ComicVineID      int    // comic series
+	GoogleBooksID    string // books and audiobooks Open Library doesn't have
+	ASIN             string // audiobooks found on Audible
+
+	// Source is where it was found ("Open Library", "Google Books"), set by
+	// Tiered; empty for a single source.
+	Source string
 
 	Name      string
 	Artist    string // an album's artist, a book's author
@@ -47,6 +57,10 @@ type Found struct {
 	Genres    []string
 	CoverURL  string
 	Publisher string
+	// Books and audiobooks, when the source knows them.
+	Series      string
+	SeriesIndex float64
+	Narrator    string
 }
 
 // LookupStore is what the lookup matchers need from the database.
@@ -404,6 +418,7 @@ func dateKey(d string) string {
 type BookFinder struct {
 	OL interface {
 		Search(ctx context.Context, title, author string) ([]openlibrary.Work, error)
+		SearchISBN(ctx context.Context, isbn string) ([]openlibrary.Work, error)
 		WorkDetails(ctx context.Context, id string) (openlibrary.Details, error)
 	}
 }
@@ -412,6 +427,21 @@ func (BookFinder) Source() string    { return "Open Library" }
 func (BookFinder) NeedsArtist() bool { return true }
 
 func (f BookFinder) Find(ctx context.Context, it LookupItem) (Found, bool, error) {
+	// An ISBN from the file names the book exactly.
+	if it.ISBN != "" {
+		works, err := f.OL.SearchISBN(ctx, it.ISBN)
+		if err != nil {
+			return Found{}, false, err
+		}
+		for _, w := range works {
+			if w.ID != "" {
+				return f.found(ctx, w)
+			}
+		}
+	}
+	if Normalize(it.Artist) == "" {
+		return Found{}, false, nil
+	}
 	// Search by the main title first ("Beowulf", not "Beowulf: A Translation
 	// and Commentary, together with Sellic Spell"), then by the whole name.
 	var w openlibrary.Work

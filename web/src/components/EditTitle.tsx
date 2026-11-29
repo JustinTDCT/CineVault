@@ -511,6 +511,9 @@ function Info({ title }: { title: Title }) {
     ["MusicBrainz recording", title.mbid],
     ["MusicBrainz release group", title.mb_release_group_id],
     ["Open Library work", title.ol_work_id],
+    ["Google Books volume", title.google_books_id],
+    ["Audible ASIN", title.asin],
+    ["ISBN", title.isbn],
   ];
   const files = title.editions.flatMap((e) => e.versions.map((v) => ({ e, v })));
   return (
@@ -519,7 +522,7 @@ function Info({ title }: { title: Title }) {
       <dd>{itemNoun(title.media_type, 1)}</dd>
       <dt>Matched</dt>
       <dd>
-        {title.match_status === "matched" ? `Yes, on ${matchSource(title.media_type) || "its source"}` : title.match_status.replace("_", " ")}
+        {title.match_status === "matched" ? `Yes, on ${title.match_source || matchSource(title.media_type) || "its source"}` : title.match_status.replace("_", " ")}
         {title.match_error ? ` (${title.match_error})` : ""}
       </dd>
       {ids

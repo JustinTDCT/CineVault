@@ -112,6 +112,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.LockedFields, &t.Publisher, &coverURL, &preferLocal,
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
 			&posterOverride, &backdropOverride,
+			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource,
 		); err != nil {
 			return nil, err
 		}
@@ -407,6 +408,21 @@ func (d *DB) addChapters(ctx context.Context, eds []catalog.AlbumEdition) error 
 		}
 	}
 	return rows.Err()
+}
+
+// SetBookIDs implements scan.Store. A title not found before is looked up
+// again when its files bring an ID it didn't have.
+func (d *DB) SetBookIDs(ctx context.Context, titleID int64, asin, isbn string) error {
+	_, err := d.Pool.Exec(ctx, `
+		UPDATE titles SET
+		    match_status = CASE WHEN match_status = 'not_found'
+		                          AND ((NULLIF($2, '') IS NOT NULL AND asin IS DISTINCT FROM $2)
+		                            OR (NULLIF($3, '') IS NOT NULL AND isbn IS DISTINCT FROM $3))
+		                        THEN 'unmatched' ELSE match_status END,
+		    asin = COALESCE(NULLIF($2, ''), asin),
+		    isbn = COALESCE(NULLIF($3, ''), isbn)
+		WHERE id = $1`, titleID, asin, isbn)
+	return err
 }
 
 // SetBookInfo implements scan.Store.

@@ -49,14 +49,21 @@ func (w Work) CoverURL() string {
 
 // Search looks a book up by title and author.
 func (c *Client) Search(ctx context.Context, title, author string) ([]Work, error) {
-	q := url.Values{
-		"title":  {title},
-		"limit":  {"20"},
-		"fields": {"key,title,author_name,first_publish_year,cover_i,edition_count"},
-	}
+	q := url.Values{"title": {title}}
 	if author != "" {
 		q.Set("author", author)
 	}
+	return c.search(ctx, q)
+}
+
+// SearchISBN looks a book up by an ISBN of one of its editions.
+func (c *Client) SearchISBN(ctx context.Context, isbn string) ([]Work, error) {
+	return c.search(ctx, url.Values{"isbn": {isbn}})
+}
+
+func (c *Client) search(ctx context.Context, q url.Values) ([]Work, error) {
+	q.Set("limit", "20")
+	q.Set("fields", "key,title,author_name,first_publish_year,cover_i,edition_count")
 	var out struct {
 		Docs []struct {
 			Key              string   `json:"key"` // "/works/OL45883W"

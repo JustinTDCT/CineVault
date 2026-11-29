@@ -15,7 +15,8 @@ var _ match.LookupStore = (*DB)(nil)
 // corrected name finds the right match). Locked titles are left alone.
 func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]match.LookupItem, error) {
 	rows, err := d.Pool.Query(ctx, `
-		SELECT id, media_type, name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0)
+		SELECT id, media_type, name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0),
+		       COALESCE(asin, ''), COALESCE(isbn, '')
 		FROM titles
 		WHERE library_id = $1 AND NOT ('*' = ANY(locked_fields))
 		  AND ($2 OR match_status IN ('unmatched', 'error'))
@@ -27,7 +28,7 @@ func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]matc
 	out := []match.LookupItem{}
 	for rows.Next() {
 		var it match.LookupItem
-		if err := rows.Scan(&it.ID, &it.MediaType, &it.Name, &it.Artist, &it.Year); err != nil {
+		if err := rows.Scan(&it.ID, &it.MediaType, &it.Name, &it.Artist, &it.Year, &it.ASIN, &it.ISBN); err != nil {
 			return nil, err
 		}
 		out = append(out, it)
@@ -38,14 +39,15 @@ func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]matc
 // SaveLookup implements match.LookupStore.
 func (d *DB) SaveLookup(ctx context.Context, titleID int64, f match.Found) error {
 	_, err := d.Pool.Exec(ctx, sqlSaveLookup, titleID, f.MBReleaseGroupID, f.OLWorkID, f.ComicVineID,
-		f.Name, scan.SortName(f.Name), f.Artist, f.Year, f.Overview, f.Genres, f.CoverURL, f.Publisher)
+		f.Name, scan.SortName(f.Name), f.Artist, f.Year, f.Overview, f.Genres, f.CoverURL, f.Publisher,
+		f.GoogleBooksID, f.ASIN, f.Source, f.Series, f.SeriesIndex, f.Narrator)
 	return err
 }
 
 // sqlNewLookupID is true while saving a match whose source ID differs from
 // the title's: a new cache key, so the cache state starts over.
-const sqlNewLookupID = `(t.mb_release_group_id, t.ol_work_id, t.comicvine_id) IS DISTINCT FROM
-	(NULLIF($2, ''), NULLIF($3, ''), NULLIF($4::integer, 0))`
+const sqlNewLookupID = `(t.mb_release_group_id, t.ol_work_id, t.comicvine_id, t.google_books_id) IS DISTINCT FROM
+	(NULLIF($2, ''), NULLIF($3, ''), NULLIF($4::integer, 0), NULLIF($13, ''))`
 
 // keepIfEmpty uses the found value, or the title's own when nothing was found.
 func keepIfEmpty(param, col string) string {
@@ -61,10 +63,17 @@ var sqlSaveLookup = automaticUpdate([]set{
 	{"genres", "genres", "CASE WHEN cardinality($10::text[]) > 0 THEN $10::text[] ELSE t.genres END"},
 	{"cover_url", "poster", keepIfEmpty("$11", "cover_url")},
 	{"publisher", "publisher", keepIfEmpty("$12", "publisher")},
+	{"series", "series", keepIfEmpty("$16", "series")},
+	{"series_index", "series_index", "COALESCE(NULLIF($17::numeric, 0), t.series_index)"},
+	{"narrator", "narrator", keepIfEmpty("$18", "narrator")},
 },
 	"mb_release_group_id = NULLIF($2, '')",
 	"ol_work_id = NULLIF($3, '')",
 	"comicvine_id = NULLIF($4::integer, 0)",
+	"google_books_id = NULLIF($13, '')",
+	// An ASIN the files gave stays; one Audible matched by is the same.
+	"asin = COALESCE(NULLIF($14, ''), t.asin)",
+	"match_source = NULLIF($15, '')",
 	"match_status = 'matched'", "match_error = NULL", "matched_at = now()",
 	"cache_state = CASE WHEN "+sqlNewLookupID+" THEN 'none' ELSE cache_state END",
 	"cache_version = CASE WHEN "+sqlNewLookupID+" THEN 0 ELSE cache_version END",

@@ -15,15 +15,18 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/artwork"
+	"github.com/JustinTDCT/CineVault/internal/audible"
 	"github.com/JustinTDCT/CineVault/internal/cachesync"
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
 	"github.com/JustinTDCT/CineVault/internal/config"
 	"github.com/JustinTDCT/CineVault/internal/db"
+	"github.com/JustinTDCT/CineVault/internal/googlebooks"
 	"github.com/JustinTDCT/CineVault/internal/match"
 	"github.com/JustinTDCT/CineVault/internal/mediainfo"
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
@@ -49,6 +52,9 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// settingSources keeps the metadata source choices (Settings → General).
+const settingSources = "metadata.sources"
 
 func run(log *slog.Logger) error {
 	cfg, err := config.Load()
@@ -215,9 +221,24 @@ func run(log *slog.Logger) error {
 	addLookup("music", match.AlbumFinder{MB: mbClient})
 	olClient := &openlibrary.Client{UserAgent: agent}
 	art.OpenLibrary = olClient
+	// Books and audiobooks try one source after another (docs/decisions/0002):
+	// Audible by the files' ASIN (audiobooks, only when turned on), Open
+	// Library (by ISBN, then title), then Google Books. Only Open Library
+	// matches go to the cache.
 	books := match.BookFinder{OL: olClient}
-	addLookup("book", books)
-	addLookup("audiobook", books)
+	google := match.GoogleBooksFinder{GB: &googlebooks.Client{Key: cfg.GoogleBooksKey, UserAgent: agent}}
+	var audibleOn atomic.Bool
+	var sources server.MetadataSources
+	srcCtx, cancelSrc := context.WithTimeout(context.Background(), 5*time.Second)
+	if _, err := database.Setting(srcCtx, settingSources, &sources); err != nil {
+		log.Warn("load metadata sources", "error", err)
+	}
+	cancelSrc()
+	audibleOn.Store(sources.Audible)
+	audibleFinder := match.AudibleFinder{A: &audible.Client{UserAgent: agent}, On: audibleOn.Load}
+	addLookup("book", match.Tiered{Tiers: []match.Finder{books, google}})
+	addLookup("audiobook", match.Tiered{Tiers: []match.Finder{audibleFinder, books, google}})
+	log.Info("metadata", "books", "Open Library, Google Books", "audible", sources.Audible)
 	if cfg.ComicVineKey != "" {
 		addLookup("comic", match.ComicFinder{CV: &comicvine.Client{APIKey: cfg.ComicVineKey, UserAgent: agent}})
 		log.Info("metadata", "source", "Comic Vine")
@@ -238,10 +259,21 @@ func run(log *slog.Logger) error {
 		MatchMusicVideos:   matchMusicVideos,
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
-		Fix:                fixer,
-		ArtStore:           database,
-		Images:             images,
-		Artwork:            art,
+		Sources: &server.SourceSettings{
+			Get: func() server.MetadataSources { return server.MetadataSources{Audible: audibleOn.Load()} },
+			Set: func(ctx context.Context, s server.MetadataSources) error {
+				if err := database.SaveSetting(ctx, settingSources, s); err != nil {
+					return err
+				}
+				audibleOn.Store(s.Audible)
+				log.Info("metadata sources changed", "audible", s.Audible)
+				return nil
+			},
+		},
+		Fix:      fixer,
+		ArtStore: database,
+		Images:   images,
+		Artwork:  art,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 			defer cancel()

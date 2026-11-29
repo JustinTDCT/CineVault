@@ -139,6 +139,13 @@ type Title struct {
 	OLWorkID         string `json:"ol_work_id,omitempty"`
 	ComicVineID      int    `json:"comicvine_id,omitempty"`
 	Publisher        string `json:"publisher,omitempty"`
+	// Books and audiobooks: exact IDs the files carry, the Google Books
+	// volume of a book Open Library doesn't have, and where the match came
+	// from ("Open Library", "Google Books", "Audible"), to credit it.
+	ASIN          string `json:"asin,omitempty"`
+	ISBN          string `json:"isbn,omitempty"`
+	GoogleBooksID string `json:"google_books_id,omitempty"`
+	MatchSource   string `json:"match_source,omitempty"`
 
 	// Locked means no lookup or cache record changes the title; LockedFields
 	// are the fields edited by hand, which are kept the same way.

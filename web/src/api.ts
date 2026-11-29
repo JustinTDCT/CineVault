@@ -42,6 +42,12 @@ export interface FolderList {
   places: string[];
 }
 
+/** Where details come from, server-wide (Settings → General). */
+export interface MetadataSources {
+  /** Look audiobooks up on Audible by the ASIN their files carry. Off by default. */
+  audible: boolean;
+}
+
 /** What deleted libraries left waiting. */
 export interface Kept {
   titles: number;
@@ -215,6 +221,11 @@ export interface Title {
   mb_release_group_id?: string;
   ol_work_id?: string;
   comicvine_id?: number;
+  /** Books and audiobooks: IDs the files carry, a Google Books volume, and where the match came from. */
+  asin?: string;
+  isbn?: string;
+  google_books_id?: string;
+  match_source?: string;
   publisher?: string;
   /** No lookup or cache record changes a locked title. */
   locked?: boolean;
@@ -517,6 +528,8 @@ export const api = {
   setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),
   deleteLibrary: (libraryId: number, keep: Keep) => request<Deleted>("DELETE", `/api/libraries/${libraryId}`, { keep }),
   kept: () => request<Kept>("GET", "/api/kept"),
+  sources: () => request<MetadataSources>("GET", "/api/settings/sources"),
+  saveSources: (s: MetadataSources) => request<MetadataSources>("PUT", "/api/settings/sources", s),
   folders: (path?: string) => request<FolderList>("GET", `/api/folders${path ? `?path=${encodeURIComponent(path)}` : ""}`),
   forgetKept: () => request<null>("DELETE", "/api/kept"),
   updateLibrary: (libraryId: number, s: { prefer_local_metadata: boolean }) =>

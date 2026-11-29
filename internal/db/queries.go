@@ -288,7 +288,8 @@ const (
 		       COALESCE(t.mb_recording_id, ''), COALESCE(t.album, ''), COALESCE(t.album_year, 0), t.cache_credits,
 		       t.locked_fields, COALESCE(t.publisher, ''), COALESCE(t.cover_url, ''), lib.prefer_local_metadata,
 		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
-		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, '')
+		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, ''),
+		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, '')
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

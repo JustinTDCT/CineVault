@@ -10,7 +10,7 @@ import { KINDS } from "./SetupPage";
 import { OverlayDesigner } from "../components/OverlayDesigner";
 import { DeleteLibrary, deletedSummary, keptSummary } from "../components/DeleteLibrary";
 import { Dialog } from "../components/Dialog";
-import type { Kept } from "../api";
+import type { Kept, MetadataSources } from "../api";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string }[] = [
@@ -88,6 +88,8 @@ export const ATTRIBUTIONS: { name: string; url: string; what: string; note?: str
   { name: "MusicBrainz", url: "https://musicbrainz.org", what: "Music and music video information" },
   { name: "Cover Art Archive", url: "https://coverartarchive.org", what: "Album covers" },
   { name: "Open Library", url: "https://openlibrary.org", what: "Book and audiobook information" },
+  { name: "Google Books", url: "https://books.google.com", what: "Books and audiobooks Open Library doesn't have" },
+  { name: "Audible", url: "https://www.audible.com", what: "Audiobooks with an Audible ID in their files, when turned on" },
   { name: "Comic Vine", url: "https://comicvine.gamespot.com", what: "Comic information" },
 ];
 
@@ -178,9 +180,16 @@ function GeneralSettings() {
       >
         <StatusChip ok={health.metadata.tmdb_configured} okText="TMDb" badText="Not set up" />
       </Row>
-      <Row label="Music, book and audiobook information" note="Albums are looked up on MusicBrainz (with covers from the Cover Art Archive), books and audiobooks on Open Library. Neither needs a key.">
+      <Row label="Music information" note="Albums are looked up on MusicBrainz, with covers from the Cover Art Archive. No key needed.">
         <StatusChip ok okText="On" badText="" />
       </Row>
+      <Row
+        label="Book and audiobook information"
+        note="An ISBN in the file first, then Open Library, then Google Books for books Open Library doesn't have. Only Open Library details are shared with the CineVault Cache; Google Books details stay on this server and are credited on the title's page."
+      >
+        <StatusChip ok okText="On" badText="" />
+      </Row>
+      <AudibleRow />
       <Row
         label="Comic information"
         note={
@@ -192,6 +201,42 @@ function GeneralSettings() {
         <StatusChip ok={health.metadata.comicvine_configured} okText="Comic Vine" badText="Not set up" />
       </Row>
     </div>
+  );
+}
+
+/** Audible for audiobooks whose files carry an ASIN: off unless turned on. */
+function AudibleRow() {
+  const [sources, setSources] = useState<MetadataSources | null>(null);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    api.sources().then(setSources, () => setSources(null));
+  }, []);
+  if (!sources) return null;
+  async function set(on: boolean) {
+    setProblem("");
+    setSources({ audible: on });
+    try {
+      setSources(await api.saveSources({ audible: on }));
+    } catch (e) {
+      setSources({ audible: !on });
+      setProblem((e as Error).message);
+    }
+  }
+  return (
+    <Row
+      label="Audible for audiobooks"
+      problem={!!problem}
+      note={
+        <>
+          Audiobooks whose file name or tags carry an Audible ID (ASIN), such as <code>[asin-B08G9PRS1K]</code>, are looked up on Audible first:
+          narrator, series and number, cover. This uses Audible's own catalogue, which Amazon doesn't publish for other apps; turn it on only if
+          you're comfortable with that. What comes from it stays on this server.
+          {problem ? <span className="settings-result is-problem">{problem}</span> : null}
+        </>
+      }
+    >
+      <Switch on={sources.audible} label="Look audiobooks up on Audible" onChange={set} />
+    </Row>
   );
 }
 

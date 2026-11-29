@@ -150,6 +150,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             ) : null}
             {title.tagline ? <p className="tagline">{title.tagline}</p> : null}
             {title.overview ? <p className="overview">{title.overview}</p> : null}
+            {sourceCredit(title) ? <p className="cv-caption title-source">{sourceCredit(title)}</p> : null}
             {credit ? <p className="credit-line">{credit}</p> : null}
             {isMovie && edition ? (
               <div className="cv-actions">
@@ -528,4 +529,13 @@ function ReportForm({ title, edition, onDone }: { title: Title; edition: Edition
       </div>
     </form>
   );
+}
+
+/** Where a book's details came from, when it isn't the usual source:
+ * Google Books asks to be credited wherever its data shows. */
+export function sourceCredit(t: { match_source?: string; match_status?: string }): string {
+  if (t.match_status !== "matched") return "";
+  if (t.match_source === "Google Books") return "Details from Google Books";
+  if (t.match_source === "Audible") return "Details from Audible";
+  return "";
 }

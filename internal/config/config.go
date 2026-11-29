@@ -40,6 +40,9 @@ type Config struct {
 	// ComicVineKey is a Comic Vine API key. Without it, comic series aren't
 	// matched (they keep what ComicInfo.xml and file names say).
 	ComicVineKey string
+	// GoogleBooksKey is an optional Google Books API key, for more than the
+	// small anonymous quota.
+	GoogleBooksKey string
 	// CacheURL is the CineVault Cache service; CacheToken is a subscriber's
 	// token (empty on free servers, which only share titles with it).
 	CacheURL   string
@@ -61,19 +64,20 @@ func Load() (Config, error) {
 
 func load(getenv func(string) string) (Config, error) {
 	c := Config{
-		Listen:        getenv("CINEVAULT_LISTEN"),
-		DatabaseURL:   getenv("CINEVAULT_DATABASE_URL"),
-		FFmpegPath:    getenv("CINEVAULT_FFMPEG"),
-		FFprobePath:   getenv("CINEVAULT_FFPROBE"),
-		TMDbToken:     getenv("CINEVAULT_TMDB_TOKEN"),
-		ComicVineKey:  getenv("CINEVAULT_COMICVINE_KEY"),
-		TranscodeMode: getenv("CINEVAULT_TRANSCODE"),
-		TranscodeGPU:  getenv("CINEVAULT_TRANSCODE_GPU"),
-		TranscodeDir:  getenv("CINEVAULT_TRANSCODE_DIR"),
-		CacheDir:      getenv("CINEVAULT_CACHE_DIR"),
-		CacheURL:      getenv("CINEVAULT_CACHE_URL"),
-		CacheToken:    getenv("CINEVAULT_CACHE_TOKEN"),
-		ProbeTimeout:  15 * time.Second,
+		Listen:         getenv("CINEVAULT_LISTEN"),
+		DatabaseURL:    getenv("CINEVAULT_DATABASE_URL"),
+		FFmpegPath:     getenv("CINEVAULT_FFMPEG"),
+		FFprobePath:    getenv("CINEVAULT_FFPROBE"),
+		TMDbToken:      getenv("CINEVAULT_TMDB_TOKEN"),
+		ComicVineKey:   getenv("CINEVAULT_COMICVINE_KEY"),
+		GoogleBooksKey: getenv("CINEVAULT_GOOGLE_BOOKS_KEY"),
+		TranscodeMode:  getenv("CINEVAULT_TRANSCODE"),
+		TranscodeGPU:   getenv("CINEVAULT_TRANSCODE_GPU"),
+		TranscodeDir:   getenv("CINEVAULT_TRANSCODE_DIR"),
+		CacheDir:       getenv("CINEVAULT_CACHE_DIR"),
+		CacheURL:       getenv("CINEVAULT_CACHE_URL"),
+		CacheToken:     getenv("CINEVAULT_CACHE_TOKEN"),
+		ProbeTimeout:   15 * time.Second,
 	}
 	if c.Listen == "" {
 		c.Listen = DefaultListen

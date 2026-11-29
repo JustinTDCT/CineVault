@@ -96,3 +96,44 @@ func TestParseEbook(t *testing.T) {
 		}
 	}
 }
+
+func TestBookIDs(t *testing.T) {
+	for in, want := range map[string]string{
+		"978-0-441-01359-3":       "9780441013593",
+		"urn:isbn:9780441013593":  "9780441013593",
+		"0-441-01359-7":           "0441013597",
+		"9780441013594":           "",
+		"calibre:1234":            "",
+		"080442957X":              "080442957X",
+		"uuid:12345678-1234-1234": "",
+	} {
+		if got := CleanISBN(in); got != want {
+			t.Errorf("CleanISBN(%q) = %q, want %q", in, got, want)
+		}
+	}
+	root := "/books"
+	b, ok := ParseBook(root, "/books/Franklin Horton/Blood And Banjos [asin-B08G9PRS1K].m4b", mediainfo.Info{}, nil, "unabridged")
+	if !ok || b.ASIN != "B08G9PRS1K" || b.Book.Title != "Blood And Banjos" {
+		t.Errorf("asin in name: %+v", b)
+	}
+	b, _ = ParseBook(root, "/books/Franklin Horton/Willie {ASIN.B0ABCDEFGH}.m4b", mediainfo.Info{}, nil, "unabridged")
+	if b.ASIN != "B0ABCDEFGH" || b.Book.Title != "Willie" {
+		t.Errorf("curly asin: %+v", b)
+	}
+	b, _ = ParseBook(root, "/books/Franklin Horton/Willie [B0ABCDEFGH].m4b", mediainfo.Info{}, nil, "unabridged")
+	if b.ASIN != "B0ABCDEFGH" {
+		t.Errorf("bare asin: %+v", b)
+	}
+	b, _ = ParseBook(root, "/books/Franklin Horton/Willie.m4b", mediainfo.Info{Tags: map[string]string{"asin": "b0abcdefgh", "isbn": "978-0-441-01359-3"}}, nil, "unabridged")
+	if b.ASIN != "B0ABCDEFGH" || b.ISBN != "9780441013593" {
+		t.Errorf("asin in tags: %+v", b)
+	}
+	b, _ = ParseBook(root, "/books/Franklin Horton/Willie (Book 1).m4b", mediainfo.Info{}, nil, "unabridged")
+	if b.ASIN != "" {
+		t.Errorf("no asin: %+v", b)
+	}
+	e, _ := ParseEbook(root, "/books/Frank Herbert/Dune.epub", ebook.Meta{Title: "Dune", Authors: []string{"Frank Herbert"}, ISBN: "urn:isbn:9780441013593"}, nil, "default")
+	if e.ISBN != "9780441013593" {
+		t.Errorf("ebook isbn: %+v", e)
+	}
+}
