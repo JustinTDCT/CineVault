@@ -50,7 +50,8 @@ func (f *fakeLibraries) Library(_ context.Context, id int64) (catalog.Library, e
 func (f *fakeLibraries) LibraryTitles(_ context.Context, id int64) ([]catalog.Title, error) {
 	return []catalog.Title{{ID: 1, LibraryID: id, Name: "Alien", Year: 1979, Editions: []catalog.Edition{
 		{EditionTypeID: "directors_cut"}, {EditionTypeID: "remastered"},
-	}, Credits: &catalog.TitleCredits{Song: "Take On Me", Artist: "a-ha", Director: "Steve Barron"}}}, nil
+	}, Credits: &catalog.TitleCredits{Song: "Take On Me", Artist: "a-ha", Director: "Steve Barron"},
+		CacheExtra: &catalog.CacheExtra{Awards: "6 MTV VMAs"}}}, nil
 }
 
 func (f *fakeLibraries) BrowseTitles(ctx context.Context, id int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error) {

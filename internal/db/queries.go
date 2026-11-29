@@ -313,7 +313,7 @@ const (
 		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
 		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, ''),
 		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
-		       COALESCE(t.episode_order, '')
+		       COALESCE(t.episode_order, ''), t.cache_extra
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

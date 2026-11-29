@@ -124,11 +124,13 @@ func TestMusicVideoCreditsAreForSubscribers(t *testing.T) {
 	s, store := libServer(nil)
 	s.opt.Cache = f
 	store.libs = append(store.libs, catalog.Library{ID: 1, Name: "Music Videos", MediaType: "musicvideo"})
-	if _, body := send(t, s, "GET", "/api/libraries/1/titles", ""); strings.Contains(body, "Steve Barron") {
-		t.Errorf("credits sent without a subscription: %s", body)
+	// A lapsed or never-made subscription keeps the data but shows none of
+	// it (decision 0004): credits and the combined record's extras.
+	if _, body := send(t, s, "GET", "/api/libraries/1/titles", ""); strings.Contains(body, "Steve Barron") || strings.Contains(body, "MTV VMAs") {
+		t.Errorf("subscriber data sent without a subscription: %s", body)
 	}
 	f.token = "cvc_x"
-	if _, body := send(t, s, "GET", "/api/libraries/1/titles", ""); !strings.Contains(body, "Steve Barron") {
-		t.Errorf("credits missing for a subscriber: %s", body)
+	if _, body := send(t, s, "GET", "/api/libraries/1/titles", ""); !strings.Contains(body, "Steve Barron") || !strings.Contains(body, "MTV VMAs") {
+		t.Errorf("subscriber data missing for a subscriber: %s", body)
 	}
 }

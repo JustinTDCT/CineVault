@@ -32,10 +32,13 @@ var (
 // Client calls the TMDb API.
 type Client struct {
 	// Token is a TMDb "API Read Access Token" (sent as a Bearer token).
-	Token    string
-	BaseURL  string // defaults to DefaultBaseURL
-	Language string // defaults to "en-US"
-	HTTP     *http.Client
+	Token string
+	// TokenFunc, when set, gives the token at each request instead of Token,
+	// so a key changed in Settings → Metadata applies at once.
+	TokenFunc func() string
+	BaseURL   string // defaults to DefaultBaseURL
+	Language  string // defaults to "en-US"
+	HTTP      *http.Client
 
 	// MinInterval spaces requests out; TMDb allows roughly 40-50 per second.
 	MinInterval time.Duration
@@ -217,7 +220,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, dest any) e
 		if err != nil {
 			return err
 		}
-		req.Header.Set("Authorization", "Bearer "+c.Token)
+		req.Header.Set("Authorization", "Bearer "+c.token())
 		req.Header.Set("Accept", "application/json")
 
 		hc := c.HTTP
@@ -319,4 +322,11 @@ func (c *Client) Find(ctx context.Context, id, source string) (Found, error) {
 		f.TVID = resp.TV[0].ID
 	}
 	return f, nil
+}
+
+func (c *Client) token() string {
+	if c.TokenFunc != nil {
+		return c.TokenFunc()
+	}
+	return c.Token
 }

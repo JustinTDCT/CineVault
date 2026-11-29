@@ -163,6 +163,8 @@ printf 'CINEVAULT_GOOGLE_BOOKS_KEY=%s\n' "$K" > ~/.config/cinevault/googlebooks.
 chmod 600 ~/.config/cinevault/googlebooks.env
 ```
 
+**Built-in keys for release builds** (decision 0004): `make release` reads `~/.config/cinevault/builtin-keys.env` (mode 600) with `BUILTIN_TMDB_TOKEN`, `BUILTIN_TVDB_KEY`, `BUILTIN_COMICVINE_KEY`, `BUILTIN_GOOGLE_BOOKS_KEY` and `BUILTIN_FANART_KEY`, and builds them into `bin/cinevault`. `make run` doesn't use it: the test server keeps its env files, and Settings → Metadata overrides either. Keys you set in Settings → Metadata are stored in the database's settings.
+
 **TheTVDB key** (optional; turns on TheTVDB's DVD, absolute and other episode orders for shows) is in `~/.config/cinevault/tvdb.env` (mode 600) as `CINEVAULT_TVDB_KEY=…` (and `CINEVAULT_TVDB_PIN=…` for a user-supported key). Get one at thetvdb.com/api-information. `make run` loads it if the file exists:
 
 ```bash

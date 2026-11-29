@@ -94,3 +94,18 @@ var sqlSaveMatch = automaticUpdate([]set{
 	// Another show's episode orders and TVDB series differ.
 	"episode_order = CASE WHEN "+sqlNewTMDb+" THEN NULL ELSE episode_order END",
 	"match_checked_at = now()")
+
+// sqlApplyDetails writes a CineVault Cache record's details (decision
+// 0004). An empty value never clears a field.
+var sqlApplyDetails = automaticUpdate([]set{
+	{"original_title", "original_title", "COALESCE(NULLIF($2, ''), t.original_title)"},
+	{"overview", "overview", "COALESCE(NULLIF($3, ''), t.overview)"},
+	{"tagline", "tagline", "COALESCE(NULLIF($4, ''), t.tagline)"},
+	{"release_date", "release_date", "COALESCE(NULLIF($5::text, '')::date, t.release_date)"},
+	{"runtime_minutes", "runtime", "COALESCE(NULLIF($6::integer, 0), t.runtime_minutes)"},
+	{"genres", "genres", "CASE WHEN cardinality($7::text[]) > 0 THEN $7::text[] ELSE t.genres END"},
+	{"collection_tmdb_id", "collection", "COALESCE(NULLIF($8::integer, 0), t.collection_tmdb_id)"},
+	{"collection_name", "collection", "COALESCE(NULLIF($9, ''), t.collection_name)"},
+	{"cast_members", "cast", "COALESCE($10::jsonb, t.cast_members)"},
+	{"directors", "directors", "CASE WHEN cardinality($11::text[]) > 0 THEN $11::text[] ELSE t.directors END"},
+}, "imdb_id = COALESCE(NULLIF($12, ''), t.imdb_id)")

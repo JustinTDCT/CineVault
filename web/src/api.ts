@@ -176,7 +176,58 @@ export interface CacheStatus {
 
 export type ReportField = "exists" | "runtime" | "difference_short" | "difference_full" | "content_rating" | "other";
 
+/** A rating site's score, from the CineVault Cache (cache decision 16). */
+export interface Score {
+  source: string;
+  value: number;
+  max: number;
+  votes?: number;
+  via?: string;
+}
+
+/** Artwork from the cache: logos, disc art, backgrounds… */
+export interface ArtImage {
+  kind: string;
+  url: string;
+  lang?: string;
+  likes?: number;
+  season?: number;
+  source: string;
+}
+
+/** What a subscriber's cache record adds to a title (decision 0004). */
+export interface CacheExtra {
+  ratings?: { updated_at: string; scores: Score[] };
+  artwork?: { images: ArtImage[] };
+  awards?: string;
+  network?: string;
+  status?: string;
+  writers?: string[];
+  creators?: string[];
+  studios?: string[];
+  countries?: string[];
+  languages?: string[];
+  content_ratings?: { country: string; rating: string }[];
+  label?: string;
+  pages?: number;
+  isbns?: string[];
+  external_ids?: Record<string, string>;
+}
+
+/** A metadata source's key in Settings → Metadata; never the key itself. */
+export interface MetadataKey {
+  id: string;
+  name: string;
+  what: string;
+  env: string;
+  get_url: string;
+  from: "yours" | "env" | "builtin" | "";
+  hint: string;
+  has_builtin: boolean;
+}
+
 export interface Title {
+  cache_extra?: CacheExtra;
   id: number;
   library_id: number;
   media_type: MediaType;
@@ -543,6 +594,10 @@ export const api = {
   setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),
   deleteLibrary: (libraryId: number, keep: Keep) => request<Deleted>("DELETE", `/api/libraries/${libraryId}`, { keep }),
   kept: () => request<Kept>("GET", "/api/kept"),
+  metadataKeys: () => request<MetadataKey[]>("GET", "/api/settings/metadata-keys"),
+  setMetadataKey: (id: string, value: string) =>
+    request<MetadataKey[]>("PUT", `/api/settings/metadata-keys/${encodeURIComponent(id)}`, { value }),
+  clearMetadataKey: (id: string) => request<MetadataKey[]>("DELETE", `/api/settings/metadata-keys/${encodeURIComponent(id)}`),
   sources: () => request<MetadataSources>("GET", "/api/settings/sources"),
   saveSources: (s: MetadataSources) => request<MetadataSources>("PUT", "/api/settings/sources", s),
   folders: (path?: string) => request<FolderList>("GET", `/api/folders${path ? `?path=${encodeURIComponent(path)}` : ""}`),

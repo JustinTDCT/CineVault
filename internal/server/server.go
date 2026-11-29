@@ -42,6 +42,8 @@ type Capabilities struct {
 // any database driver, so it can be tested with fakes.
 type Options struct {
 	Version string
+	// MetadataKeys is Settings → Metadata's keys; nil hides them.
+	MetadataKeys MetadataKeys
 	// DBAddr is shown in health errors; it never includes credentials.
 	DBAddr string
 	Caps   Capabilities
@@ -177,6 +179,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)
 	mux.HandleFunc("PUT /api/libraries/{id}/overlays", s.setPosterOverlays)
 	mux.HandleFunc("GET /api/folders", s.listFolders)
+	if s.opt.MetadataKeys != nil {
+		mux.HandleFunc("GET /api/settings/metadata-keys", s.getMetadataKeys)
+		mux.HandleFunc("PUT /api/settings/metadata-keys/{id}", s.putMetadataKey)
+		mux.HandleFunc("DELETE /api/settings/metadata-keys/{id}", s.deleteMetadataKey)
+	}
 	mux.HandleFunc("GET /api/settings/sources", s.getSources)
 	mux.HandleFunc("PUT /api/settings/sources", s.putSources)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)

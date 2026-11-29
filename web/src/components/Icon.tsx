@@ -28,6 +28,7 @@ const paths: Record<string, string> = {
   folders: "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z",
   playback: "M3 5h18v14H3zM10 9l5 3-5 3z",
   cache: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4",
+  key: "M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0115 7z",
 };
 
 export function Icon({ name, filled = false }: { name: MediaType | keyof typeof paths; filled?: boolean }) {

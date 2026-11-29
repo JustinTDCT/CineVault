@@ -27,8 +27,10 @@ var ErrBadKey = errors.New("Comic Vine rejected the API key (check CINEVAULT_COM
 
 // Client talks to Comic Vine.
 type Client struct {
-	BaseURL   string // default https://comicvine.gamespot.com/api
-	APIKey    string
+	BaseURL string // default https://comicvine.gamespot.com/api
+	APIKey  string
+	// KeyFunc, when set, gives the key at each request (Settings → Metadata).
+	KeyFunc   func() string
 	UserAgent string
 	HTTP      *http.Client
 	Every     time.Duration // default 2 s
@@ -148,7 +150,11 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if base == "" {
 		base = "https://comicvine.gamespot.com/api"
 	}
-	q.Set("api_key", c.APIKey)
+	key := c.APIKey
+	if c.KeyFunc != nil {
+		key = c.KeyFunc()
+	}
+	q.Set("api_key", key)
 	q.Set("format", "json")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+path+"?"+q.Encode(), nil)
 	if err != nil {

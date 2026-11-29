@@ -10,12 +10,13 @@ import { KINDS } from "./SetupPage";
 import { OverlayDesigner } from "../components/OverlayDesigner";
 import { DeleteLibrary, deletedSummary, keptSummary } from "../components/DeleteLibrary";
 import { Dialog } from "../components/Dialog";
-import type { Kept, MetadataSources } from "../api";
+import type { Kept, MetadataKey, MetadataSources } from "../api";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string }[] = [
   { id: "general", label: "General", icon: "server", blurb: "This server: version, database and metadata" },
   { id: "libraries", label: "Libraries", icon: "folders", blurb: "Folders, scanning and adding libraries" },
+  { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "cache", label: "CineVault Cache", icon: "cache", blurb: "Edition details, your subscription and sharing" },
   { id: "about", label: "About", icon: "about", blurb: "This server, and where its information comes from" },
@@ -64,6 +65,8 @@ export function SettingsPage({
           <GeneralSettings />
         ) : current.id === "libraries" ? (
           <LibrarySettings libraries={libraries} onChanged={onLibrariesChanged} />
+        ) : current.id === "metadata" ? (
+          <MetadataKeysSection />
         ) : current.id === "playback" ? (
           <PlaybackSettings />
         ) : current.id === "cache" ? (
@@ -201,6 +204,100 @@ function GeneralSettings() {
       >
         <StatusChip ok={health.metadata.comicvine_configured} okText="Comic Vine" badText="Not set up" />
       </Row>
+    </div>
+  );
+}
+
+/** Where a metadata key comes from, in words. */
+export function keyOrigin(k: MetadataKey): string {
+  switch (k.from) {
+    case "yours":
+      return k.hint ? `Your key, ending ${k.hint}` : "Your key";
+    case "env":
+      return "From the server's environment";
+    case "builtin":
+      return "Built into CineVault";
+    default:
+      return "Not set";
+  }
+}
+
+/** Settings → Metadata (decision 0004): each source's key, built in unless
+ *  you set your own. Keys are never shown again once saved. */
+function MetadataKeysSection() {
+  const [keys, setKeys] = useState<MetadataKey[] | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<{ id: string; text: string; problem?: boolean } | null>(null);
+  useEffect(() => {
+    api.metadataKeys().then(setKeys, () => setKeys([]));
+  }, []);
+  if (!keys) return null;
+  async function save(k: MetadataKey) {
+    const value = (drafts[k.id] ?? "").trim();
+    if (!value) return;
+    try {
+      setKeys(await api.setMetadataKey(k.id, value));
+      setDrafts({ ...drafts, [k.id]: "" });
+      setResult({ id: k.id, text: "Saved. It's used from the next lookup." });
+    } catch (e) {
+      setResult({ id: k.id, text: (e as Error).message, problem: true });
+    }
+  }
+  async function clear(k: MetadataKey) {
+    try {
+      setKeys(await api.clearMetadataKey(k.id));
+      setResult({ id: k.id, text: k.has_builtin ? "Removed. The built-in key applies again." : "Removed." });
+    } catch (e) {
+      setResult({ id: k.id, text: (e as Error).message, problem: true });
+    }
+  }
+  return (
+    <div className="cv-settings-group">
+      <p className="cv-caption">
+        CineVault comes with keys for these sources, so nothing needs setting up. If you have your own, set it here: it's used instead, at once.
+        A key saved here isn't shown again. A source with no key at all starts working after the server restarts.
+      </p>
+      {keys.map((k) => (
+        <Row
+          key={k.id}
+          label={k.name}
+          problem={result?.id === k.id && !!result.problem}
+          note={
+            <>
+              {k.what}{" "}
+              <a href={k.get_url} target="_blank" rel="noreferrer">
+                Get a key
+              </a>
+              <span className="settings-key-origin">{keyOrigin(k)}</span>
+              {result?.id === k.id ? <span className={`settings-result${result.problem ? " is-problem" : ""}`}>{result.text}</span> : null}
+            </>
+          }
+        >
+          <div className="settings-key">
+            <input
+              type="password"
+              className="cv-input"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={k.from === "yours" ? "Replace your key" : "Your own key"}
+              aria-label={`${k.name} key`}
+              value={drafts[k.id] ?? ""}
+              onChange={(e) => setDrafts({ ...drafts, [k.id]: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void save(k);
+              }}
+            />
+            <button className="cv-btn cv-btn--small" onClick={() => void save(k)} disabled={!(drafts[k.id] ?? "").trim()}>
+              Save
+            </button>
+            {k.from === "yours" ? (
+              <button className="cv-btn cv-btn--small cv-btn--danger-quiet" onClick={() => void clear(k)}>
+                Remove
+              </button>
+            ) : null}
+          </div>
+        </Row>
+      ))}
     </div>
   );
 }

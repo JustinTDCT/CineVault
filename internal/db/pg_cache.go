@@ -22,7 +22,7 @@ const (
 
 	sqlApplyTitle = `
 		UPDATE titles SET cache_state = 'cached', cache_version = $2, cache_withdrawn = $3,
-		       cache_sources = $4, cache_credits = $5, cache_checked_at = now(), cache_retry_at = NULL, cache_error = NULL
+		       cache_sources = $4, cache_credits = $5, cache_extra = $6, cache_checked_at = now(), cache_retry_at = NULL, cache_error = NULL
 		WHERE id = $1`
 
 	// A published edition: update it, or add it as a placeholder ($3) when the
@@ -198,7 +198,28 @@ func (d *DB) ApplyRecord(ctx context.Context, titleID int64, rec cacheapi.Record
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, sqlApplyTitle, titleID, rec.RecordVersion, rec.Status == cacheapi.StatusWithdrawn, sources, credits); err != nil {
+	// The combined record (decision 0004): its details over the title's own
+	// fields, unless edited or locked; the rest kept for subscribers.
+	var extra []byte
+	if d := rec.Details; d != nil && rec.Status == cacheapi.StatusReady {
+		if err := applyDetails(ctx, tx, titleID, d); err != nil {
+			return err
+		}
+	}
+	if rec.Status == cacheapi.StatusReady {
+		x := catalog.CacheExtra{Ratings: rec.Ratings, Artwork: rec.Artwork}
+		if d := rec.Details; d != nil {
+			x.Awards, x.Network, x.Status, x.Writers, x.Creators = d.Awards, d.Network, d.Status, d.Writers, d.Creators
+			x.Studios, x.Countries, x.Languages, x.ContentRatings = d.Studios, d.Countries, d.Languages, d.ContentRatings
+			x.Label, x.Pages, x.ISBNs, x.ExternalIDs = d.Label, d.Pages, d.ISBNs, d.ExternalIDs
+		}
+		if !x.Empty() {
+			if extra, err = json.Marshal(x); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, sqlApplyTitle, titleID, rec.RecordVersion, rec.Status == cacheapi.StatusWithdrawn, sources, credits, extra); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -255,4 +276,32 @@ func (d *DB) TitleCacheKey(ctx context.Context, titleID int64) (cacheapi.Key, bo
 	}
 	k := cacheapi.KeyFor(kind, providerID)
 	return k, providerID != "" && k.Validate() == nil, nil
+}
+
+// applyDetails writes a cache record's details into the title's fields with
+// the rules of every automatic write: a field edited or locked by a person
+// keeps its value, and so does one the library takes from its files.
+func applyDetails(ctx context.Context, tx pgx.Tx, titleID int64, d *cacheapi.Details) error {
+	release := ""
+	if len(d.ReleaseDate) == 10 {
+		release = d.ReleaseDate
+	}
+	var cast []byte
+	if len(d.Cast) > 0 {
+		cm := make([]catalog.CastMember, 0, len(d.Cast))
+		for _, c := range d.Cast {
+			cm = append(cm, catalog.CastMember{Name: c.Name, Character: c.Character})
+		}
+		var err error
+		if cast, err = json.Marshal(cm); err != nil {
+			return err
+		}
+	}
+	collID, collName := 0, ""
+	if d.Collection != nil {
+		collID, collName = d.Collection.TMDbID, d.Collection.Name
+	}
+	_, err := tx.Exec(ctx, sqlApplyDetails, titleID, d.OriginalTitle, d.Overview, d.Tagline, release, d.RuntimeMin,
+		d.Genres, collID, collName, cast, d.Directors, d.ExternalIDs[cacheapi.IDIMDb])
+	return err
 }

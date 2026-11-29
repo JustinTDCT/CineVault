@@ -1888,3 +1888,40 @@ img {
 .order-hint { margin: 4px 0 0; }
 .order-name { display: flex; align-items: center; gap: 8px; }
 .order-name .order-current { margin-left: 0; }
+
+/* Settings → Metadata keys (decision 0004). */
+.settings-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.settings-key .cv-input {
+  width: min(16rem, 60vw);
+}
+.settings-key-origin {
+  display: block;
+  margin-top: 4px;
+  color: var(--cv-text-2, inherit);
+  font-weight: 600;
+}
+
+/* A subscriber's combined record (decision 0004): logo, ratings, awards. */
+.title-logo {
+  display: block;
+  max-width: min(420px, 80%);
+  max-height: 140px;
+  object-fit: contain;
+}
+.title-ratings {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding: 0;
+}
+.title-network,
+.title-awards {
+  margin: 4px 0;
+}

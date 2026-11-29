@@ -89,7 +89,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 		var e catalog.Edition
 		var v catalog.Version
 		var ec catalog.EditionCache
-		var cacheSources, diffFull, castJSON, creditsJSON []byte
+		var cacheSources, diffFull, castJSON, creditsJSON, extraJSON []byte
 		var p catalog.TitleProgress
 		if err := rows.Scan(
 			&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.SortName, &t.Year, &t.TMDbID,
@@ -113,7 +113,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.LockedFields, &t.Publisher, &coverURL, &preferLocal,
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
 			&posterOverride, &backdropOverride,
-			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource, &t.EpisodeOrder,
+			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource, &t.EpisodeOrder, &extraJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -140,6 +140,12 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 				t.BackdropURL = tmdb.ImageBaseURL + "w1280" + t.BackdropPath
 			}
 			t.Cast = castMembers(castJSON)
+			if len(extraJSON) > 0 {
+				var x catalog.CacheExtra
+				if json.Unmarshal(extraJSON, &x) == nil && !x.Empty() {
+					t.CacheExtra = &x
+				}
+			}
 			if len(creditsJSON) > 0 {
 				var c catalog.TitleCredits
 				if json.Unmarshal(creditsJSON, &c) == nil && c.Song != "" {

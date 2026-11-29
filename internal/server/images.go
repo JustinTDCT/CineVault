@@ -21,6 +21,16 @@ func (s *Server) localTitle(t *catalog.Title) {
 	for i := range t.Cast {
 		t.Cast[i].ProfileURL = s.img(t.Cast[i].ProfileURL)
 	}
+	if x := t.CacheExtra; x != nil && x.Artwork != nil {
+		art := *x.Artwork
+		art.Images = append(art.Images[:0:0], art.Images...)
+		for i := range art.Images {
+			art.Images[i].URL = s.img(art.Images[i].URL)
+		}
+		extra := *x
+		extra.Artwork = &art
+		t.CacheExtra = &extra
+	}
 }
 
 func (s *Server) localTitles(ts []catalog.Title) {

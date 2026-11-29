@@ -32,15 +32,19 @@ var ErrNotFound = errors.New("TheTVDB has no such show or episode order")
 // Client talks to TheTVDB. It logs in on first use and again when its token
 // expires (a month).
 type Client struct {
-	BaseURL   string // default https://api4.thetvdb.com/v4
-	Key       string
-	PIN       string // only for user-supported keys
-	UserAgent string
-	HTTP      *http.Client
+	BaseURL string // default https://api4.thetvdb.com/v4
+	Key     string
+	PIN     string // only for user-supported keys
+	// KeyFunc and PINFunc, when set, give the key and PIN at each login
+	// instead of Key and PIN (Settings → Metadata).
+	KeyFunc, PINFunc func() string
+	UserAgent        string
+	HTTP             *http.Client
 
-	mu      sync.Mutex
-	token   string
-	tokenAt time.Time
+	mu       sync.Mutex
+	token    string
+	tokenAt  time.Time
+	tokenFor string // the key and PIN the token was made with
 }
 
 // Episode is one episode in an order.
@@ -152,13 +156,20 @@ func (c *Client) httpClient() *http.Client {
 func (c *Client) login(ctx context.Context, fresh bool) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !fresh && c.token != "" && time.Since(c.tokenAt) < 25*24*time.Hour {
+	key, pin := c.Key, c.PIN
+	if c.KeyFunc != nil {
+		key = c.KeyFunc()
+	}
+	if c.PINFunc != nil {
+		pin = c.PINFunc()
+	}
+	if !fresh && c.token != "" && c.tokenFor == key+"\x00"+pin && time.Since(c.tokenAt) < 25*24*time.Hour {
 		return c.token, nil
 	}
-	if c.Key == "" {
+	if key == "" {
 		return "", errors.New("no TheTVDB key; set CINEVAULT_TVDB_KEY")
 	}
-	body, _ := json.Marshal(map[string]string{"apikey": c.Key, "pin": c.PIN})
+	body, _ := json.Marshal(map[string]string{"apikey": key, "pin": pin})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/login", bytes.NewReader(body))
 	if err != nil {
 		return "", err
@@ -184,7 +195,7 @@ func (c *Client) login(ctx context.Context, fresh bool) (string, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil || out.Data.Token == "" {
 		return "", fmt.Errorf("%s: no token in the login answer", Name)
 	}
-	c.token, c.tokenAt = out.Data.Token, time.Now()
+	c.token, c.tokenAt, c.tokenFor = out.Data.Token, time.Now(), key+"\x00"+pin
 	return c.token, nil
 }
 

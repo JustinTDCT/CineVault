@@ -1,3 +1,4 @@
+import { CacheExtras, pickLogo } from "../components/CacheExtras";
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { api, type CastMember, type Edition, type Progress, type ReportField, type Title } from "../api";
 import { Poster } from "../components/PosterCard";
@@ -137,7 +138,9 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
           <Poster title={title} size="large" />
           <div className="cv-hero__text">
             {eyebrow ? <div className="cv-eyebrow">{eyebrow}</div> : null}
-            <h1 className="cv-hero-title">{title.name}</h1>
+            <h1 className="cv-hero-title">
+              {pickLogo(title.cache_extra) ? <img className="title-logo" src={pickLogo(title.cache_extra)!.url} alt={title.name} /> : title.name}
+            </h1>
             {facts.length ? (
               <div className="cv-meta">
                 {facts.map((f) => (
@@ -145,6 +148,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
                 ))}
               </div>
             ) : null}
+            <CacheExtras extra={title.cache_extra} />
             {(isBook || isEbook) && (title.series || title.narrator) ? (
               <p className="tagline">{[seriesLabel(title), title.narrator ? `Read by ${title.narrator}` : ""].filter(Boolean).join(". ")}</p>
             ) : null}

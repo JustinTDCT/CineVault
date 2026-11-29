@@ -29,6 +29,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/googlebooks"
 	"github.com/JustinTDCT/CineVault/internal/match"
 	"github.com/JustinTDCT/CineVault/internal/mediainfo"
+	"github.com/JustinTDCT/CineVault/internal/metakeys"
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
 	"github.com/JustinTDCT/CineVault/internal/openlibrary"
 	"github.com/JustinTDCT/CineVault/internal/probe"
@@ -119,6 +120,13 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// Metadata keys (decision 0004): yours from Settings → Metadata, else
+	// the environment's, else this release's built-in ones.
+	keys := metakeys.New(database, os.Getenv)
+	if err := keys.Load(startCtx); err != nil {
+		return fmt.Errorf("metadata keys: %w", err)
+	}
+
 	cache := &cachesync.Service{
 		Store: database,
 		Client: &cacheapi.Client{
@@ -157,13 +165,14 @@ func run(log *slog.Logger) error {
 	art := artwork.Finder{}
 	// Shows' episode orders: TMDb's, plus TheTVDB's with a key.
 	var episodeOrders server.EpisodeOrders
-	if cfg.TMDbToken != "" {
-		tmdbClient := tmdb.New(cfg.TMDbToken)
+	if keys.Get("tmdb") != "" {
+		tmdbClient := tmdb.New("")
+		tmdbClient.TokenFunc = keys.Func("tmdb")
 		fixer.TMDb = tmdbClient
 		art.TMDb = tmdbClient
 		orders := &match.Orders{Store: database, TMDb: tmdbClient}
-		if cfg.TVDBKey != "" {
-			orders.TVDB = &tvdb.Client{Key: cfg.TVDBKey, PIN: cfg.TVDBPIN, UserAgent: "CineVault/" + version}
+		if keys.Get("tvdb") != "" {
+			orders.TVDB = &tvdb.Client{KeyFunc: keys.Func("tvdb"), PINFunc: keys.Func("tvdb_pin"), UserAgent: "CineVault/" + version}
 		}
 		episodeOrders = orders
 		fixer.Orders = orders
@@ -182,9 +191,9 @@ func run(log *slog.Logger) error {
 			}
 			return res, err
 		}
-		log.Info("metadata", "source", "TMDb", "tvdb_orders", cfg.TVDBKey != "")
+		log.Info("metadata", "source", "TMDb", "tvdb_orders", keys.Get("tvdb") != "")
 	} else {
-		log.Warn("metadata: CINEVAULT_TMDB_TOKEN not set; titles won't be matched to TMDb")
+		log.Warn("metadata: no TMDb key (Settings → Metadata, or CINEVAULT_TMDB_TOKEN); titles won't be matched to TMDb until one is set and the server restarts")
 	}
 
 	// Music videos are matched to MusicBrainz (no key needed), which gives
@@ -235,7 +244,7 @@ func run(log *slog.Logger) error {
 	// Library (by ISBN, then title), then Google Books. Only Open Library
 	// matches go to the cache.
 	books := match.BookFinder{OL: olClient}
-	google := match.GoogleBooksFinder{GB: &googlebooks.Client{Key: cfg.GoogleBooksKey, UserAgent: agent}}
+	google := match.GoogleBooksFinder{GB: &googlebooks.Client{KeyFunc: keys.Func("googlebooks"), UserAgent: agent}}
 	var audibleOn atomic.Bool
 	var sources server.MetadataSources
 	srcCtx, cancelSrc := context.WithTimeout(context.Background(), 5*time.Second)
@@ -247,9 +256,9 @@ func run(log *slog.Logger) error {
 	audibleFinder := match.AudibleFinder{A: &audible.Client{UserAgent: agent}, On: audibleOn.Load}
 	addLookup("book", match.Tiered{Tiers: []match.Finder{books, google}})
 	addLookup("audiobook", match.Tiered{Tiers: []match.Finder{audibleFinder, books, google}})
-	log.Info("metadata", "books", "Open Library, Google Books", "google_books_key", cfg.GoogleBooksKey != "", "audible", sources.Audible)
-	if cfg.ComicVineKey != "" {
-		addLookup("comic", match.ComicFinder{CV: &comicvine.Client{APIKey: cfg.ComicVineKey, UserAgent: agent}})
+	log.Info("metadata", "books", "Open Library, Google Books", "google_books_key", keys.Get("googlebooks") != "", "audible", sources.Audible)
+	if keys.Get("comicvine") != "" {
+		addLookup("comic", match.ComicFinder{CV: &comicvine.Client{KeyFunc: keys.Func("comicvine"), UserAgent: agent}})
 		log.Info("metadata", "source", "Comic Vine")
 	} else {
 		log.Info("metadata: CINEVAULT_COMICVINE_KEY not set; comic series aren't matched to Comic Vine")
@@ -257,6 +266,7 @@ func run(log *slog.Logger) error {
 
 	api := server.New(server.Options{
 		Version:            version,
+		MetadataKeys:       keys,
 		DBAddr:             dbAddr,
 		Caps:               caps,
 		SchemaVersion:      mig.Current,

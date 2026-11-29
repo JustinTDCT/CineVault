@@ -6,13 +6,29 @@ CACHE_ENV ?= $(HOME)/.config/cinevault/cache.env
 COMICVINE_ENV ?= $(HOME)/.config/cinevault/comicvine.env
 GOOGLEBOOKS_ENV ?= $(HOME)/.config/cinevault/googlebooks.env
 TVDB_ENV ?= $(HOME)/.config/cinevault/tvdb.env
+BUILTIN_KEYS ?= $(HOME)/.config/cinevault/builtin-keys.env
 
-.PHONY: build web test test-web test-db vet fmt run
+.PHONY: build release web test test-web test-db vet fmt run
 
 # The web app (web/) is built into internal/webui/static and embedded in the
 # server binary, so `build` builds it first.
 build: web
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/cinevault ./cmd/cinevault
+
+# A release build with the built-in metadata keys (docs/decisions/0004):
+# they come from $(BUILTIN_KEYS), a file kept outside the repository (mode
+# 600) with BUILTIN_TMDB_TOKEN, BUILTIN_TVDB_KEY, BUILTIN_COMICVINE_KEY,
+# BUILTIN_GOOGLE_BOOKS_KEY and BUILTIN_FANART_KEY. Users can override each
+# in Settings → Metadata. Keys built in can be read from the program file.
+METAKEYS := github.com/JustinTDCT/CineVault/internal/metakeys
+release: web
+	@test -f "$(BUILTIN_KEYS)" || { echo "Missing $(BUILTIN_KEYS)"; exit 1; }
+	@set -a; . "$(BUILTIN_KEYS)"; set +a; \
+	go build -trimpath -ldflags "-X main.version=$(VERSION) \
+	  -X $(METAKEYS).builtinTMDb=$$BUILTIN_TMDB_TOKEN -X $(METAKEYS).builtinTVDB=$$BUILTIN_TVDB_KEY \
+	  -X $(METAKEYS).builtinComicVine=$$BUILTIN_COMICVINE_KEY -X $(METAKEYS).builtinGoogleBooks=$$BUILTIN_GOOGLE_BOOKS_KEY \
+	  -X $(METAKEYS).builtinFanart=$$BUILTIN_FANART_KEY" -o bin/cinevault ./cmd/cinevault
+	@echo "Built bin/cinevault with the built-in keys from $(BUILTIN_KEYS)"
 
 # Reinstalls npm packages only when package-lock.json changes.
 web/node_modules/.package-lock.json: web/package-lock.json

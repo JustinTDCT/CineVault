@@ -113,7 +113,7 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 	// the cache is on and a token is set.
 	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
 		for i := range titles {
-			titles[i].Credits = nil
+			titles[i].Credits, titles[i].CacheExtra = nil, nil
 		}
 	}
 	s.localTitles(titles)
@@ -137,7 +137,7 @@ func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
-		t.Credits = nil
+		t.Credits, t.CacheExtra = nil, nil
 	}
 	s.localTitle(&t)
 	writeJSON(w, http.StatusOK, t)
@@ -194,7 +194,7 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
 		for i := range titles {
-			titles[i].Credits = nil
+			titles[i].Credits, titles[i].CacheExtra = nil, nil
 		}
 	}
 	page := BrowsePage{Titles: titles, More: more}

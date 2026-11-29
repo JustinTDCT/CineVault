@@ -5,6 +5,7 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
+	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
 	"time"
 )
 
@@ -130,10 +131,13 @@ type Title struct {
 	// Music videos: the MusicBrainz recording matched, its album and year,
 	// and the CineVault Cache's credits (subscribers only), shown MTV-style
 	// as the video plays.
-	MBID      string        `json:"mbid,omitempty"`
-	Album     string        `json:"album,omitempty"`
-	AlbumYear int           `json:"album_year,omitempty"`
-	Credits   *TitleCredits `json:"credits,omitempty"`
+	// CacheExtra is the cache record's extras for subscribers; nil when not
+	// subscribed or none (decision 0004).
+	CacheExtra *CacheExtra   `json:"cache_extra,omitempty"`
+	MBID       string        `json:"mbid,omitempty"`
+	Album      string        `json:"album,omitempty"`
+	AlbumYear  int           `json:"album_year,omitempty"`
+	Credits    *TitleCredits `json:"credits,omitempty"`
 
 	// Albums: the MusicBrainz release group; books and audiobooks: the Open
 	// Library work; comic series: the Comic Vine volume. Publisher is a comic
@@ -264,6 +268,33 @@ type TitleCredits struct {
 }
 
 // CastMember is one actor and their role.
+// CacheExtra is what a subscriber's CineVault Cache record carries beyond
+// the title's own fields (cache decision 16): ratings, artwork, and details
+// such as awards and network. It's shown only while subscribed.
+type CacheExtra struct {
+	Ratings        *cacheapi.Ratings `json:"ratings,omitempty"`
+	Artwork        *cacheapi.Artwork `json:"artwork,omitempty"`
+	Awards         string            `json:"awards,omitempty"`
+	Network        string            `json:"network,omitempty"`
+	Status         string            `json:"status,omitempty"`
+	Writers        []string          `json:"writers,omitempty"`
+	Creators       []string          `json:"creators,omitempty"`
+	Studios        []string          `json:"studios,omitempty"`
+	Countries      []string          `json:"countries,omitempty"`
+	Languages      []string          `json:"languages,omitempty"`
+	ContentRatings []cacheapi.Rating `json:"content_ratings,omitempty"`
+	Label          string            `json:"label,omitempty"`
+	Pages          int               `json:"pages,omitempty"`
+	ISBNs          []string          `json:"isbns,omitempty"`
+	ExternalIDs    map[string]string `json:"external_ids,omitempty"`
+}
+
+// Empty reports whether there's nothing to show.
+func (e CacheExtra) Empty() bool {
+	b, _ := json.Marshal(e)
+	return string(b) == "{}"
+}
+
 type CastMember struct {
 	Name       string `json:"name"`
 	Character  string `json:"character,omitempty"`

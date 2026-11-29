@@ -28,8 +28,10 @@ const Name = "Google Books"
 // Client talks to the Google Books API. One Client is shared, so its
 // limiter keeps every caller to one request a second.
 type Client struct {
-	BaseURL   string // default https://www.googleapis.com/books/v1
-	Key       string // optional API key
+	BaseURL string // default https://www.googleapis.com/books/v1
+	Key     string // optional API key
+	// KeyFunc, when set, gives the key at each request (Settings → Metadata).
+	KeyFunc   func() string
 	UserAgent string
 	HTTP      *http.Client
 	Every     time.Duration // default 1 s
@@ -202,8 +204,8 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) (i
 	if q == nil {
 		q = url.Values{}
 	}
-	if c.Key != "" {
-		q.Set("key", c.Key)
+	if key := c.key(); key != "" {
+		q.Set("key", key)
 	}
 	u := strings.TrimRight(base, "/") + path
 	if len(q) > 0 {
@@ -251,10 +253,10 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) (i
 
 // keyInURL is the key as it appears in an error's URL, to hide it.
 func (c *Client) keyInURL() string {
-	if c.Key == "" {
+	if c.key() == "" {
 		return "\x00"
 	}
-	return "key=" + url.QueryEscape(c.Key)
+	return "key=" + url.QueryEscape(c.key())
 }
 
 func (c *Client) wait(ctx context.Context) error {
@@ -276,4 +278,12 @@ func (c *Client) wait(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// key is the API key: KeyFunc's at call time, else Key.
+func (c *Client) key() string {
+	if c.KeyFunc != nil {
+		return c.KeyFunc()
+	}
+	return c.Key
 }
