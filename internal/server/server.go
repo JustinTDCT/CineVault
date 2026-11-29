@@ -41,7 +41,9 @@ type Capabilities struct {
 // Options configures a Server. The function fields keep this package free of
 // any database driver, so it can be tested with fakes.
 type Options struct {
+	// Version and Commit are the running build (VERSION file and git).
 	Version string
+	Commit  string
 	// MetadataKeys is Settings → Metadata's keys; nil hides them.
 	MetadataKeys MetadataKeys
 	// DBAddr is shown in health errors; it never includes credentials.
@@ -260,6 +262,7 @@ type metadataStatus struct {
 type healthResponse struct {
 	Status    string         `json:"status"`
 	Version   string         `json:"version"`
+	Commit    string         `json:"commit,omitempty"`
 	Time      time.Time      `json:"time"`
 	Database  dbStatus       `json:"database"`
 	Metadata  metadataStatus `json:"metadata"`
@@ -276,6 +279,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	resp := healthResponse{
 		Status:    "ok",
 		Version:   s.opt.Version,
+		Commit:    s.opt.Commit,
 		Time:      time.Now().UTC(),
 		Transcode: s.opt.Caps,
 		Database:  dbStatus{SchemaVersion: s.opt.SchemaVersion},

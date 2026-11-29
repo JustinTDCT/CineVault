@@ -1,5 +1,11 @@
 # CineVault development tasks.
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# The version is v<VERSION file>.<build>: the build number is the count of
+# commits on the checked-out branch, so it goes up by one with every push.
+# Change the VERSION file by hand for a new release line.
+BASE    := $(shell cat VERSION 2>/dev/null || echo 0.0.0)
+BUILD   := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
+COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --quiet HEAD -- 2>/dev/null || echo -dirty)
+VERSION ?= v$(BASE).$(BUILD)
 DB_ENV  ?= $(HOME)/.config/cinevault/db.env
 TMDB_ENV ?= $(HOME)/.config/cinevault/tmdb.env
 CACHE_ENV ?= $(HOME)/.config/cinevault/cache.env
@@ -13,7 +19,7 @@ BUILTIN_KEYS ?= $(HOME)/.config/cinevault/builtin-keys.env
 # The web app (web/) is built into internal/webui/static and embedded in the
 # server binary, so `build` builds it first.
 build: web
-	go build -ldflags "-X main.version=$(VERSION)" -o bin/cinevault ./cmd/cinevault
+	go build -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT)" -o bin/cinevault ./cmd/cinevault
 
 # A release build with the built-in metadata keys (docs/decisions/0004):
 # they come from $(BUILTIN_KEYS), a file kept outside the repository (mode
@@ -24,7 +30,7 @@ METAKEYS := github.com/JustinTDCT/CineVault/internal/metakeys
 release: web
 	@test -f "$(BUILTIN_KEYS)" || { echo "Missing $(BUILTIN_KEYS)"; exit 1; }
 	@set -a; . "$(BUILTIN_KEYS)"; set +a; \
-	go build -trimpath -ldflags "-X main.version=$(VERSION) \
+	go build -trimpath -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT) \
 	  -X $(METAKEYS).builtinTMDb=$$BUILTIN_TMDB_TOKEN -X $(METAKEYS).builtinTVDB=$$BUILTIN_TVDB_KEY \
 	  -X $(METAKEYS).builtinComicVine=$$BUILTIN_COMICVINE_KEY -X $(METAKEYS).builtinGoogleBooks=$$BUILTIN_GOOGLE_BOOKS_KEY \
 	  -X $(METAKEYS).builtinFanart=$$BUILTIN_FANART_KEY" -o bin/cinevault ./cmd/cinevault

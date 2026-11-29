@@ -185,6 +185,12 @@ EPUB, AZW3, MOBI and FB2 read in the browser (with [foliate-js](https://github.c
 
 A comic library holds one folder per series, with one file per issue: `Aliens - Book One/Aliens - Book One - 1.cbr`. The issue number comes from the end of the name (`- 2`, `#002`, `Issue 12`), and a `ComicInfo.xml` inside the archive wins when there is one. CBZ works out of the box; CBR, CB7 and CBT need `bsdtar` (`sudo apt install libarchive-tools`), and are unpacked into the cache on first read so pages turn quickly (the 12 most recent are kept).
 
+### Versions
+
+The version is `v<VERSION file>.<build>`, for example `v0.0.1.238`. The build number is the count of commits on the branch you built, so it goes up by one with every push; it needs a full clone (not `--depth`). Change `VERSION` by hand to start a new release line. The build also records the commit, with `-dirty` when there were uncommitted changes.
+
+The web app shows the version above Settings, with the commit on hover, and `GET /api/health` reports both.
+
 ## Project layout
 
 | Path | Contents |

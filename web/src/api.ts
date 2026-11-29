@@ -146,6 +146,7 @@ export interface CacheSettings {
 export interface Health {
   status: "ok" | "degraded";
   version: string;
+  commit?: string;
   database: { reachable: boolean; schema_version: number; error?: string };
   metadata: { tmdb_configured: boolean; comicvine_configured: boolean };
   playback: { ready: boolean; encoder?: string; device?: string; note?: string };

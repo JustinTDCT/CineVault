@@ -1925,3 +1925,12 @@ img {
 .title-awards {
   margin: 4px 0;
 }
+
+/* The running build, above Settings in the sidebar. */
+.cv-version {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

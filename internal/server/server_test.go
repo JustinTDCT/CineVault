@@ -25,6 +25,7 @@ var sampleTypes = []catalog.EditionType{
 func newServer(pingErr error, typesErr error, ffmpeg bool) *Server {
 	return New(Options{
 		Version:       "test",
+		Commit:        "abc1234",
 		DBAddr:        "127.0.0.1:5432",
 		SchemaVersion: 1,
 		Caps:          Capabilities{FFmpeg: probe.FFmpegInfo{Found: ffmpeg}},
@@ -49,7 +50,7 @@ func TestHealthOK(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &h); err != nil {
 		t.Fatal(err)
 	}
-	if code != http.StatusOK || h.Status != "ok" || !h.Database.Reachable || h.Database.SchemaVersion != 1 || h.Metadata.TMDbConfigured {
+	if code != http.StatusOK || h.Status != "ok" || h.Version != "test" || h.Commit != "abc1234" || !h.Database.Reachable || h.Database.SchemaVersion != 1 || h.Metadata.TMDbConfigured {
 		t.Errorf("code=%d health=%+v", code, h)
 	}
 }

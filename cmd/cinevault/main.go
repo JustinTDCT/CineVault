@@ -47,6 +47,9 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
+// commit is the git commit the build came from, set the same way.
+var commit = ""
+
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if err := run(log); err != nil {
@@ -65,7 +68,7 @@ func run(log *slog.Logger) error {
 	}
 	dbAddr, _ := config.DatabaseAddress(cfg.DatabaseURL)
 
-	log.Info("starting cinevault", "version", version, "listen", cfg.Listen)
+	log.Info("starting cinevault", "version", version, "commit", commit, "listen", cfg.Listen)
 
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelStart()
@@ -266,6 +269,7 @@ func run(log *slog.Logger) error {
 
 	api := server.New(server.Options{
 		Version:            version,
+		Commit:             commit,
 		MetadataKeys:       keys,
 		DBAddr:             dbAddr,
 		Caps:               caps,

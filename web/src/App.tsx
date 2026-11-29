@@ -65,6 +65,7 @@ export function App() {
             <span className="cv-nav-add">Add library</span>
           </a>
           <div className="cv-sidebar__spacer" />
+          <BuildVersion />
           <a {...linkTo("/settings")} {...current(route.page === "settings")}>
             <Icon name="settings" />
             Settings
@@ -133,4 +134,21 @@ function NavBusy({ libraryId }: { libraryId: number }) {
   const { jobs } = useJobs();
   const j = jobs.find((x) => x.library_id === libraryId && isActive(x));
   return j ? <span className="cv-nav-busy" title={jobLine(j, jobs)} aria-label={jobLine(j, jobs)} /> : null;
+}
+
+/** The running build (v<VERSION file>.<build>), shown above Settings. */
+function BuildVersion() {
+  const [build, setBuild] = useState<{ version: string; commit?: string } | null>(null);
+  useEffect(() => {
+    api.health().then(
+      (h) => setBuild({ version: h.version, commit: h.commit }),
+      () => setBuild(null),
+    );
+  }, []);
+  if (!build?.version) return null;
+  return (
+    <p className="cv-version" title={build.commit ? `Commit ${build.commit}` : undefined}>
+      {build.version}
+    </p>
+  );
 }
