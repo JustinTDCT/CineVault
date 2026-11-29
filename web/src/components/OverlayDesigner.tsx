@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_VIEW } from "../browse";
 import { api, type Library, type Title } from "../api";
 import { itemNoun } from "../format";
 import { SPOTS, SPOT_LABELS, defaultLayout, layoutOf, newItem, overlayDef, overlaysFor, type Layout, type OverlayType, type Spot } from "../overlays";
@@ -37,7 +38,7 @@ export function OverlayDesigner({ library, onClose, onSaved }: { library: Librar
 
   useEffect(() => {
     // Titles to preview on: ones with art and something to show first.
-    api.browse(library.id, "", 0, 60).then(
+    api.browse(library.id, DEFAULT_VIEW, 0, 60).then(
       (p) => {
         const score = (t: Title) => (t.poster_url ? 2 : 0) + (t.rating ? 1 : 0) + (t.editions.length > 1 ? 1 : 0);
         setSamples([...p.titles].sort((a, b) => score(b) - score(a)).slice(0, 12));

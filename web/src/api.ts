@@ -1,4 +1,5 @@
 import type { Layout } from "./overlays";
+import { viewParams, type BrowseView } from "./browse";
 // Types mirror the Go JSON in internal/catalog and internal/server.
 
 export type MediaType = "movie" | "tv" | "music" | "musicvideo" | "audiobook" | "book" | "comic";
@@ -228,6 +229,8 @@ export interface MetadataKey {
 }
 
 export interface Title {
+  /** The age rating for the server's rating region: "R", "TV-MA", "15". */
+  content_rating?: string;
   cache_extra?: CacheExtra;
   id: number;
   library_id: number;
@@ -483,12 +486,33 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 /** A page of a library, from GET /api/libraries/{id}/browse. */
+export interface FacetCount {
+  value: string;
+  count: number;
+}
+
+/** What a library's titles can be filtered by, with how many have each. */
+export interface Facets {
+  genres: FacetCount[];
+  ratings: FacetCount[];
+  year_min?: number;
+  year_max?: number;
+}
+
 export interface BrowsePage {
   titles: Title[];
   more: boolean;
-  /** On the first page only: titles per letter ("#" first) and their total. */
+  /** On the first page only, sorted by title: titles per letter ("#" first). */
   letters?: { letter: string; count: number }[];
+  /** On the first page only: how many titles pass the filters. */
   total: number;
+  /** On the first page only: what the library can be filtered by. */
+  facets?: Facets;
+}
+
+/** GET/PUT /api/settings/display. */
+export interface DisplaySettings {
+  rating_region: string;
 }
 
 /** A search result Fix Match can match a title to. */
@@ -540,11 +564,14 @@ export const api = {
     request<Library>("POST", "/api/libraries", { name, media_type: mediaType, paths }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
   /** A page of a library from a letter on ("" for the start). */
-  browse: (libraryId: number, from: string, offset: number, limit: number) =>
-    request<BrowsePage>(
-      "GET",
-      `/api/libraries/${libraryId}/browse?${new URLSearchParams({ from, offset: String(offset), limit: String(limit) })}`,
-    ),
+  browse: (libraryId: number, view: BrowseView, offset: number, limit: number) => {
+    const q = viewParams(view);
+    q.set("offset", String(offset));
+    q.set("limit", String(limit));
+    return request<BrowsePage>("GET", `/api/libraries/${libraryId}/browse?${q}`);
+  },
+  display: () => request<DisplaySettings>("GET", "/api/settings/display"),
+  setDisplay: (d: DisplaySettings) => request<DisplaySettings>("PUT", "/api/settings/display", d),
   tracks: (titleId: number) => request<AlbumEdition[]>("GET", `/api/titles/${titleId}/tracks`),
   progress: (titleId: number) => request<Progress>("GET", `/api/titles/${titleId}/progress`),
   /** Saves a listening position; keepalive lets it finish while the page closes. */

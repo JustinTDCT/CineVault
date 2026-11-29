@@ -2,6 +2,7 @@ package tmdb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -48,7 +49,7 @@ func TestSearchAndDetails(t *testing.T) {
 			}
 			w.Write([]byte(searchAlien))
 		case "/3/movie/348":
-			if r.URL.Query().Get("append_to_response") != "credits" {
+			if r.URL.Query().Get("append_to_response") != "credits,release_dates" {
 				t.Errorf("details query = %s", r.URL.RawQuery)
 			}
 			w.Write([]byte(movieAlien))
@@ -126,5 +127,34 @@ func TestEmptySearch(t *testing.T) {
 	res, err := c.SearchMovie(context.Background(), "Nothing", 0)
 	if err != nil || res == nil || len(res) != 0 {
 		t.Errorf("res=%v err=%v", res, err)
+	}
+}
+
+func TestAgeRatings(t *testing.T) {
+	var m Movie
+	if err := json.Unmarshal([]byte(`{"id": 679, "release_dates": {"results": [
+		{"iso_3166_1": "US", "release_dates": [
+			{"certification": "", "type": 1}, {"certification": "R", "type": 3}, {"certification": "NR", "type": 4}]},
+		{"iso_3166_1": "GB", "release_dates": [{"certification": "15", "type": 5}, {"certification": "18", "type": 3}]},
+		{"iso_3166_1": "DE", "release_dates": [{"certification": "", "type": 3}]}]}}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	got := m.AgeRatings()
+	want := []AgeRating{{"GB", "18"}, {"US", "R"}} // theatrical wins; a country with none is left out
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("movie ratings = %v, want %v", got, want)
+	}
+
+	var s Show
+	if err := json.Unmarshal([]byte(`{"id": 1399, "name": "Show", "content_ratings": {"results": [
+		{"iso_3166_1": "us", "rating": "TV-MA"}, {"iso_3166_1": "DE", "rating": "16"}, {"iso_3166_1": "FR", "rating": ""}]}}`), &s); err != nil {
+		t.Fatal(err)
+	}
+	got = s.AsMovie().AgeRatings()
+	if len(got) != 2 || got[0] != (AgeRating{"DE", "16"}) || got[1] != (AgeRating{"US", "TV-MA"}) {
+		t.Errorf("show ratings = %v", got)
+	}
+	if r := (Movie{}).AgeRatings(); r == nil || len(r) != 0 {
+		t.Errorf("no ratings = %#v, want an empty list", r)
 	}
 }

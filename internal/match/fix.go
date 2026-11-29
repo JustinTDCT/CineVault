@@ -386,8 +386,10 @@ func (nilMatchStore) TitlesToMatch(context.Context, int64) ([]Title, error) { re
 func (nilMatchStore) ShowsNeedingEpisodes(context.Context, int64) ([]ShowSeasons, error) {
 	return nil, nil
 }
-func (nilMatchStore) TitlesNeedingCredits(context.Context, int64) ([]Title, error) { return nil, nil }
-func (nilMatchStore) SaveCredits(context.Context, int64, tmdb.Credits) error       { return nil }
+func (nilMatchStore) TitlesNeedingCredits(context.Context, int64) ([]Title, error)  { return nil, nil }
+func (nilMatchStore) TitlesNeedingRatings(context.Context, int64) ([]Title, error)  { return nil, nil }
+func (nilMatchStore) SaveAgeRatings(context.Context, int64, []tmdb.AgeRating) error { return nil }
+func (nilMatchStore) SaveCredits(context.Context, int64, tmdb.Credits) error        { return nil }
 func (nilMatchStore) SaveMatchFailure(context.Context, int64, string, string) error {
 	return nil
 }

@@ -166,6 +166,7 @@ function GeneralSettings() {
       <Row label="Version" note="The build this server is running.">
         <span className="cv-setting__value">{health.version}</span>
       </Row>
+      <RatingRegionRow />
       <Row
         label="Database"
         note={health.database.reachable ? `PostgreSQL, schema version ${health.database.schema_version}.` : health.database.error}
@@ -310,6 +311,77 @@ export const RETRY_CHOICES: [number, string][] = [
   [30, "Every month"],
   [0, "Never"],
 ];
+
+/** Countries offered for age ratings; TMDb has ratings for many more, which
+ *  the "Other" box takes as a two-letter code. */
+export const RATING_REGIONS: [string, string][] = [
+  ["US", "United States"], ["CA", "Canada"], ["GB", "United Kingdom"], ["IE", "Ireland"], ["AU", "Australia"], ["NZ", "New Zealand"],
+  ["DE", "Germany"], ["AT", "Austria"], ["CH", "Switzerland"], ["FR", "France"], ["BE", "Belgium"], ["NL", "Netherlands"],
+  ["ES", "Spain"], ["PT", "Portugal"], ["IT", "Italy"], ["SE", "Sweden"], ["NO", "Norway"], ["DK", "Denmark"], ["FI", "Finland"],
+  ["PL", "Poland"], ["BR", "Brazil"], ["MX", "Mexico"], ["AR", "Argentina"], ["JP", "Japan"], ["KR", "South Korea"], ["IN", "India"],
+  ["SG", "Singapore"], ["ZA", "South Africa"],
+];
+
+/** The country whose age ratings (R, 15, FSK 16) are shown and filtered. */
+function RatingRegionRow() {
+  const [region, setRegion] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    api.display().then((d) => setRegion(d.rating_region), () => setRegion(null));
+  }, []);
+  if (region === null) return null;
+  const known = RATING_REGIONS.some(([code]) => code === region) && !custom;
+  async function save(code: string) {
+    code = code.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) return;
+    const before = region;
+    setProblem("");
+    setRegion(code);
+    try {
+      setRegion((await api.setDisplay({ rating_region: code })).rating_region);
+    } catch (e) {
+      setRegion(before);
+      setProblem((e as Error).message);
+    }
+  }
+  return (
+    <Row
+      label="Rating region"
+      problem={!!problem}
+      note={
+        <>
+          Which country's age ratings (G, PG-13, R; 12, 15, 18…) titles show, on their pages and posters, and in library filters. They come from
+          TMDb, or from the CineVault Cache with a subscription.
+          {problem ? <span className="settings-result is-problem">{problem}</span> : null}
+        </>
+      }
+    >
+      <select className="cv-select" aria-label="Rating region" value={known ? region : "other"} onChange={(e) => {
+          setCustom(e.target.value === "other");
+          if (e.target.value !== "other") save(e.target.value);
+        }}>
+        {RATING_REGIONS.map(([code, name]) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+        <option value="other">{known || custom ? "Other…" : `Other (${region})`}</option>
+      </select>
+      {!known ? (
+        <input
+          className="cv-input region-code"
+          aria-label="Country code"
+          defaultValue={region}
+          maxLength={2}
+          size={3}
+          onBlur={(e) => save(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && save((e.target as HTMLInputElement).value)}
+        />
+      ) : null}
+    </Row>
+  );
+}
 
 /** Audible for audiobooks whose files carry an ASIN: off unless turned on. */
 function AudibleRow() {

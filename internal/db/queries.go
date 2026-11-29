@@ -269,6 +269,13 @@ const (
 		  AND media_type IN ('movie', 'tv') AND cast_members IS NULL
 		ORDER BY sort_name, id`
 
+	sqlTitlesNeedingRatings = `
+		SELECT id, media_type, name, COALESCE(year, 0), tmdb_id
+		FROM titles
+		WHERE library_id = $1 AND match_status = 'matched' AND tmdb_id IS NOT NULL
+		  AND media_type IN ('movie', 'tv') AND content_ratings IS NULL
+		ORDER BY sort_name, id`
+
 	sqlSaveMatchFailure = `
 		UPDATE titles SET match_status = $2, match_error = $3, match_checked_at = now(), updated_at = now()
 		WHERE id = $1`
@@ -332,7 +339,7 @@ const (
 		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
 		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, ''),
 		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
-		       COALESCE(t.episode_order, ''), t.cache_extra
+		       COALESCE(t.episode_order, ''), t.cache_extra, t.content_ratings
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

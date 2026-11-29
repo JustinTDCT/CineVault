@@ -141,8 +141,13 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             <h1 className="cv-hero-title">
               {pickLogo(title.cache_extra) ? <img className="title-logo" src={pickLogo(title.cache_extra)!.url} alt={title.name} /> : title.name}
             </h1>
-            {facts.length ? (
+            {facts.length || title.content_rating ? (
               <div className="cv-meta">
+                {title.content_rating ? (
+                  <span className="age-rating" title="Age rating for your region (Settings → General)">
+                    {title.content_rating}
+                  </span>
+                ) : null}
                 {facts.map((f) => (
                   <span key={String(f)}>{f}</span>
                 ))}

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type BrowsePage, type Job, type Library, type ScanResult, type Title, type MatchResult } from "../api";
+import { filtering, viewFromSearch, viewParams, type BrowseView } from "../browse";
+import { LibraryToolbar } from "../components/LibraryToolbar";
+import { api, type BrowsePage, type Facets, type Job, type Library, type ScanResult, type Title, type MatchResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
 import { PosterCard } from "../components/PosterCard";
@@ -53,8 +55,7 @@ export const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 /** The letter a library page starts from, from its address ("" = the start). */
 export function letterFromSearch(search: string): string {
-  const v = (new URLSearchParams(search).get("from") ?? "").toUpperCase();
-  return v.length === 1 && v >= "A" && v <= "Z" ? v : "";
+  return viewFromSearch(search).from;
 }
 
 export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?: Library; libraryId: number; onLibraryChanged?: () => void }) {
@@ -62,7 +63,9 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   // The page holds the titles loaded so far, from the chosen letter on, and
   // fetches the next batch when the end comes into view (as Jellyfin does),
   // so a library of thousands never loads at once.
-  const [from, setFrom] = useState(() => letterFromSearch(location.search));
+  const [view, setView] = useState<BrowseView>(() => viewFromSearch(location.search));
+  const from = view.from;
+  const [facets, setFacets] = useState<Facets | undefined>(undefined);
   const [titles, setTitles] = useState<Title[] | null>(null);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -82,7 +85,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   const end = useRef<HTMLDivElement>(null);
 
   const fetchPage = useCallback(
-    async (letter: string, reset: boolean) => {
+    async (v: BrowseView, reset: boolean) => {
       const state = loaded.current;
       if (!reset && (state.loading || !state.more)) return;
       const gen = reset ? ++generation.current : generation.current;
@@ -90,15 +93,16 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       state.loading = true;
       setLoading(true);
       try {
-        const page = await api.browse(libraryId, letter, offset, PAGE_SIZE);
+        const page = await api.browse(libraryId, v, offset, PAGE_SIZE);
         if (gen !== generation.current) return;
         const next = reset ? page.titles : [...state.titles, ...page.titles];
         loaded.current = { titles: next, more: page.more, loading: false };
         setTitles(next);
         setMore(page.more);
-        if (page.letters) {
+        if (offset === 0) {
           setLetters(page.letters);
           setTotal(page.total);
+          if (page.facets) setFacets(page.facets);
         }
         setError("");
       } catch (e) {
@@ -112,7 +116,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
     [libraryId],
   );
 
-  const load = useCallback(() => fetchPage(from, true), [fetchPage, from]);
+  const load = useCallback(() => fetchPage(view, true), [fetchPage, view]);
 
   const scan = useCallback(async () => {
     setFinished(null);
@@ -165,11 +169,11 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
     const el = end.current;
     if (!el || !more || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) fetchPage(from, false);
+      if (entries.some((e) => e.isIntersecting)) fetchPage(view, false);
     }, { rootMargin: "1200px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [more, from, fetchPage, titles]);
+  }, [more, view, fetchPage, titles]);
 
   // A change from a card's menu replaces that title where it is.
   const changed = (t: Title) => {
@@ -178,24 +182,28 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
     setTitles(next);
   };
 
-  const pick = (letter: string) => {
-    const next = letter === "#" || letter === from ? "" : letter;
-    const url = next ? `${location.pathname}?from=${next}` : location.pathname;
-    history.replaceState(null, "", url);
-    setFrom(next);
+  // The view lives in the address, so a reload or a shared link keeps it.
+  const show = (next: BrowseView) => {
+    const q = viewParams(next).toString();
+    history.replaceState(null, "", q ? `${location.pathname}?${q}` : location.pathname);
+    setView(next);
     top.current?.scrollIntoView?.({ block: "start" });
   };
+  const pick = (letter: string) => show({ ...view, from: letter === "#" || letter === from ? "" : letter });
 
   const scanResult = finished?.kind === "scan" && finished.state === "done" ? (finished.result as ScanResult) : null;
   const matchResult = finished && finished.kind !== "scan" && finished.state === "done" ? (finished.result as MatchResult) : null;
   const problems = scanResult
     ? [...(scanResult.errors ?? []).map((e) => `${e.path}: ${e.error}`), ...(scanResult.match?.error ? [`${matchSource(library?.media_type ?? "movie")}: ${scanResult.match.error}`] : [])]
     : [];
+  // Grouped by artist or author only in title order; any other sort is a
+  // plain grid in that order.
   const grouped =
-    library?.media_type === "musicvideo" ||
+    view.sort === "title" &&
+    (library?.media_type === "musicvideo" ||
     library?.media_type === "music" ||
     library?.media_type === "audiobook" ||
-    library?.media_type === "book";
+    library?.media_type === "book");
   const counts = new Map((letters ?? []).map((l) => [l.letter, l.count]));
 
   return (
@@ -206,7 +214,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           {total !== null ? (
             <p className="cv-sub">
               {total} {itemNoun(library?.media_type, total)}
-              {library ? <> in {library.paths.join(", ")}</> : null}
+              {filtering(view) ? " matching the filters" : library ? <> in {library.paths.join(", ")}</> : null}
               {from ? (
                 <>
                   {" · "}from {from}{" "}
@@ -255,6 +263,10 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         </div>
       ) : null}
 
+      {total !== null || facets ? (
+        <LibraryToolbar view={view} facets={facets} onChange={show} showRatings={library?.media_type === "movie" || library?.media_type === "tv"} />
+      ) : null}
+
       <div className="library__body">
         <div className="library__list">
           {error && titles === null ? (
@@ -263,6 +275,15 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
             </div>
           ) : titles === null ? (
             <p className="cv-sub">Loading…</p>
+          ) : total === 0 && filtering(view) ? (
+            <div className="empty">
+              <p>
+                No {itemNoun(library?.media_type, 2)} match these filters.{" "}
+                <button type="button" className="cv-linkish" onClick={() => show({ ...view, genres: [], ratings: [], yearFrom: 0, yearTo: 0 })}>
+                  Clear filters
+                </button>
+              </p>
+            </div>
           ) : total === 0 ? (
             <div className="empty">
               <p>
@@ -292,7 +313,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           {error && titles !== null ? (
             <div className="cv-notice cv-notice--error" role="alert">
               <p>{error}</p>
-              <button className="cv-btn" onClick={() => fetchPage(from, false)}>
+              <button className="cv-btn" onClick={() => fetchPage(view, false)}>
                 Try again
               </button>
             </div>
@@ -301,13 +322,13 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           {loading && titles !== null ? <p className="cv-sub library__loading">Loading more…</p> : null}
           {more && !loading && !error ? (
             // For browsers without IntersectionObserver, and keyboards.
-            <button type="button" className="cv-btn library__more" onClick={() => fetchPage(from, false)}>
+            <button type="button" className="cv-btn library__more" onClick={() => fetchPage(view, false)}>
               Show more
             </button>
           ) : null}
         </div>
 
-        {total ? (
+        {total && view.sort === "title" ? (
           <nav className="letter-rail" aria-label={grouped ? "Jump to artists or authors starting with" : "Jump to titles starting with"}>
             {LETTERS.map((l) => {
               const n = counts.get(l) ?? 0;

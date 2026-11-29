@@ -21,7 +21,7 @@ export const SPOT_LABELS: Record<Spot, string> = {
   bottom_right: "Bottom right",
 };
 
-export type OverlayType = "ratings" | "quality" | "audio" | "edition" | "year" | "runtime" | "new" | "cache" | "series" | "tracks";
+export type OverlayType = "ratings" | "content_rating" | "quality" | "audio" | "edition" | "year" | "runtime" | "new" | "cache" | "series" | "tracks";
 
 export interface OverlayItem {
   type: OverlayType;
@@ -56,6 +56,13 @@ export const OVERLAYS: OverlayDef[] = [
       { id: "rotten_tomatoes", label: "Rotten Tomatoes", on: false, soon: true },
       { id: "audience", label: "Audience score", on: false, soon: true },
     ],
+  },
+  {
+    type: "content_rating",
+    label: "Age rating",
+    note: "R, TV-MA or 15: the rating for the region in Settings → General.",
+    kinds: ["movie", "tv"],
+    items: [],
   },
   {
     type: "quality",
@@ -126,9 +133,9 @@ export function newItem(type: OverlayType): OverlayItem {
 export function defaultLayout(mediaType: string): Layout {
   switch (mediaType) {
     case "movie":
-      return { bottom_left: [newItem("quality"), newItem("edition")], right: [newItem("ratings")] };
+      return { top_left: [newItem("content_rating")], bottom_left: [newItem("quality"), newItem("edition")], right: [newItem("ratings")] };
     case "tv":
-      return { bottom_left: [newItem("quality")], right: [newItem("ratings")] };
+      return { top_left: [newItem("content_rating")], bottom_left: [newItem("quality")], right: [newItem("ratings")] };
     case "musicvideo":
       return { bottom_left: [{ type: "quality", options: { resolution: true, only_4k: true, hdr: true } }] };
     case "music":
@@ -144,7 +151,7 @@ export function layoutOf(lib: { media_type: string; poster_overlays?: Layout | n
 
 /** One thing to draw: a pill of text, or a rating tile. */
 export type Piece =
-  | { kind: "pill"; text: string; tone?: "hdr" | "new" | "good" | "plain" }
+  | { kind: "pill"; text: string; tone?: "hdr" | "new" | "good" | "plain" | "cert" }
   | { kind: "rating"; source: string; value: string };
 
 const on = (it: OverlayItem, id: string) => it.options?.[id] ?? overlayDef(it.type)?.items.find((i) => i.id === id)?.on ?? false;
@@ -177,6 +184,8 @@ export function overlayPieces(t: Title, it: OverlayItem, now = new Date()): Piec
       if (on(it, "tmdb") && t.rating) out.push({ kind: "rating", source: "TMDb", value: `${Math.round(t.rating * 10)}%` });
       return out;
     }
+    case "content_rating":
+      return t.content_rating ? [{ kind: "pill", text: t.content_rating, tone: "cert" }] : [];
     case "quality": {
       const res = bestResolution(t);
       const v = bestVersion(t);

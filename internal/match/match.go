@@ -40,6 +40,11 @@ type Store interface {
 	TitlesNeedingCredits(ctx context.Context, libraryID int64) ([]Title, error)
 	// SaveCredits stores a title's cast and directors (a show's creators).
 	SaveCredits(ctx context.Context, titleID int64, c tmdb.Credits) error
+	// TitlesNeedingRatings lists matched movies and shows whose age ratings
+	// haven't been fetched (matched before they were stored).
+	TitlesNeedingRatings(ctx context.Context, libraryID int64) ([]Title, error)
+	// SaveAgeRatings stores a title's age ratings by country.
+	SaveAgeRatings(ctx context.Context, titleID int64, r []tmdb.AgeRating) error
 	// SaveMatchFailure records status "not_found" or "error".
 	SaveMatchFailure(ctx context.Context, titleID int64, status, message string) error
 }
@@ -165,6 +170,10 @@ func (m Matcher) MatchLibrary(ctx context.Context, libraryID int64) (Result, err
 	if err := m.fetchCredits(ctx, libraryID, &res); err != nil {
 		return res, err
 	}
+	// Age ratings for titles matched before they were stored.
+	if err := m.fetchRatings(ctx, libraryID, &res); err != nil {
+		return res, err
+	}
 
 	// Episodes added to shows that were matched on an earlier scan.
 	shows, err := m.Store.ShowsNeedingEpisodes(ctx, libraryID)
@@ -213,6 +222,40 @@ func (m Matcher) fetchCredits(ctx context.Context, libraryID int64, res *Result)
 			return fmt.Errorf("save cast for %s: %w", label(t), err)
 		}
 		res.Credits++
+	}
+	return nil
+}
+
+// fetchRatings stores the age ratings of matched titles that have none yet.
+// A failure is reported and the title is tried again on the next match.
+func (m Matcher) fetchRatings(ctx context.Context, libraryID int64, res *Result) error {
+	titles, err := m.Store.TitlesNeedingRatings(ctx, libraryID)
+	if err != nil {
+		return fmt.Errorf("load titles needing age ratings: %w", err)
+	}
+	for i, t := range titles {
+		progress.Report(ctx, "Getting age ratings from TMDb", i, len(titles))
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var mv tmdb.Movie
+		if t.MediaType == "tv" {
+			var s tmdb.Show
+			s, err = m.Source.TV(ctx, t.TMDbID)
+			mv = s.AsMovie()
+		} else {
+			mv, err = m.Source.Movie(ctx, t.TMDbID)
+		}
+		if errors.Is(err, tmdb.ErrUnauthorized) {
+			return err
+		}
+		if err != nil {
+			res.Messages = append(res.Messages, fmt.Sprintf("%s: age ratings: %v", label(t), err))
+			continue
+		}
+		if err := m.Store.SaveAgeRatings(ctx, t.ID, mv.AgeRatings()); err != nil {
+			return fmt.Errorf("save age ratings for %s: %w", label(t), err)
+		}
 	}
 	return nil
 }

@@ -60,7 +60,7 @@ func (d *DB) SaveMatch(ctx context.Context, titleID int64, m tmdb.Movie) error {
 		titleID, m.ID, m.IMDbID, m.Title, scan.SortName(m.Title), m.OriginalTitle,
 		m.Overview, m.Tagline, m.ReleaseDate, m.Year(), m.Runtime,
 		m.PosterPath, m.BackdropPath, m.GenreNames(), m.VoteAverage,
-		collectionID, collectionName, castJSON(m.Credits), m.Credits.Directors()); err != nil {
+		collectionID, collectionName, castJSON(m.Credits), m.Credits.Directors(), ratingsJSON(m.AgeRatings())); err != nil {
 		return err
 	}
 	if rekeyed {
@@ -117,6 +117,40 @@ func castJSON(c tmdb.Credits) []byte {
 	}
 	b, _ := json.Marshal(out)
 	return b
+}
+
+// ratingsJSON is a title's age ratings as stored; never null, so a title
+// TMDb has none for isn't asked again.
+func ratingsJSON(r []tmdb.AgeRating) []byte {
+	if r == nil {
+		r = []tmdb.AgeRating{}
+	}
+	b, _ := json.Marshal(r)
+	return b
+}
+
+// TitlesNeedingRatings implements match.Store.
+func (d *DB) TitlesNeedingRatings(ctx context.Context, libraryID int64) ([]match.Title, error) {
+	rows, err := d.Pool.Query(ctx, sqlTitlesNeedingRatings, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []match.Title{}
+	for rows.Next() {
+		var t match.Title
+		if err := rows.Scan(&t.ID, &t.MediaType, &t.Name, &t.Year, &t.TMDbID); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// SaveAgeRatings implements match.Store.
+func (d *DB) SaveAgeRatings(ctx context.Context, titleID int64, r []tmdb.AgeRating) error {
+	_, err := d.Pool.Exec(ctx, sqlSaveAgeRatings, titleID, ratingsJSON(r))
+	return err
 }
 
 // TitlesNeedingCredits implements match.Store.

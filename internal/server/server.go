@@ -71,6 +71,8 @@ type Options struct {
 	Lookups map[string]Lookup
 	// Sources are the metadata source choices; nil hides them.
 	Sources *SourceSettings
+	// Display holds the rating region; nil means the default (US).
+	Display *DisplaySettings
 	// EpisodeOrders lists and changes shows' episode orders; nil without
 	// TMDb.
 	EpisodeOrders EpisodeOrders
@@ -105,10 +107,13 @@ type LibraryStore interface {
 	Libraries(ctx context.Context) ([]catalog.Library, error)
 	Library(ctx context.Context, id int64) (catalog.Library, error)
 	LibraryTitles(ctx context.Context, libraryID int64) ([]catalog.Title, error)
-	// BrowseTitles returns a page of a library from a letter on, and
-	// whether more follow; LibraryLetters counts its titles by letter.
-	BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error)
-	LibraryLetters(ctx context.Context, libraryID int64, byArtist bool) ([]catalog.LetterCount, error)
+	// BrowseTitles returns a page of a library in the query's order and
+	// filters, and whether more follow; LibraryLetters counts the titles
+	// that pass the filters by letter; LibraryFacets lists what the
+	// library's titles can be filtered by.
+	BrowseTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.Title, bool, error)
+	LibraryLetters(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.LetterCount, error)
+	LibraryFacets(ctx context.Context, libraryID int64, region string, subscribed bool) (catalog.Facets, error)
 	// Title returns one title, or catalog.ErrNotFound.
 	Title(ctx context.Context, id int64) (catalog.Title, error)
 	// TitleEpisodes returns a show's seasons and episodes, or catalog.ErrNotFound.
@@ -186,6 +191,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("PUT /api/settings/metadata-keys/{id}", s.putMetadataKey)
 		mux.HandleFunc("DELETE /api/settings/metadata-keys/{id}", s.deleteMetadataKey)
 	}
+	mux.HandleFunc("GET /api/settings/display", s.getDisplay)
+	mux.HandleFunc("PUT /api/settings/display", s.putDisplay)
 	mux.HandleFunc("GET /api/settings/sources", s.getSources)
 	mux.HandleFunc("PUT /api/settings/sources", s.putSources)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)

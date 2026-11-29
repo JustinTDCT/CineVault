@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // Show is a TV show's details.
@@ -32,6 +33,12 @@ type Show struct {
 	CreatedBy []struct {
 		Name string `json:"name"`
 	} `json:"created_by"`
+	ContentRatings struct {
+		Results []struct {
+			Country string `json:"iso_3166_1"`
+			Rating  string `json:"rating"`
+		} `json:"results"`
+	} `json:"content_ratings"`
 }
 
 // SeasonSummary is a season as listed in a show's details.
@@ -82,6 +89,11 @@ func (s Show) AsMovie() Movie {
 	if len(s.EpisodeRunTime) > 0 {
 		m.Runtime = s.EpisodeRunTime[0]
 	}
+	for _, r := range s.ContentRatings.Results {
+		if c := strings.TrimSpace(r.Rating); c != "" && r.Country != "" {
+			m.TVRatings = append(m.TVRatings, AgeRating{Country: strings.ToUpper(r.Country), Rating: c})
+		}
+	}
 	for _, g := range s.Genres {
 		m.Genres = append(m.Genres, struct {
 			Name string `json:"name"`
@@ -123,7 +135,7 @@ func (c *Client) SearchTV(ctx context.Context, query string, year int) ([]Search
 // TV fetches a show's details, including its IMDb ID and season list.
 func (c *Client) TV(ctx context.Context, id int) (Show, error) {
 	var s Show
-	err := c.get(ctx, "/tv/"+strconv.Itoa(id), url.Values{"append_to_response": {"external_ids,credits"}}, &s)
+	err := c.get(ctx, "/tv/"+strconv.Itoa(id), url.Values{"append_to_response": {"external_ids,credits,content_ratings"}}, &s)
 	return s, err
 }
 

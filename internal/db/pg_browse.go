@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 )
@@ -10,9 +11,12 @@ import (
 // Browsing a library a page at a time, from a letter on (as Jellyfin's
 // A–Z picker does), so a library of thousands never loads all at once.
 //
-// A library grouped by artist sorts by artist, then title, and its letter
-// is the artist's; any other sorts by its sort name. Titles that don't start
-// with A–Z come first, under "#".
+// Sorted by title, a library grouped by artist sorts by artist, then title,
+// and its letter is the artist's; any other sorts by its sort name. Titles
+// that don't start with A–Z come first, under "#". Other sorts (date added,
+// release date, year, rating, runtime) put titles without a value last.
+// Filters (genres, age ratings, years) apply to every sort and to the
+// letter counts.
 
 func browseKey(byArtist bool) string {
 	if byArtist {
@@ -25,21 +29,97 @@ func browseLetter(key string) string {
 	return `(CASE WHEN upper(left(` + key + `, 1)) COLLATE "C" BETWEEN 'A' AND 'Z' THEN upper(left(` + key + `, 1)) ELSE '#' END) COLLATE "C"`
 }
 
-// BrowseTitles returns up to limit titles of a library from offset, starting
-// at the letter from ("" or "#" for the start), and whether more follow.
-func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error) {
-	key := browseKey(byArtist)
-	letter := browseLetter(key)
-	if from == "" {
-		from = "#"
+// ratingExpr is a title's age rating in the region ($region): the cache's
+// list for a subscriber ($sub), else TMDb's; ” for none.
+func ratingExpr(region, sub string) string {
+	return `COALESCE((SELECT r->>'rating' FROM jsonb_array_elements(
+		CASE WHEN ` + sub + ` AND jsonb_typeof(t.cache_extra->'content_ratings') = 'array'
+		          AND jsonb_array_length(t.cache_extra->'content_ratings') > 0
+		     THEN t.cache_extra->'content_ratings' ELSE COALESCE(t.content_ratings, '[]'::jsonb) END) r
+		WHERE upper(r->>'country') = ` + region + ` LIMIT 1), '')`
+}
+
+// addedExpr is when a title's newest file was added (as the title list says).
+const addedExpr = `COALESCE((SELECT max(x.added_at) FROM versions x JOIN editions xe ON xe.id = x.edition_id
+	WHERE xe.title_id = t.id AND x.missing_since IS NULL), t.created_at)`
+
+// sortExpr is the ORDER BY value of a sort other than title.
+func sortExpr(sort string) string {
+	switch sort {
+	case catalog.SortAdded:
+		return addedExpr
+	case catalog.SortReleased:
+		return `COALESCE(t.release_date, make_date(t.year, 1, 1))`
+	case catalog.SortYear:
+		return `t.year`
+	case catalog.SortRating:
+		return `t.rating`
+	case catalog.SortRuntime:
+		return `t.runtime_minutes`
 	}
-	sql := fmt.Sprintf(`
-		SELECT t.id FROM titles t
-		WHERE t.library_id = $1 AND %[1]s >= $2
-		  AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)
-		ORDER BY %[1]s = '#' DESC, %[1]s, %[2]s, lower(t.sort_name), t.year NULLS LAST, t.id
-		OFFSET $3 LIMIT $4`, letter, key)
-	rows, err := d.Pool.Query(ctx, sql, libraryID, from, offset, limit+1)
+	return ""
+}
+
+// browseWhere is the filter for a library's titles; it appends its
+// arguments to args ($1 is the library).
+func browseWhere(q catalog.BrowseQuery, args *[]any) string {
+	arg := func(v any) string {
+		*args = append(*args, v)
+		return fmt.Sprintf("$%d", len(*args))
+	}
+	where := []string{`t.library_id = $1`, `EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)`}
+	if len(q.Genres) > 0 {
+		where = append(where, `t.genres && `+arg(q.Genres)+`::text[]`)
+	}
+	if len(q.Ratings) > 0 {
+		region, sub := arg(strings.ToUpper(q.Region)), arg(q.Subscribed)
+		where = append(where, ratingExpr(region+"::text", sub+"::boolean")+` = ANY(`+arg(q.Ratings)+`::text[])`)
+	}
+	if q.YearFrom > 0 {
+		where = append(where, `t.year >= `+arg(q.YearFrom)+`::integer`)
+	}
+	if q.YearTo > 0 {
+		where = append(where, `t.year <= `+arg(q.YearTo)+`::integer`)
+	}
+	return strings.Join(where, " AND ")
+}
+
+// BrowseTitles returns a page of a library's titles in the query's order
+// and filters, and whether more follow.
+func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.Title, bool, error) {
+	args := []any{libraryID}
+	where := browseWhere(q, &args)
+	dir := "ASC"
+	if q.Desc {
+		dir = "DESC"
+	}
+	var order string
+	if expr := sortExpr(q.Sort); expr != "" {
+		order = fmt.Sprintf(`%s %s NULLS LAST, lower(t.sort_name), t.id`, expr, dir)
+	} else {
+		key := browseKey(q.ByArtist)
+		letter := browseLetter(key)
+		from := q.From
+		if from == "" {
+			from = "#"
+		}
+		if q.Desc {
+			// Z to A, "#" last; From then means "up to that letter".
+			if q.From != "" {
+				args = append(args, from)
+				where += fmt.Sprintf(` AND %s <= $%d`, letter, len(args))
+			}
+			order = fmt.Sprintf(`%[1]s = '#' ASC, %[1]s DESC, %[2]s DESC, lower(t.sort_name) DESC, t.year DESC NULLS LAST, t.id DESC`, letter, key)
+		} else {
+			args = append(args, from)
+			where += fmt.Sprintf(` AND %s >= $%d`, letter, len(args))
+			order = fmt.Sprintf(`%[1]s = '#' DESC, %[1]s, %[2]s, lower(t.sort_name), t.year NULLS LAST, t.id`, letter, key)
+		}
+	}
+	args = append(args, q.Offset, q.Limit+1)
+	sql := fmt.Sprintf(`SELECT t.id FROM titles t WHERE %s ORDER BY %s OFFSET $%d LIMIT $%d`,
+		where, order, len(args)-1, len(args))
+	rows, err := d.Pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -56,15 +136,40 @@ func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, byArtist bool, f
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	more := len(ids) > limit
+	more := len(ids) > q.Limit
 	if more {
-		ids = ids[:limit]
+		ids = ids[:q.Limit]
 	}
 	if len(ids) == 0 {
 		return []catalog.Title{}, false, nil
 	}
 	titles, err := d.queryTitles(ctx, sqlTitlesByID, ids)
-	return titles, more, err
+	if err != nil {
+		return nil, false, err
+	}
+	// queryTitles returns them in its own order; put them back in ours.
+	pos := make(map[int64]int, len(ids))
+	for i, id := range ids {
+		pos[id] = i
+	}
+	out := make([]catalog.Title, len(ids))
+	n := 0
+	for _, t := range titles {
+		if i, ok := pos[t.ID]; ok {
+			out[i] = t
+			n++
+		}
+	}
+	if n != len(ids) { // a title went between the two queries
+		kept := out[:0]
+		for _, t := range out {
+			if t.ID != 0 {
+				kept = append(kept, t)
+			}
+		}
+		out = kept
+	}
+	return out, more, nil
 }
 
 // Title returns one title with its editions and versions, or
@@ -80,16 +185,16 @@ func (d *DB) Title(ctx context.Context, id int64) (catalog.Title, error) {
 	return ts[0], nil
 }
 
-// LibraryLetters counts a library's titles by first letter, # first. Like
-// LibraryTitles, it counts only titles with an edition.
-func (d *DB) LibraryLetters(ctx context.Context, libraryID int64, byArtist bool) ([]catalog.LetterCount, error) {
-	letter := browseLetter(browseKey(byArtist))
+// LibraryLetters counts a library's titles that pass the query's filters by
+// first letter, # first. Like LibraryTitles, it counts only titles with an
+// edition.
+func (d *DB) LibraryLetters(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.LetterCount, error) {
+	args := []any{libraryID}
+	where := browseWhere(q, &args)
+	letter := browseLetter(browseKey(q.ByArtist))
 	rows, err := d.Pool.Query(ctx, fmt.Sprintf(`
-		SELECT l, count(*) FROM (
-		  SELECT %[1]s AS l FROM titles t
-		  WHERE t.library_id = $1 AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)
-		) x
-		GROUP BY l ORDER BY l = '#' DESC, l`, letter), libraryID)
+		SELECT l, count(*) FROM (SELECT %s AS l FROM titles t WHERE %s) x
+		GROUP BY l ORDER BY l = '#' DESC, l`, letter, where), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -103,4 +208,42 @@ func (d *DB) LibraryLetters(ctx context.Context, libraryID int64, byArtist bool)
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// LibraryFacets lists what a library's titles can be filtered by: genres
+// and age ratings (in the region) by how many titles have them, and the
+// range of years. Filters don't narrow it, so a choice never disappears.
+func (d *DB) LibraryFacets(ctx context.Context, libraryID int64, region string, subscribed bool) (catalog.Facets, error) {
+	f := catalog.Facets{Genres: []catalog.FacetCount{}, Ratings: []catalog.FacetCount{}}
+	const has = `t.library_id = $1 AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)`
+	count := func(sql string, args ...any) ([]catalog.FacetCount, error) {
+		rows, err := d.Pool.Query(ctx, sql, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		out := []catalog.FacetCount{}
+		for rows.Next() {
+			var c catalog.FacetCount
+			if err := rows.Scan(&c.Value, &c.Count); err != nil {
+				return nil, err
+			}
+			out = append(out, c)
+		}
+		return out, rows.Err()
+	}
+	var err error
+	if f.Genres, err = count(`
+		SELECT g, count(*) FROM titles t, unnest(t.genres) g WHERE `+has+` AND g <> ''
+		GROUP BY g ORDER BY count(*) DESC, g LIMIT 100`, libraryID); err != nil {
+		return f, err
+	}
+	if f.Ratings, err = count(`
+		SELECT r, count(*) FROM (SELECT `+ratingExpr("$2::text", "$3::boolean")+` AS r FROM titles t WHERE `+has+`) x
+		WHERE r <> '' GROUP BY r ORDER BY count(*) DESC, r`, libraryID, strings.ToUpper(region), subscribed); err != nil {
+		return f, err
+	}
+	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(min(t.year), 0), COALESCE(max(t.year), 0) FROM titles t WHERE `+has,
+		libraryID).Scan(&f.YearMin, &f.YearMax)
+	return f, err
 }

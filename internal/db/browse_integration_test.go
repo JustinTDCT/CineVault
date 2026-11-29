@@ -46,7 +46,7 @@ func TestIntegrationBrowse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	letters, err := d.LibraryLetters(ctx, movies.ID, false)
+	letters, err := d.LibraryLetters(ctx, movies.ID, catalog.BrowseQuery{ByArtist: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,22 +60,22 @@ func TestIntegrationBrowse(t *testing.T) {
 		}
 	}
 
-	page, more, err := d.BrowseTitles(ctx, movies.ID, false, "", 0, 4)
+	page, more, err := d.BrowseTitles(ctx, movies.ID, catalog.BrowseQuery{ByArtist: false, Offset: 0, Limit: 4, Sort: catalog.SortTitle})
 	if err != nil || !more || len(page) != 4 {
 		t.Fatalf("first page: %v %v %v", names(page), more, err)
 	}
 	if page[3].Name != "The Abyss" || len(page[0].Editions) != 1 {
 		t.Errorf("first page: %v", names(page))
 	}
-	rest, more, _ := d.BrowseTitles(ctx, movies.ID, false, "#", 4, 4)
+	rest, more, _ := d.BrowseTitles(ctx, movies.ID, catalog.BrowseQuery{ByArtist: false, Offset: 4, Limit: 4, Sort: catalog.SortTitle})
 	if more || len(rest) != 4 || rest[0].Name != "Aliens" || rest[3].Name != "Zodiac" {
 		t.Errorf("second page: %v %v", names(rest), more)
 	}
-	fromB, more, _ := d.BrowseTitles(ctx, movies.ID, false, "B", 0, 60)
+	fromB, more, _ := d.BrowseTitles(ctx, movies.ID, catalog.BrowseQuery{ByArtist: false, From: "B", Offset: 0, Limit: 60, Sort: catalog.SortTitle})
 	if more || len(fromB) != 3 || fromB[0].Name != "Blade Runner" || fromB[1].Name != "Brazil" || fromB[2].Name != "Zodiac" {
 		t.Errorf("from B: %v", names(fromB))
 	}
-	if none, more, err := d.BrowseTitles(ctx, movies.ID, false, "C", 3, 60); err != nil || more || len(none) != 0 {
+	if none, more, err := d.BrowseTitles(ctx, movies.ID, catalog.BrowseQuery{ByArtist: false, From: "C", Offset: 3, Limit: 60, Sort: catalog.SortTitle}); err != nil || more || len(none) != 0 {
 		t.Errorf("past the end: %v %v %v", names(none), more, err)
 	}
 
@@ -88,7 +88,7 @@ func TestIntegrationBrowse(t *testing.T) {
 	add(books, "Alas, Babylon", "Pat Frank")
 	add(books, "The Hobbit", "J.R.R. Tolkien")
 	add(books, "Unfinished Tales", "J.R.R. Tolkien & Christopher Tolkien")
-	page, _, _ = d.BrowseTitles(ctx, books.ID, true, "", 0, 60)
+	page, _, _ = d.BrowseTitles(ctx, books.ID, catalog.BrowseQuery{ByArtist: true, Offset: 0, Limit: 60, Sort: catalog.SortTitle})
 	got := names(page)
 	wantBooks := []string{"The Hobbit", "The Two Towers", "Beowulf", "Unfinished Tales", "Alas, Babylon"}
 	for i := range wantBooks {
@@ -96,10 +96,10 @@ func TestIntegrationBrowse(t *testing.T) {
 			t.Fatalf("books by author: %v, want %v", got, wantBooks)
 		}
 	}
-	if fromP, _, _ := d.BrowseTitles(ctx, books.ID, true, "P", 0, 60); len(fromP) != 1 || fromP[0].Name != "Alas, Babylon" {
+	if fromP, _, _ := d.BrowseTitles(ctx, books.ID, catalog.BrowseQuery{ByArtist: true, From: "P", Offset: 0, Limit: 60, Sort: catalog.SortTitle}); len(fromP) != 1 || fromP[0].Name != "Alas, Babylon" {
 		t.Errorf("books from P: %v", names(fromP))
 	}
-	if bl, _ := d.LibraryLetters(ctx, books.ID, true); len(bl) != 2 || bl[0] != (catalog.LetterCount{Letter: "J", Count: 4}) {
+	if bl, _ := d.LibraryLetters(ctx, books.ID, catalog.BrowseQuery{ByArtist: true}); len(bl) != 2 || bl[0] != (catalog.LetterCount{Letter: "J", Count: 4}) {
 		t.Errorf("book letters: %+v", bl)
 	}
 }

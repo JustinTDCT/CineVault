@@ -112,6 +112,8 @@ func (f *fakeSource) Season(_ context.Context, show, n int) (tmdb.Season, error)
 }
 
 type fakeStore struct {
+	needRatings []Title
+	ratings     map[int64][]tmdb.AgeRating
 	needCredits []Title
 	credits     map[int64]tmdb.Credits
 	titles      []Title
@@ -141,6 +143,16 @@ func (f *fakeStore) SaveCredits(_ context.Context, id int64, c tmdb.Credits) err
 		f.credits = map[int64]tmdb.Credits{}
 	}
 	f.credits[id] = c
+	return nil
+}
+func (f *fakeStore) TitlesNeedingRatings(context.Context, int64) ([]Title, error) {
+	return f.needRatings, nil
+}
+func (f *fakeStore) SaveAgeRatings(_ context.Context, id int64, r []tmdb.AgeRating) error {
+	if f.ratings == nil {
+		f.ratings = map[int64][]tmdb.AgeRating{}
+	}
+	f.ratings[id] = r
 	return nil
 }
 func (f *fakeStore) SaveMatch(_ context.Context, id int64, m tmdb.Movie) error {
@@ -303,5 +315,21 @@ func TestSimilarity(t *testing.T) {
 	e := &ReviewError{Candidate: "Heat (1995)", Score: 0.854}
 	if e.Error() != "close match: Heat (1995) (85% alike); check it with Fix Match" {
 		t.Errorf("%q", e.Error())
+	}
+}
+
+// Titles matched before age ratings were stored get them on the next match;
+// one TMDb has none for is saved as an empty list, so it isn't asked again.
+func TestMatchFetchesMissingRatings(t *testing.T) {
+	st := &fakeStore{needRatings: []Title{{ID: 7, MediaType: "movie", Name: "Alien", TMDbID: 348}, {ID: 8, MediaType: "movie", Name: "Gone", TMDbID: 404}}}
+	res, err := Matcher{Store: st, Source: &fakeSource{}}.MatchLibrary(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := st.ratings[7]; !ok || r == nil || len(r) != 0 {
+		t.Errorf("ratings for 7 = %#v, want an empty list", r)
+	}
+	if _, ok := st.ratings[8]; ok || len(res.Messages) != 1 {
+		t.Errorf("a failed fetch was saved, or not reported: %+v", res)
 	}
 }

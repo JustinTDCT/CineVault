@@ -1776,6 +1776,8 @@ img {
 .ovl__pill--hdr { background: linear-gradient(90deg, rgba(8, 10, 14, 0.82) 55%, rgba(120, 60, 10, 0.85)); }
 .ovl__pill--new { background: var(--accent); color: var(--accent-ink); text-shadow: none; }
 .ovl__pill--good { background: rgba(20, 90, 50, 0.85); }
+/* An age rating, boxed like a certificate. */
+.ovl__pill--cert { background: rgba(8, 10, 14, 0.85); border: 0.12em solid rgba(255, 255, 255, 0.9); border-radius: 0.2em; letter-spacing: 0.05em; }
 .ovl__rating {
   display: grid; justify-items: center; gap: 0.1em; min-width: 3.4em; padding: 0.3em 0.4em; border-radius: 0.45em;
   background: rgba(8, 10, 14, 0.8); color: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
@@ -1934,3 +1936,23 @@ img {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+
+/* A title's age rating, boxed like a certificate, before its facts. */
+.age-rating {
+  display: inline-block; padding: 0.05em 0.45em; border: 1.5px solid currentColor; border-radius: 3px;
+  font-weight: 800; font-size: 0.85em; letter-spacing: 0.05em; line-height: 1.4;
+}
+
+/* Library sort and filter bar. */
+.library-toolbar { display: grid; gap: var(--space-3, 12px); margin: 0 0 var(--space-4, 16px); }
+.library-toolbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); }
+.library-toolbar__sort { display: inline-flex; align-items: center; gap: var(--space-2, 8px); }
+.library-toolbar .cv-btn.is-on { border-color: var(--accent); color: var(--accent); }
+.library-toolbar__panel { display: grid; gap: var(--space-4, 16px); padding: var(--space-4, 16px); }
+.library-toolbar__group { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.library-toolbar__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.library-toolbar__chips .cv-chip { cursor: pointer; font: inherit; }
+.library-toolbar__n { opacity: 0.6; font-size: 0.85em; margin-left: 0.25em; }
+.library-toolbar__years { display: flex; align-items: center; gap: var(--space-2, 8px); }
+.library-toolbar__years .cv-input { width: 7em; }
+.region-code { width: 4em; margin-left: var(--space-2, 8px); text-transform: uppercase; }

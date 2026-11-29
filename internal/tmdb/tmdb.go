@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -87,6 +88,59 @@ type Movie struct {
 		Name string `json:"name"`
 	} `json:"belongs_to_collection"`
 	Credits Credits `json:"credits"`
+	// ReleaseDates carries each country's age rating (certification).
+	ReleaseDates struct {
+		Results []struct {
+			Country string `json:"iso_3166_1"`
+			Dates   []struct {
+				Certification string `json:"certification"`
+				Type          int    `json:"type"` // 1 premiere … 3 theatrical, 4 digital, 5 physical, 6 TV
+			} `json:"release_dates"`
+		} `json:"results"`
+	} `json:"release_dates"`
+	// TVRatings are a show's age ratings, set by Show.AsMovie.
+	TVRatings []AgeRating `json:"-"`
+}
+
+// AgeRating is a country's age rating for a title: "US" "R", "GB" "15".
+type AgeRating struct {
+	Country string `json:"country"`
+	Rating  string `json:"rating"`
+}
+
+// releaseTypeRank orders the release types a movie's certification is taken
+// from: theatrical first, then digital, physical, limited, premiere and TV.
+var releaseTypeRank = map[int]int{3: 0, 4: 1, 5: 2, 2: 3, 1: 4, 6: 5}
+
+// AgeRatings returns one age rating per country, sorted by country. A
+// movie's comes from its theatrical release where it has one; a show's
+// from TMDb's TV ratings.
+func (m Movie) AgeRatings() []AgeRating {
+	out := []AgeRating{}
+	if len(m.TVRatings) > 0 {
+		out = append(out, m.TVRatings...)
+	}
+	for _, r := range m.ReleaseDates.Results {
+		best, rank := "", 99
+		for _, d := range r.Dates {
+			c := strings.TrimSpace(d.Certification)
+			if c == "" {
+				continue
+			}
+			k, ok := releaseTypeRank[d.Type]
+			if !ok {
+				k = 9
+			}
+			if k < rank {
+				best, rank = c, k
+			}
+		}
+		if best != "" && r.Country != "" {
+			out = append(out, AgeRating{Country: strings.ToUpper(r.Country), Rating: best})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Country < out[j].Country })
+	return out
 }
 
 // Credits is who is in and who made a movie or show.
@@ -196,7 +250,7 @@ func (c *Client) Images(ctx context.Context, kind string, id int) (Images, error
 // Movie fetches a movie's details by TMDb ID.
 func (c *Client) Movie(ctx context.Context, id int) (Movie, error) {
 	var m Movie
-	err := c.get(ctx, "/movie/"+strconv.Itoa(id), url.Values{"append_to_response": {"credits"}}, &m)
+	err := c.get(ctx, "/movie/"+strconv.Itoa(id), url.Values{"append_to_response": {"credits,release_dates"}}, &m)
 	return m, err
 }
 

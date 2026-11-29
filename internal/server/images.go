@@ -16,6 +16,7 @@ func (s *Server) img(u string) string {
 
 // localTitle points a title's art at this server.
 func (s *Server) localTitle(t *catalog.Title) {
+	contentRating(t, s.ratingRegion())
 	t.PosterURL = s.img(t.PosterURL)
 	t.BackdropURL = s.img(t.BackdropURL)
 	for i := range t.Cast {

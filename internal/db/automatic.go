@@ -55,6 +55,11 @@ var sqlSaveCredits = automaticUpdate([]set{
 	{"directors", "directors", "$3::text[]"},
 })
 
+// sqlSaveAgeRatings stores a title's TMDb age ratings.
+var sqlSaveAgeRatings = automaticUpdate([]set{
+	{"content_ratings", "content_rating", "$2::jsonb"},
+})
+
 // sqlNewTMDb is true while saving a TMDb match for a title matched to
 // another TMDb ID before (Fix Match): a new cache key, so the cache state
 // starts over, and the year is the new match's.
@@ -80,6 +85,7 @@ var sqlSaveMatch = automaticUpdate([]set{
 	{"collection_name", "collection", "NULLIF($17, '')"},
 	{"cast_members", "cast", "$18::jsonb"},
 	{"directors", "directors", "$19::text[]"},
+	{"content_ratings", "content_rating", "$20::jsonb"},
 },
 	"tmdb_id = $2", "imdb_id = NULLIF($3, '')",
 	"match_status = 'matched'", "match_error = NULL", "matched_at = now()",

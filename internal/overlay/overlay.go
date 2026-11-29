@@ -23,7 +23,7 @@ var Spots = []string{"top_left", "top", "top_right", "left", "right", "bottom_le
 
 // Types are the overlays there are. The web app's catalogue says what each
 // shows and which items it has.
-var Types = []string{"ratings", "quality", "audio", "edition", "year", "runtime", "new", "cache", "series", "tracks"}
+var Types = []string{"ratings", "content_rating", "quality", "audio", "edition", "year", "runtime", "new", "cache", "series", "tracks"}
 
 // Limits keep a layout small.
 const (

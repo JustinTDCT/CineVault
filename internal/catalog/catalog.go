@@ -133,11 +133,16 @@ type Title struct {
 	// as the video plays.
 	// CacheExtra is the cache record's extras for subscribers; nil when not
 	// subscribed or none (decision 0004).
-	CacheExtra *CacheExtra   `json:"cache_extra,omitempty"`
-	MBID       string        `json:"mbid,omitempty"`
-	Album      string        `json:"album,omitempty"`
-	AlbumYear  int           `json:"album_year,omitempty"`
-	Credits    *TitleCredits `json:"credits,omitempty"`
+	CacheExtra *CacheExtra `json:"cache_extra,omitempty"`
+	// ContentRatings are each country's age rating from TMDb; ContentRating
+	// is the one for the server's rating region, the cache's for a
+	// subscriber (set by the API).
+	ContentRatings []cacheapi.Rating `json:"content_ratings,omitempty"`
+	ContentRating  string            `json:"content_rating,omitempty"`
+	MBID           string            `json:"mbid,omitempty"`
+	Album          string            `json:"album,omitempty"`
+	AlbumYear      int               `json:"album_year,omitempty"`
+	Credits        *TitleCredits     `json:"credits,omitempty"`
 
 	// Albums: the MusicBrainz release group; books and audiobooks: the Open
 	// Library work; comic series: the Comic Vine volume. Publisher is a comic
@@ -449,6 +454,52 @@ type KeptOverlay struct {
 type LetterCount struct {
 	Letter string `json:"letter"`
 	Count  int    `json:"count"`
+}
+
+// Browse sorts.
+const (
+	SortTitle    = "title"
+	SortAdded    = "added"
+	SortReleased = "released"
+	SortYear     = "year"
+	SortRating   = "rating"
+	SortRuntime  = "runtime"
+)
+
+// BrowseSorts are the sorts a library can be browsed by.
+var BrowseSorts = []string{SortTitle, SortAdded, SortReleased, SortYear, SortRating, SortRuntime}
+
+// BrowseQuery is one page of a library: its order and filters. Region and
+// Subscribed decide which age rating a title has: the cache's for a
+// subscriber, else TMDb's, for the region.
+type BrowseQuery struct {
+	ByArtist   bool
+	From       string // a letter, title sort only
+	Offset     int
+	Limit      int
+	Sort       string
+	Desc       bool
+	Genres     []string // any of them
+	Ratings    []string // age ratings in Region; any of them
+	YearFrom   int      // 0: no bound
+	YearTo     int
+	Region     string
+	Subscribed bool
+}
+
+// Facets are what a library's titles can be filtered by, with how many
+// titles have each.
+type Facets struct {
+	Genres  []FacetCount `json:"genres"`
+	Ratings []FacetCount `json:"ratings"`
+	YearMin int          `json:"year_min,omitempty"`
+	YearMax int          `json:"year_max,omitempty"`
+}
+
+// FacetCount is one filter value and its number of titles.
+type FacetCount struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
 }
 
 // GroupedByArtist reports whether a library of this media type lists its

@@ -23,6 +23,7 @@ type fakeLibraries struct {
 	libs       []catalog.Library
 	lastEdit   catalog.TitleEdit
 	lastBrowse string
+	lastQuery  catalog.BrowseQuery
 	lastKeep   catalog.Keep
 	retried    []int64
 	kept       catalog.Kept
@@ -54,8 +55,9 @@ func (f *fakeLibraries) LibraryTitles(_ context.Context, id int64) ([]catalog.Ti
 		CacheExtra: &catalog.CacheExtra{Awards: "6 MTV VMAs"}}}, nil
 }
 
-func (f *fakeLibraries) BrowseTitles(ctx context.Context, id int64, byArtist bool, from string, offset, limit int) ([]catalog.Title, bool, error) {
-	f.lastBrowse = fmt.Sprintf("%d %v %s %d %d", id, byArtist, from, offset, limit)
+func (f *fakeLibraries) BrowseTitles(ctx context.Context, id int64, q catalog.BrowseQuery) ([]catalog.Title, bool, error) {
+	f.lastBrowse = fmt.Sprintf("%d %v %s %d %d", id, q.ByArtist, q.From, q.Offset, q.Limit)
+	f.lastQuery = q
 	ts, _ := f.LibraryTitles(ctx, id)
 	return ts, true, nil
 }
@@ -68,8 +70,13 @@ func (f *fakeLibraries) Title(ctx context.Context, id int64) (catalog.Title, err
 	return ts[0], nil
 }
 
-func (f *fakeLibraries) LibraryLetters(_ context.Context, id int64, byArtist bool) ([]catalog.LetterCount, error) {
+func (f *fakeLibraries) LibraryLetters(_ context.Context, id int64, q catalog.BrowseQuery) ([]catalog.LetterCount, error) {
 	return []catalog.LetterCount{{Letter: "#", Count: 2}, {Letter: "A", Count: 40}}, nil
+}
+
+func (f *fakeLibraries) LibraryFacets(_ context.Context, id int64, region string, subscribed bool) (catalog.Facets, error) {
+	return catalog.Facets{Genres: []catalog.FacetCount{{Value: "Horror", Count: 3}}, Ratings: []catalog.FacetCount{{Value: "R", Count: 2}},
+		YearMin: 1979, YearMax: 1986}, nil
 }
 
 func (f *fakeLibraries) TitleEpisodes(_ context.Context, id int64) ([]catalog.Season, error) {
@@ -279,7 +286,25 @@ func TestBrowseLibrary(t *testing.T) {
 		store.lastBrowse != "1 false B 60 100" {
 		t.Errorf("later page: code=%d %s %+v", code, store.lastBrowse, page)
 	}
-	for _, q := range []string{"from=AB", "from=1", "offset=-1", "limit=0", "limit=201", "limit=x"} {
+	if page.Facets != nil {
+		t.Error("facets on a later page")
+	}
+
+	// Sorted by date added, newest first, with filters: no letters, but the
+	// count, the filters and the region reach the store.
+	code, body = send(t, s, "GET", "/api/libraries/1/browse?sort=added&order=desc&genre=Horror&genre=Sci-Fi&rating=R&year_from=1979&year_to=1990", "")
+	page = BrowsePage{}
+	q := store.lastQuery
+	if err := json.Unmarshal([]byte(body), &page); err != nil || code != http.StatusOK || page.Letters != nil || page.Total != 42 ||
+		page.Facets == nil || len(page.Facets.Genres) != 1 || page.Facets.YearMax != 1986 {
+		t.Errorf("sorted page: code=%d %+v", code, page)
+	}
+	if q.Sort != "added" || !q.Desc || len(q.Genres) != 2 || q.Ratings[0] != "R" || q.YearFrom != 1979 || q.YearTo != 1990 ||
+		q.Region != "US" || q.Subscribed {
+		t.Errorf("query = %+v", q)
+	}
+	for _, q := range []string{"from=AB", "from=1", "offset=-1", "limit=0", "limit=201", "limit=x",
+		"sort=colour", "order=up", "sort=added&from=B", "year_from=12", "year_to=x"} {
 		if code, _ := send(t, s, "GET", "/api/libraries/1/browse?"+q, ""); code != http.StatusBadRequest {
 			t.Errorf("%s: code=%d, want 400", q, code)
 		}

@@ -93,6 +93,18 @@ printings, club and promo copies, country releases and catalogue numbers
 are not editions: they are versions of the same content, and the cache no
 longer sends them to review.
 
+## Age ratings (29 Nov 2026)
+
+Matching now asks TMDb for `release_dates` (films) and `content_ratings`
+(shows) in the same request, and keeps one rating per country in
+`titles.content_ratings` (migration 0022): for a film, the theatrical
+certificate first, then digital, physical, limited, premiere and TV. NULL
+means not asked yet, so each match run fills in titles matched before
+this, without matching them again; `[]` means TMDb has none. The server's
+rating region (setting `display`, default US) picks the one shown; a
+subscriber's `cache_extra.content_ratings` wins over TMDb's. TVDB isn't
+asked: TMDb covers every title we match and has more countries.
+
 ## Shared with the cache
 
 `pkg/titlematch` holds Normalize, Similarity, YearPenalty, the 0.80 close

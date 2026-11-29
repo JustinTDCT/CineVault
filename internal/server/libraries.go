@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,6 +152,8 @@ type BrowsePage struct {
 	More    bool                  `json:"more"`
 	Letters []catalog.LetterCount `json:"letters,omitempty"`
 	Total   int                   `json:"total"`
+	// Facets are what the library can be filtered by (first page only).
+	Facets *catalog.Facets `json:"facets,omitempty"`
 }
 
 // Most titles one browse page may ask for.
@@ -163,52 +167,117 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
-	from := strings.ToUpper(strings.TrimSpace(q.Get("from")))
-	if from != "" && from != "#" && (len(from) != 1 || from[0] < 'A' || from[0] > 'Z') {
-		writeError(w, http.StatusBadRequest, "from must be a letter A-Z or #")
+	q, msg := browseQuery(r.URL.Query())
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	offset, limit := 0, 60
-	if v := q.Get("offset"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 {
-			writeError(w, http.StatusBadRequest, "offset must be 0 or more")
-			return
-		}
-		offset = n
-	}
-	if v := q.Get("limit"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > maxBrowseLimit {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("limit must be 1 to %d", maxBrowseLimit))
-			return
-		}
-		limit = n
-	}
-	byArtist := catalog.GroupedByArtist(lib.MediaType)
-	titles, more, err := s.opt.Libraries.BrowseTitles(r.Context(), lib.ID, byArtist, from, offset, limit)
+	q.ByArtist = catalog.GroupedByArtist(lib.MediaType)
+	q.Region = s.ratingRegion()
+	q.Subscribed = s.opt.Cache != nil && s.opt.Cache.Subscribed()
+	titles, more, err := s.opt.Libraries.BrowseTitles(r.Context(), lib.ID, q)
 	if err != nil {
 		s.internalError(w, "browse titles", err)
 		return
 	}
-	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
+	if !q.Subscribed {
 		for i := range titles {
 			titles[i].Credits, titles[i].CacheExtra = nil, nil
 		}
 	}
 	page := BrowsePage{Titles: titles, More: more}
-	if offset == 0 {
-		if page.Letters, err = s.opt.Libraries.LibraryLetters(r.Context(), lib.ID, byArtist); err != nil {
+	if q.Offset == 0 {
+		letters, err := s.opt.Libraries.LibraryLetters(r.Context(), lib.ID, q)
+		if err != nil {
 			s.internalError(w, "count letters", err)
 			return
 		}
-		for _, l := range page.Letters {
+		for _, l := range letters {
 			page.Total += l.Count
 		}
+		if q.Sort == catalog.SortTitle {
+			page.Letters = letters // the A–Z picker only means something sorted by title
+		}
+		f, err := s.opt.Libraries.LibraryFacets(r.Context(), lib.ID, q.Region, q.Subscribed)
+		if err != nil {
+			s.internalError(w, "list filters", err)
+			return
+		}
+		page.Facets = &f
 	}
 	s.localTitles(page.Titles)
 	writeJSON(w, http.StatusOK, page)
+}
+
+// browseQuery reads a browse request's paging, order and filters; msg says
+// what's wrong with a bad one.
+//
+//	?from=B&offset=0&limit=60&sort=added&order=desc
+//	&genre=Action&genre=Drama&rating=R&rating=PG-13&year_from=1980&year_to=1999
+func browseQuery(v url.Values) (q catalog.BrowseQuery, msg string) {
+	q.Sort, q.Limit = catalog.SortTitle, 60
+	if s := v.Get("sort"); s != "" {
+		if !slices.Contains(catalog.BrowseSorts, s) {
+			return q, "sort must be one of " + strings.Join(catalog.BrowseSorts, ", ")
+		}
+		q.Sort = s
+	}
+	switch v.Get("order") {
+	case "", "asc":
+	case "desc":
+		q.Desc = true
+	default:
+		return q, "order must be asc or desc"
+	}
+	q.From = strings.ToUpper(strings.TrimSpace(v.Get("from")))
+	if q.From == "#" {
+		q.From = ""
+	}
+	if q.From != "" && (len(q.From) != 1 || q.From[0] < 'A' || q.From[0] > 'Z') {
+		return q, "from must be a letter A-Z or #"
+	}
+	if q.From != "" && q.Sort != catalog.SortTitle {
+		return q, "from only applies when sorting by title"
+	}
+	num := func(name string, min, max int, dst *int) string {
+		s := v.Get(name)
+		if s == "" {
+			return ""
+		}
+		n, err := strconv.Atoi(s)
+		if err != nil || n < min || n > max {
+			return fmt.Sprintf("%s must be %d to %d", name, min, max)
+		}
+		*dst = n
+		return ""
+	}
+	for _, m := range []string{
+		num("offset", 0, 1<<30, &q.Offset), num("limit", 1, maxBrowseLimit, &q.Limit),
+		num("year_from", 1800, 2200, &q.YearFrom), num("year_to", 1800, 2200, &q.YearTo),
+	} {
+		if m != "" {
+			return q, m
+		}
+	}
+	list := func(name string, dst *[]string) string {
+		for _, s := range v[name] {
+			if s = strings.TrimSpace(s); s == "" {
+				continue
+			}
+			if len(s) > 100 || len(*dst) >= 50 {
+				return name + ": too many or too long"
+			}
+			*dst = append(*dst, s)
+		}
+		return ""
+	}
+	if m := list("genre", &q.Genres); m != "" {
+		return q, m
+	}
+	if m := list("rating", &q.Ratings); m != "" {
+		return q, m
+	}
+	return q, ""
 }
 
 // titleEpisodes lists a show's seasons and episodes, including episodes the

@@ -61,6 +61,9 @@ func main() {
 // settingSources keeps the metadata source choices (Settings → General).
 const settingSources = "metadata.sources"
 
+// settingDisplay keeps the display choices: the rating region.
+const settingDisplay = "display"
+
 func run(log *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -283,6 +286,18 @@ func run(log *slog.Logger) error {
 	}
 	cancelSrc()
 	audibleOn.Store(sources.Audible)
+	var display atomic.Value
+	display.Store(server.Display{RatingRegion: server.DefaultRatingRegion})
+	{
+		var d server.Display
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if ok, err := database.Setting(c, settingDisplay, &d); err != nil {
+			log.Warn("load display settings", "error", err)
+		} else if ok && d.RatingRegion != "" {
+			display.Store(d)
+		}
+		cancel()
+	}
 	audibleFinder := match.AudibleFinder{A: &audible.Client{UserAgent: agent}, On: audibleOn.Load}
 	addLookup("book", match.Tiered{Tiers: []match.Finder{books, google}})
 	addLookup("audiobook", match.Tiered{Tiers: []match.Finder{audibleFinder, books, google}})
@@ -310,6 +325,16 @@ func run(log *slog.Logger) error {
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
 		EpisodeOrders:      episodeOrders,
+		Display: &server.DisplaySettings{
+			Get: func() server.Display { return display.Load().(server.Display) },
+			Set: func(ctx context.Context, d server.Display) error {
+				if err := database.SaveSetting(ctx, settingDisplay, d); err != nil {
+					return err
+				}
+				display.Store(d)
+				return nil
+			},
+		},
 		Sources: &server.SourceSettings{
 			Get: func() server.MetadataSources { return server.MetadataSources{Audible: audibleOn.Load()} },
 			Set: func(ctx context.Context, s server.MetadataSources) error {
