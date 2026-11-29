@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
+	"github.com/JustinTDCT/CineVault/internal/openlibrary"
 )
 
 func TestAlbumBaseName(t *testing.T) {
@@ -80,5 +81,32 @@ func TestBookMain(t *testing.T) {
 	}
 	if got := searchTitles("The Mad Mick, Book 6 - Ultraviolent"); len(got) != 2 || got[0] != "Ultraviolent" {
 		t.Errorf("search titles %q", got)
+	}
+}
+
+// Open Library files "The Oracle" as "Oracle": search without the article too.
+func TestSearchTitlesWithoutArticle(t *testing.T) {
+	for in, want := range map[string][]string{
+		"The Oracle: The Way of Dan Series, Book Four":      {"The Oracle", "Oracle", "The Oracle: The Way of Dan Series, Book Four"},
+		"The Mad Mick, Book 6 - Ultraviolent":               {"Ultraviolent", "The Mad Mick, Book 6 - Ultraviolent"},
+		"The Borrowed World, Book 10 - The Reset Roadhouse": {"The Reset Roadhouse", "Reset Roadhouse", "The Borrowed World, Book 10 - The Reset Roadhouse"},
+		"Dune":    {"Dune"},
+		"A Thing": {"A Thing", "Thing"},
+		"Athena":  {"Athena"},
+	} {
+		got := searchTitles(in)
+		if len(got) != len(want) {
+			t.Errorf("%q: %q, want %q", in, got, want)
+			continue
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%q: %q, want %q", in, got, want)
+			}
+		}
+	}
+	if _, ok := PickWork(LookupItem{Name: "The Path of Water: The Way of Dan Series, Book 2", Artist: "Franklin Horton"},
+		[]openlibrary.Work{{ID: "OL1W", Title: "Path of Water", Authors: []string{"Franklin Horton"}}}); !ok {
+		t.Error("Path of Water not picked")
 	}
 }

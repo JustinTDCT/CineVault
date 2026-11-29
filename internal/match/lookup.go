@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -171,14 +172,32 @@ func firstLast(s string) string {
 	return strings.TrimSpace(first) + " " + strings.TrimSpace(last)
 }
 
-// searchTitles are the titles to search a book by: its main title, before
-// a subtitle or a bracket, and then the whole name when they differ.
+// searchTitles are the titles to search a book by: its main title (before
+// a subtitle or bracket, or after the series), the same without a leading
+// article (Open Library files "The Oracle" as "Oracle"), and then the whole
+// name.
 func searchTitles(name string) []string {
-	main := bookMain(name)
-	if main == name {
-		return []string{name}
+	var out []string
+	add := func(t string) {
+		if t = strings.TrimSpace(t); t != "" && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
 	}
-	return []string{main, name}
+	main := bookMain(name)
+	add(main)
+	add(withoutArticle(main))
+	add(name)
+	return out
+}
+
+// withoutArticle drops a leading "The", "A" or "An".
+func withoutArticle(s string) string {
+	for _, a := range []string{"the ", "a ", "an "} {
+		if len(s) > len(a) && strings.EqualFold(s[:len(a)], a) {
+			return strings.TrimSpace(s[len(a):])
+		}
+	}
+	return s
 }
 
 // mainTitle is a book title without its subtitle: "Dune: Deluxe Edition"
