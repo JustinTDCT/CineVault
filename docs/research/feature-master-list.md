@@ -7,243 +7,247 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
+**CineVault (29 Nov 2026):** 15 done · 3 built, not yet tested on the server · 17 partial · 122 not started · 7 not planned. The last three columns track CineVault: what it has and what's left. To change them, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+
+**CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
+
 **Status key:** Yes · Paid (needs a subscription) · Partial · Plugin · In progress · Planned · Requested (open user request) · No · — (no evidence found either way, not necessarily missing).
 
 Vote counts come from different boards and aren't comparable across them: Plex's forum totals accumulate since 2012, Jellyfin's board was read live on 30 Sep 2026, and Emby figures are forum likes.
 
 ## Library & media types
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| LIB-01 | Movie and TV libraries with automatic season and episode grouping | Yes | Yes | Yes | — |  |
-| LIB-02 | Music library | Yes | Yes | Yes | — |  |
-| LIB-03 | Photo library | Yes | Yes | Yes | — |  |
-| LIB-04 | Home videos and other video libraries | Yes | Yes | Yes | — |  |
-| LIB-05 | Music videos | Yes | Yes | Yes | — |  |
-| LIB-06 | Books, comics and PDF reader | Requested | — | Yes | 3,182 (Plex) | Plex's #1 request since 2013. Jellyfin's web app includes book, comic and PDF readers. |
-| LIB-07 | Audiobooks as a full library type | Requested | Yes | In progress | 2,264 (Plex) | Jellyfin: 857 votes, in progress. |
-| LIB-08 | Podcasts | — | Paid | Requested | 563 (Jellyfin) |  |
-| LIB-09 | Internet radio stations **Gap** | Requested | Plugin | — | 284 (Plex) | Emby via the TuneIn plugin. |
-| LIB-10 | HEIC/HEIF photos **Gap** | Requested | — | — | 637 (Plex) |  |
-| LIB-11 | Multiple versions or cuts of one movie | Yes | Yes | Partial | 1,459 (Plex) | Implemented in Plex. Jellyfin: better handling across folders requested (265). |
-| LIB-12 | Missing and upcoming episodes shown in a series | — | Yes | In progress | 343 (Jellyfin) | Jellyfin's main branch adds a TMDb task that creates placeholder episodes. |
-| LIB-13 | Trailers and extras (behind the scenes, deleted scenes) | Yes | Yes | Yes | 585 (Jellyfin) | Jellyfin: online trailers plugin requested. Plex: TV series DVD extras requested (516). |
-| LIB-14 | CUE sheet support for albums **Gap** | — | — | Requested | 170 (Jellyfin) |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| LIB-01 | Movie and TV libraries with automatic season and episode grouping | Yes | Yes | Yes | — |  | **Done** | Movies and TV with seasons and episodes, matched to TMDb. | — |
+| LIB-02 | Music library | Yes | Yes | Yes | — |  | **Partial** | Albums matched to MusicBrainz, covers, album joining, a play queue. | Artist pages, playlists, shuffle and gapless playback (MUS rows). |
+| LIB-03 | Photo library | Yes | Yes | Yes | — |  | **Not started** | — | A photo library type: scan images, EXIF dates, albums by folder, a viewer. |
+| LIB-04 | Home videos and other video libraries | Yes | Yes | Yes | — |  | **Not started** | — | A home-video library type: files kept as they are, no matching, dates from the files. |
+| LIB-05 | Music videos | Yes | Yes | Yes | — |  | **Untested** | Matched to MusicBrainz recordings, MTV-style credits for subscribers. | Test on .60; check the duplicate music-video titles. |
+| LIB-06 | Books, comics and PDF reader | Requested | — | Yes | 3,182 (Plex) | Plex's #1 request since 2013. Jellyfin's web app includes book, comic and PDF readers. | **Partial** | EPUB, MOBI, AZW3 and FB2 reader, PDFs in the browser, CBZ comics. | Test comics on the server; CBR, CB7 and CBT need libarchive-tools installed. |
+| LIB-07 | Audiobooks as a full library type | Requested | Yes | In progress | 2,264 (Plex) | Jellyfin: 857 votes, in progress. | **Done** | Audiobooks with chapters, resume and speed; Open Library, Google Books, Audible. | Series pages (books in order). |
+| LIB-08 | Podcasts | — | Paid | Requested | 563 (Jellyfin) |  | **Not started** | — | Podcast feeds: subscribe by RSS, download new episodes. |
+| LIB-09 | Internet radio stations **Gap** | Requested | Plugin | — | 284 (Plex) | Emby via the TuneIn plugin. | **Not started** | — | Internet radio stations by stream URL. |
+| LIB-10 | HEIC/HEIF photos **Gap** | Requested | — | — | 637 (Plex) |  | **Not started** | — | Comes with the photo library (LIB-03): convert HEIC for browsers. |
+| LIB-11 | Multiple versions or cuts of one movie | Yes | Yes | Partial | 1,459 (Plex) | Implemented in Plex. Jellyfin: better handling across folders requested (265). | **Done** | Editions and versions per movie, from the Edition List; the cache knows cuts. | Pick the version per device (transcoding-devices spec). |
+| LIB-12 | Missing and upcoming episodes shown in a series | — | Yes | In progress | 343 (Jellyfin) | Jellyfin's main branch adds a TMDb task that creates placeholder episodes. | **Done** | Missing and upcoming episodes listed with each show. | A switch to hide missing episodes. |
+| LIB-13 | Trailers and extras (behind the scenes, deleted scenes) | Yes | Yes | Yes | 585 (Jellyfin) | Jellyfin: online trailers plugin requested. Plex: TV series DVD extras requested (516). | **Not started** | — | Local extras folders (Trailers, Behind The Scenes, Deleted Scenes) and online trailers. |
+| LIB-14 | CUE sheet support for albums **Gap** | — | — | Requested | 170 (Jellyfin) |  | **Not started** | — | Split one-file albums by their CUE sheet. |
 
 ## Metadata & organization
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| MET-01 | Automatic metadata and artwork (TMDb, TVDB, OMDb, MusicBrainz, AudioDB, Fanart.tv) | Yes | Yes | Yes | — |  |
-| MET-02 | Local NFO metadata (Kodi style) | No | Plugin | Yes | — |  |
-| MET-03 | Custom metadata provider framework | Yes | Plugin | Plugin | 705 (Plex) | Plex providers are standalone web services in any language. External provider IDs request implemented. |
-| MET-04 | Anime metadata sources **Gap** | — | Plugin | Plugin | — |  |
-| MET-05 | Collections (automatic and manual) | Yes | Yes | Yes | — |  |
-| MET-06 | Edit metadata, tags and artwork | Yes | Yes | Yes | — |  |
-| MET-07 | Bulk-edit metadata for many items | Yes | Requested | Requested | 186 (Jellyfin) | Emby: 93 likes. |
-| MET-08 | Add artwork by URL **Gap** | — | — | Requested | 252 (Jellyfin) |  |
-| MET-09 | Keep original title option **Gap** | — | — | Requested | 315 (Jellyfin) |  |
-| MET-10 | Metadata in multiple languages **Gap** | — | — | Requested | 212 (Jellyfin) |  |
-| MET-11 | Alternate episode orders (DVD, absolute) | Yes | Yes | Yes | — |  |
-| MET-12 | Flatten single-season shows | Yes | — | Requested | 170 (Jellyfin) | A second similar request has 160 votes. |
-| MET-13 | Hide shows or folders with no video files **Gap** | — | Requested | Planned | 190 (Jellyfin) |  |
-| MET-14 | Ignore rules for files and folders | Yes | Yes | Yes | — | Jellyfin 10.11 uses .gitignore-style rules; Plex uses .plexignore. |
-| MET-15 | Folder view for libraries | Yes | Yes | Requested | 438 (Jellyfin) |  |
-| MET-16 | Robust music tag organization (ID3 and similar) | Requested | Yes | Yes | 866 (Plex) |  |
-| MET-17 | Auto-organize downloaded files into the library **Gap** | No | Plugin | No | — |  |
-| MET-18 | Search across all libraries | Yes | Yes | Yes | — |  |
-| MET-19 | Search within one library **Gap** | — | Requested | — | 30 (Emby likes) | Emby's most-replied open request (130 replies). |
-| MET-20 | Search and filter by tag or genre **Gap** | — | — | Requested | 256 (Jellyfin) |  |
-| MET-21 | Filter by audio language **Gap** | — | — | Requested | 172 (Jellyfin) |  |
-| MET-22 | Continuous scrolling in library views (no pages) **Gap** | — | — | In progress | 1,178 (Jellyfin) |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| MET-01 | Automatic metadata and artwork (TMDb, TVDB, OMDb, MusicBrainz, AudioDB, Fanart.tv) | Yes | Yes | Yes | — |  | **Untested** | TMDb, TheTVDB, MusicBrainz, Open Library, Google Books, Audible, Comic Vine; the cache's combined record for subscribers. | Test on .60; Fanart.tv artwork for free servers; settle licences for a paid product. |
+| MET-02 | Local NFO metadata (Kodi style) | No | Plugin | Yes | — |  | **Partial** | IDs read from Kodi .nfo files for matching. | Read titles, plots, artwork and other fields from .nfo as well. |
+| MET-03 | Custom metadata provider framework | Yes | Plugin | Plugin | 705 (Plex) | Plex providers are standalone web services in any language. External provider IDs request implemented. | **Partial** | The CineVault Cache acts as one combined provider for subscribers. | A way to add other providers (plugins). |
+| MET-04 | Anime metadata sources **Gap** | — | Plugin | Plugin | — |  | **Not started** | — | AniDB or AniList for anime, with absolute episode numbers. |
+| MET-05 | Collections (automatic and manual) | Yes | Yes | Yes | — |  | **Partial** | TMDb's collection name shows above a movie's title. | Build the collections-and-viewing-orders spec: automatic and manual collections, their pages, viewing orders. |
+| MET-06 | Edit metadata, tags and artwork | Yes | Yes | Yes | — |  | **Done** | Edit details, lock fields or titles, choose, upload or link art, Fix Match. | Tags (none yet). |
+| MET-07 | Bulk-edit metadata for many items | Yes | Requested | Requested | 186 (Jellyfin) | Emby: 93 likes. | **Not started** | — | Select many titles (the new filters help) and edit or lock them together. |
+| MET-08 | Add artwork by URL **Gap** | — | — | Requested | 252 (Jellyfin) |  | **Done** | Art by URL, upload or choice from the sources. | — |
+| MET-09 | Keep original title option **Gap** | — | — | Requested | 315 (Jellyfin) |  | **Not started** | — | A setting to show original-language titles. |
+| MET-10 | Metadata in multiple languages **Gap** | — | — | Requested | 212 (Jellyfin) |  | **Not started** | — | A metadata language per library; ask TMDb in that language. |
+| MET-11 | Alternate episode orders (DVD, absolute) | Yes | Yes | Yes | — |  | **Untested** | TMDb episode groups and TheTVDB orders per show. | Test on .60. |
+| MET-12 | Flatten single-season shows | Yes | — | Requested | 170 (Jellyfin) | A second similar request has 160 votes. | **Partial** | A one-season show lists its episodes without a season picker. | Check it reads as flat everywhere (home rows, Continue). |
+| MET-13 | Hide shows or folders with no video files **Gap** | — | Requested | Planned | 190 (Jellyfin) |  | **Done** | Shows only exist when a scan finds their files. | — |
+| MET-14 | Ignore rules for files and folders | Yes | Yes | Yes | — | Jellyfin 10.11 uses .gitignore-style rules; Plex uses .plexignore. | **Not started** | — | Ignore files and folders (.cvignore or .plexignore, plus patterns per library). |
+| MET-15 | Folder view for libraries | Yes | Yes | Requested | 438 (Jellyfin) |  | **Not started** | — | Browse a library by its folders. |
+| MET-16 | Robust music tag organization (ID3 and similar) | Requested | Yes | Yes | 866 (Plex) |  | **Partial** | Picard's MusicBrainz IDs, original-year tags, disc folders, album joining. | AcoustID for untagged files; artist and album-artist handling. |
+| MET-17 | Auto-organize downloaded files into the library **Gap** | No | Plugin | No | — |  | **Not started** | — | Move and rename new downloads into the library (or leave this to Sonarr and Radarr). |
+| MET-18 | Search across all libraries | Yes | Yes | Yes | — |  | **Not started** | — | A search box across all libraries. |
+| MET-19 | Search within one library **Gap** | — | Requested | — | 30 (Emby likes) | Emby's most-replied open request (130 replies). | **Not started** | — | Search inside a library, alongside the new filters. |
+| MET-20 | Search and filter by tag or genre **Gap** | — | — | Requested | 256 (Jellyfin) |  | **Partial** | Filter a library by genre, age rating and years (29 Nov). | Tags, and search by genre across libraries. |
+| MET-21 | Filter by audio language **Gap** | — | — | Requested | 172 (Jellyfin) |  | **Not started** | — | Filter by audio language (track languages are read already). |
+| MET-22 | Continuous scrolling in library views (no pages) **Gap** | — | — | In progress | 1,178 (Jellyfin) |  | **Done** | Library pages load more as you scroll, with an A–Z bar. | — |
 
 ## Playback & streaming
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| PLY-01 | Direct play and on-the-fly transcoding | Yes | Yes | Yes | — |  |
-| PLY-02 | Hardware-accelerated transcoding | Paid | Paid | Yes | — | Jellyfin supports NVENC, QSV, VAAPI, AMF, VideoToolbox, V4L2 and RKMPP. Emby is free on Shield and WD NAS. |
-| PLY-03 | AMD hardware encoding | Requested | — | Yes | 848 (Plex) |  |
-| PLY-04 | HDR tone mapping | Paid | Paid | Yes | — |  |
-| PLY-05 | AV1 support | Yes | — | Yes | 534 (Plex) | Implemented in Plex. |
-| PLY-06 | HEVC (H.265) transcoding output | Requested | Yes | Yes | 247 (Plex) |  |
-| PLY-07 | Pre-transcoded or optimized versions | Yes | Paid | Requested | 979 (Jellyfin) |  |
-| PLY-08 | Automatic hardware transcoding self-test **Gap** | — | — | Planned | 423 (Jellyfin) |  |
-| PLY-09 | Default remote streaming to maximum quality **Gap** | Requested | — | — | 1,289 (Plex) |  |
-| PLY-10 | Faster remote streaming over parallel connections **Gap** | Requested | — | Planned | 231 (Jellyfin) | Plex: 208 votes. |
-| PLY-11 | Buffer the main movie during pre-roll **Gap** | Requested | — | — | 589 (Plex) |  |
-| PLY-12 | Pre-buffer the next episode **Gap** | — | — | Requested | 222 (Jellyfin) |  |
-| PLY-13 | Identify Dolby Atmos, DTS:X and DTS-HD MA correctly **Gap** | Requested | — | — | 701 (Plex) |  |
-| PLY-14 | Playback stats overlay (stats for nerds) **Gap** | — | — | Planned | 219 (Jellyfin) | Requested for the Android TV app. |
-| PLY-15 | Playback speed control | Yes | Yes | Yes | 1,298 (Plex) | Implemented in Plex. |
-| PLY-16 | Skip intro, credits, recap, previews and commercials | Paid | Paid | Yes | 271 (Plex) | Jellyfin segment types: Intro, Outro, Recap, Preview, Commercial. Plex: always-on auto-skip requested. |
-| PLY-17 | Seek-bar preview thumbnails | Yes | Yes | Yes | — |  |
-| PLY-18 | Cinema mode (trailers and pre-rolls before a movie) | Yes | Paid | Plugin | — |  |
-| PLY-19 | “Are you still watching?” prompt | Yes | — | Yes | — |  |
-| PLY-20 | Autoplay next episode | Yes | Yes | Yes | — |  |
-| PLY-21 | Casting to Chromecast | Yes | Yes | Yes | — |  |
-| PLY-22 | DLNA | Yes | Yes | Plugin | — |  |
-| PLY-23 | Watch together (synced remote viewing) | Partial | Requested | Yes | 2,875 (Plex) | Plex removed it from native apps in 2025 (web only now). Jellyfin SyncPlay: invite link (266) and cross-account viewing (164) requested. |
-| PLY-24 | Audio normalization (volume leveling) | Yes | — | Yes | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| PLY-01 | Direct play and on-the-fly transcoding | Yes | Yes | Yes | — |  | **Done** | Direct play, or conversion to HLS throttled 3 minutes ahead. | — |
+| PLY-02 | Hardware-accelerated transcoding | Paid | Paid | Yes | — | Jellyfin supports NVENC, QSV, VAAPI, AMF, VideoToolbox, V4L2 and RKMPP. Emby is free on Shield and WD NAS. | **Partial** | NVIDIA (NVENC). | Intel QSV and VA-API; a transcoding section in Settings. |
+| PLY-03 | AMD hardware encoding | Requested | — | Yes | 848 (Plex) |  | **Not started** | — | AMD through VA-API (Linux) and AMF. |
+| PLY-04 | HDR tone mapping | Paid | Paid | Yes | — |  | **Not started** | — | Tone-map HDR to SDR when converting for SDR screens. |
+| PLY-05 | AV1 support | Yes | — | Yes | 534 (Plex) | Implemented in Plex. | **Partial** | AV1 plays directly where the browser supports it. | Convert AV1 for browsers that can't play it; test. |
+| PLY-06 | HEVC (H.265) transcoding output | Requested | Yes | Yes | 247 (Plex) |  | **Not started** | — | Convert to HEVC where the device plays it (transcoding-devices spec). |
+| PLY-07 | Pre-transcoded or optimized versions | Yes | Paid | Requested | 979 (Jellyfin) |  | **Not started** | — | Make smaller copies ahead of time. |
+| PLY-08 | Automatic hardware transcoding self-test **Gap** | — | — | Planned | 423 (Jellyfin) |  | **Not started** | — | Test each GPU encoder at startup and show the result in Settings → Playback. |
+| PLY-09 | Default remote streaming to maximum quality **Gap** | Requested | — | — | 1,289 (Plex) |  | **Not started** | — | Comes with remote access (REM-01). |
+| PLY-10 | Faster remote streaming over parallel connections **Gap** | Requested | — | Planned | 231 (Jellyfin) | Plex: 208 votes. | **Not started** | — | Comes with remote access (REM-01). |
+| PLY-11 | Buffer the main movie during pre-roll **Gap** | Requested | — | — | 589 (Plex) |  | **Not started** | — | Comes with cinema mode (PLY-18). |
+| PLY-12 | Pre-buffer the next episode **Gap** | — | — | Requested | 222 (Jellyfin) |  | **Not started** | — | Start the next episode's stream before this one ends. |
+| PLY-13 | Identify Dolby Atmos, DTS:X and DTS-HD MA correctly **Gap** | Requested | — | — | 701 (Plex) |  | **Done** | Files label Atmos, DTS:X, DTS-HD MA and TrueHD correctly. | — |
+| PLY-14 | Playback stats overlay (stats for nerds) **Gap** | — | — | Planned | 219 (Jellyfin) | Requested for the Android TV app. | **Not started** | — | A stats overlay in the player: direct or converted, bitrate, codecs, buffer. |
+| PLY-15 | Playback speed control | Yes | Yes | Yes | 1,298 (Plex) | Implemented in Plex. | **Partial** | Speed control for audiobooks. | Speed control in the video player. |
+| PLY-16 | Skip intro, credits, recap, previews and commercials | Paid | Paid | Yes | 271 (Plex) | Jellyfin segment types: Intro, Outro, Recap, Preview, Commercial. Plex: always-on auto-skip requested. | **Not started** | — | Detect intros and credits (audio fingerprints or chapters) and offer Skip. |
+| PLY-17 | Seek-bar preview thumbnails | Yes | Yes | Yes | — |  | **Not started** | — | Seek-bar preview images (trickplay). |
+| PLY-18 | Cinema mode (trailers and pre-rolls before a movie) | Yes | Paid | Plugin | — |  | **Not started** | — | Trailers and pre-roll before a movie. |
+| PLY-19 | “Are you still watching?” prompt | Yes | — | Yes | — |  | **Not started** | — | Ask after several episodes in a row. |
+| PLY-20 | Autoplay next episode | Yes | Yes | Yes | — |  | **Done** | The next episode plays when one ends. | A countdown with Cancel. |
+| PLY-21 | Casting to Chromecast | Yes | Yes | Yes | — |  | **Not started** | — | Chromecast from the web app. |
+| PLY-22 | DLNA | Yes | Yes | Plugin | — |  | **Not started** | — | A DLNA server. |
+| PLY-23 | Watch together (synced remote viewing) | Partial | Requested | Yes | 2,875 (Plex) | Plex removed it from native apps in 2025 (web only now). Jellyfin SyncPlay: invite link (266) and cross-account viewing (164) requested. | **Not started** | — | Watch together, synced (needs accounts first). |
+| PLY-24 | Audio normalization (volume leveling) | Yes | — | Yes | — |  | **Not started** | — | ReplayGain or loudness levelling for music. |
 
 ## Subtitles & tracks
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| SUB-01 | Embedded and external subtitles with styling | Yes | Yes | Yes | — |  |
-| SUB-02 | Download subtitles from online sources | Yes | Paid | Plugin | — |  |
-| SUB-03 | Automatic subtitle sync **Gap** | Requested | — | — | 687 (Plex) |  |
-| SUB-04 | Subtitle timing offset | Yes | Yes | Partial | 179 (Jellyfin) | Missing on Android TV. |
-| SUB-05 | Per-series subtitle and audio preferences | Yes | — | — | 701 (Plex) | Implemented in Plex. |
-| SUB-06 | Better subtitle appearance options **Gap** | — | — | Requested | 188 (Jellyfin) |  |
-| SUB-07 | Readable names for audio and subtitle tracks **Gap** | Requested | — | — | 421 (Plex) |  |
-| SUB-08 | Profanity filter **Gap** | — | — | Requested | — | Open request on Jellyfin's board. |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| SUB-01 | Embedded and external subtitles with styling | Yes | Yes | Yes | — |  | **Not started** | — | Embedded and external (.srt, .ass) subtitles, chosen in the player, burned in when converting. Next on the plan. |
+| SUB-02 | Download subtitles from online sources | Yes | Paid | Plugin | — |  | **Not started** | — | Download subtitles (OpenSubtitles). |
+| SUB-03 | Automatic subtitle sync **Gap** | Requested | — | — | 687 (Plex) |  | **Not started** | — | Sync subtitles to the audio automatically. |
+| SUB-04 | Subtitle timing offset | Yes | Yes | Partial | 179 (Jellyfin) | Missing on Android TV. | **Not started** | — | A timing offset in the player. |
+| SUB-05 | Per-series subtitle and audio preferences | Yes | — | — | 701 (Plex) | Implemented in Plex. | **Not started** | — | Remember subtitle and audio choices per show (needs accounts). |
+| SUB-06 | Better subtitle appearance options **Gap** | — | — | Requested | 188 (Jellyfin) |  | **Not started** | — | Size, colour and background settings. |
+| SUB-07 | Readable names for audio and subtitle tracks **Gap** | Requested | — | — | 421 (Plex) |  | **Not started** | — | Readable track names ("English · SDH", "Commentary"). |
+| SUB-08 | Profanity filter **Gap** | — | — | Requested | — | Open request on Jellyfin's board. | **Not started** | — | Mute words using the subtitles. |
 
 ## Music
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| MUS-01 | Instant mix and artist radio | Yes | Yes | Yes | — |  |
-| MUS-02 | Smart (rule-based) playlists | Yes | Requested | Planned | 588 (Jellyfin) | Also on Emby's tracked list. |
-| MUS-03 | Better and shareable playlists **Gap** | Requested | — | — | 1,425 (Plex) |  |
-| MUS-04 | Import playlists (M3U) **Gap** | — | Requested | — | — | On Emby's tracked list. |
-| MUS-05 | Gapless playback | Yes | Requested | Requested | 647 (Jellyfin) |  |
-| MUS-06 | Lyrics (synced display and editor) | Paid | Paid | Yes | 189 (Plex) | Plex: always-visible lyrics requested. |
-| MUS-07 | Sound-alike recommendations (sonic analysis) | Paid | — | Partial | — | Jellyfin uses ListenBrainz similar artists. |
-| MUS-08 | Music visualizer **Gap** | — | Requested | — | — |  |
-| MUS-09 | Lossless (FLAC) playback on Android **Gap** | — | — | Requested | 210 (Jellyfin) |  |
-| MUS-10 | Dedicated music app | Yes | — | — | — | Plexamp. Third-party music clients exist for Jellyfin. |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| MUS-01 | Instant mix and artist radio | Yes | Yes | Yes | — |  | **Not started** | — | Instant mix and artist radio from genres and MusicBrainz tags. |
+| MUS-02 | Smart (rule-based) playlists | Yes | Requested | Planned | 588 (Jellyfin) | Also on Emby's tracked list. | **Not started** | — | Rule-based playlists. |
+| MUS-03 | Better and shareable playlists **Gap** | Requested | — | — | 1,425 (Plex) |  | **Not started** | — | Playlists, shareable between users. |
+| MUS-04 | Import playlists (M3U) **Gap** | — | Requested | — | — | On Emby's tracked list. | **Not started** | — | Import M3U playlists. |
+| MUS-05 | Gapless playback | Yes | Requested | Requested | 647 (Jellyfin) |  | **Not started** | A play queue for albums and audiobooks. | Gapless playback between tracks. |
+| MUS-06 | Lyrics (synced display and editor) | Paid | Paid | Yes | 189 (Plex) | Plex: always-visible lyrics requested. | **Not started** | — | Lyrics from .lrc files and tags, shown in sync. |
+| MUS-07 | Sound-alike recommendations (sonic analysis) | Paid | — | Partial | — | Jellyfin uses ListenBrainz similar artists. | **Not started** | — | Sound-alike recommendations (audio analysis). |
+| MUS-08 | Music visualizer **Gap** | — | Requested | — | — |  | **Not started** | — | A visualizer in the music player. |
+| MUS-09 | Lossless (FLAC) playback on Android **Gap** | — | — | Requested | 210 (Jellyfin) |  | **Not planned** | — | Comes with mobile apps (APP-03). |
+| MUS-10 | Dedicated music app | Yes | — | — | — | Plexamp. Third-party music clients exist for Jellyfin. | **Not started** | — | A music-only app or view. |
 
 ## Accounts & security
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  |
-| USR-02 | Quick profile switching | Yes | Yes | In progress | 154 (Jellyfin) |  |
-| USR-03 | User groups **Gap** | — | Requested | Requested | 202 (Jellyfin) |  |
-| USR-04 | Single sign-on (OIDC / OAuth) **Gap** | Partial | Requested | Planned | 1,191 (Jellyfin) | Centralized login is Emby's top tracked server request. |
-| USR-05 | LDAP | No | Paid | Plugin | — |  |
-| USR-06 | Two-factor authentication | Yes | Requested | Planned | 1,653 (Plex) | Implemented in Plex. Jellyfin 1,103 votes; Emby's most active thread (459 replies). |
-| USR-07 | Sign in on a TV with a code or QR | Yes | — | Yes | 225 (Jellyfin) | Jellyfin Quick Connect exists; QR code is planned. |
-| USR-08 | Self-service sign-up or invite page | Yes | — | Requested | 227 (Jellyfin) |  |
-| USR-09 | Per-user interface language **Gap** | — | — | Requested | 219 (Jellyfin) |  |
-| USR-10 | Works without a cloud account | No | Partial | Yes | — |  |
-| USR-11 | No tracking or telemetry | No | — | Yes | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  | **Not started** | — | User accounts and sign-in; libraries per user; parental controls by age rating (ratings are stored since 29 Nov). Needed before remote access. |
+| USR-02 | Quick profile switching | Yes | Yes | In progress | 154 (Jellyfin) |  | **Not started** | — | Profiles to switch between, with PINs. |
+| USR-03 | User groups **Gap** | — | Requested | Requested | 202 (Jellyfin) |  | **Not started** | — | User groups. |
+| USR-04 | Single sign-on (OIDC / OAuth) **Gap** | Partial | Requested | Planned | 1,191 (Jellyfin) | Centralized login is Emby's top tracked server request. | **Not started** | — | OIDC sign-in. |
+| USR-05 | LDAP | No | Paid | Plugin | — |  | **Not started** | — | LDAP. |
+| USR-06 | Two-factor authentication | Yes | Requested | Planned | 1,653 (Plex) | Implemented in Plex. Jellyfin 1,103 votes; Emby's most active thread (459 replies). | **Not started** | — | Two-factor sign-in. |
+| USR-07 | Sign in on a TV with a code or QR | Yes | — | Yes | 225 (Jellyfin) | Jellyfin Quick Connect exists; QR code is planned. | **Not started** | — | Sign in on a TV with a code or QR. |
+| USR-08 | Self-service sign-up or invite page | Yes | — | Requested | 227 (Jellyfin) |  | **Not started** | — | Invite links. |
+| USR-09 | Per-user interface language **Gap** | — | — | Requested | 219 (Jellyfin) |  | **Not started** | — | Interface languages (the app is English only). |
+| USR-10 | Works without a cloud account | No | Partial | Yes | — |  | **Done** | No account needed; the cache is optional and can be turned off. | — |
+| USR-11 | No tracking or telemetry | No | — | Yes | — |  | **Done** | No telemetry; the cache never logs who asked for what (spec §9). | — |
 
 ## Home screen & personal tracking
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| HOM-01 | Continue Watching and Next Up rows | Yes | Yes | Yes | — |  |
-| HOM-02 | Remove an item from Continue Watching | Yes | Yes | Planned | 1,724 (Jellyfin) |  |
-| HOM-03 | Merge Next Up and Continue Watching **Gap** | — | — | Requested | 202 (Jellyfin) |  |
-| HOM-04 | Include playlists and collections in Next Up **Gap** | — | Requested | — | 44 (Emby likes) |  |
-| HOM-05 | Customizable home screen sections | Yes | Yes | Planned | 169 (Jellyfin) |  |
-| HOM-06 | Watchlist | Yes | Requested | Planned | 1,293 (Jellyfin) |  |
-| HOM-07 | Watch history | Yes | — | Planned | 830 (Jellyfin) |  |
-| HOM-08 | Personal ratings | Yes | — | Planned | 453 (Jellyfin) |  |
-| HOM-09 | IMDb and Rotten Tomatoes ratings on posters | Yes | — | Requested | 196 (Jellyfin) |  |
-| HOM-10 | Hide a title from your own view **Gap** | — | — | Requested | — | Open request on Jellyfin's board. |
-| HOM-11 | Favorites and played/unplayed marks | Yes | Yes | Yes | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| HOM-01 | Continue Watching and Next Up rows | Yes | Yes | Yes | — |  | **Partial** | Spotlight, Continue across every kind of title, Recently added. | Load only what the rows need (Home loads every title today); a Next Up row. |
+| HOM-02 | Remove an item from Continue Watching | Yes | Yes | Planned | 1,724 (Jellyfin) |  | **Not started** | — | Remove a title from Continue. |
+| HOM-03 | Merge Next Up and Continue Watching **Gap** | — | — | Requested | 202 (Jellyfin) |  | **Not started** | — | Continue already includes the next episode; decide when Next Up is built. |
+| HOM-04 | Include playlists and collections in Next Up **Gap** | — | Requested | — | 44 (Emby likes) |  | **Not started** | — | Comes with collections and playlists. |
+| HOM-05 | Customizable home screen sections | Yes | Yes | Planned | 169 (Jellyfin) |  | **Not started** | — | Choose, order and hide Home rows. |
+| HOM-06 | Watchlist | Yes | Requested | Planned | 1,293 (Jellyfin) |  | **Not started** | — | A watchlist (needs accounts). |
+| HOM-07 | Watch history | Yes | — | Planned | 830 (Jellyfin) |  | **Not started** | Where playback stopped is saved. | A watch history page. |
+| HOM-08 | Personal ratings | Yes | — | Planned | 453 (Jellyfin) |  | **Not started** | — | Your own star ratings. |
+| HOM-09 | IMDb and Rotten Tomatoes ratings on posters | Yes | — | Requested | 196 (Jellyfin) |  | **Done** | Poster overlays: TMDb rating, IMDb, Rotten Tomatoes and more for subscribers, and age ratings. | — |
+| HOM-10 | Hide a title from your own view **Gap** | — | — | Requested | — | Open request on Jellyfin's board. | **Not started** | — | Hide a title just for you. |
+| HOM-11 | Favorites and played/unplayed marks | Yes | Yes | Yes | — |  | **Not started** | — | Mark as watched or unwatched, and favourites. |
 
 ## Social & discovery
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| SOC-01 | Shareable, importable lists | Yes | — | — | — | Plex, 2026. |
-| SOC-02 | Public discussions on titles with spoiler tags | Yes | — | — | — | Plex, June 2026. |
-| SOC-03 | Predicted enjoyment score | Yes | — | — | — | Plex Match Score, 2026. |
-| SOC-04 | Recommend a title to another user | Yes | Requested | — | — |  |
-| SOC-05 | Discover content across streaming services | Yes | No | No | 1,000 (Plex) | The votes were for a way to turn it off (now implemented). |
-| SOC-06 | Trakt sync **Gap** | Requested | Plugin | Plugin | 327 (Plex) |  |
-| SOC-07 | Last.fm and ListenBrainz scrobbling | Yes | Plugin | Plugin | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| SOC-01 | Shareable, importable lists | Yes | — | — | — | Plex, 2026. | **Not started** | — | Shareable lists. |
+| SOC-02 | Public discussions on titles with spoiler tags | Yes | — | — | — | Plex, June 2026. | **Not planned** | — | Not planned. |
+| SOC-03 | Predicted enjoyment score | Yes | — | — | — | Plex Match Score, 2026. | **Not started** | — | Predicted enjoyment from your ratings. |
+| SOC-04 | Recommend a title to another user | Yes | Requested | — | — |  | **Not started** | — | Recommend a title to another user (needs accounts). |
+| SOC-05 | Discover content across streaming services | Yes | No | No | 1,000 (Plex) | The votes were for a way to turn it off (now implemented). | **Not planned** | — | Not planned. |
+| SOC-06 | Trakt sync **Gap** | Requested | Plugin | Plugin | 327 (Plex) |  | **Not started** | — | Trakt sync (the cache already holds a Trakt key for ratings). |
+| SOC-07 | Last.fm and ListenBrainz scrobbling | Yes | Plugin | Plugin | — |  | **Not started** | — | Last.fm and ListenBrainz scrobbling. |
 
 ## Remote access & sharing
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| REM-01 | Remote streaming | Paid | Yes | Yes | — | Plex needs Plex Pass or Remote Watch Pass. Jellyfin needs manual setup since 10.11 removed auto port forwarding. |
-| REM-02 | Remote access without port forwarding (relay) | Yes | — | No | — |  |
-| REM-03 | Automatic server discovery on the home network | Yes | Yes | Partial | — |  |
-| REM-04 | Share libraries with friends and family | Yes | Yes | Yes | — |  |
-| REM-05 | Temporary share links for a file **Gap** | Requested | — | Requested | 579 (Jellyfin) | Plex: share link for people without accounts (331). |
-| REM-06 | Several servers in one app | Yes | Yes | Requested | 177 (Jellyfin) |  |
-| REM-07 | Merge or federate libraries from several servers **Gap** | — | Requested | Requested | — | Open requests on Jellyfin's and Emby's boards. |
-| REM-08 | Bandwidth limits per user | Yes | Yes | Yes | — |  |
-| REM-09 | IPv6 remote access **Gap** | Requested | — | — | 549 (Plex) |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| REM-01 | Remote streaming | Paid | Yes | Yes | — | Plex needs Plex Pass or Remote Watch Pass. Jellyfin needs manual setup since 10.11 removed auto port forwarding. | **Not started** | Works over the LAN. | Remote access, after accounts (USR-01) and HTTPS. |
+| REM-02 | Remote access without port forwarding (relay) | Yes | — | No | — |  | **Not started** | — | A relay for servers without port forwarding. |
+| REM-03 | Automatic server discovery on the home network | Yes | Yes | Partial | — |  | **Not started** | — | Find the server on the home network. |
+| REM-04 | Share libraries with friends and family | Yes | Yes | Yes | — |  | **Not started** | — | Share libraries with other users (needs accounts). |
+| REM-05 | Temporary share links for a file **Gap** | Requested | — | Requested | 579 (Jellyfin) | Plex: share link for people without accounts (331). | **Not started** | — | Expiring share links for one file. |
+| REM-06 | Several servers in one app | Yes | Yes | Requested | 177 (Jellyfin) |  | **Not started** | — | Comes with the apps. |
+| REM-07 | Merge or federate libraries from several servers **Gap** | — | Requested | Requested | — | Open requests on Jellyfin's and Emby's boards. | **Not started** | — | Merge libraries from several servers. |
+| REM-08 | Bandwidth limits per user | Yes | Yes | Yes | — |  | **Not started** | — | Bandwidth limits per user. |
+| REM-09 | IPv6 remote access **Gap** | Requested | — | — | 549 (Plex) |  | **Not started** | — | IPv6 remote access. |
 
 ## Offline & downloads
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| OFF-01 | Download to phones and tablets | Paid | Paid | In progress | 1,820 (Jellyfin) | Jellyfin's #1 request (Android offline mode). |
-| OFF-02 | Offline sync that keeps downloads up to date | Paid | Paid | Planned | 816 (Jellyfin) |  |
-| OFF-03 | Download smaller transcoded copies | Paid | Paid | Planned | 517 (Jellyfin) |  |
-| OFF-04 | Batch downloads (whole season or album) | Yes | Paid | In progress | 219 (Jellyfin) |  |
-| OFF-05 | Downloads on desktop apps | Yes | Paid | — | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| OFF-01 | Download to phones and tablets | Paid | Paid | In progress | 1,820 (Jellyfin) | Jellyfin's #1 request (Android offline mode). | **Partial** | The original file can be downloaded in the browser. | Downloads in the apps. |
+| OFF-02 | Offline sync that keeps downloads up to date | Paid | Paid | Planned | 816 (Jellyfin) |  | **Not started** | — | Keep downloads up to date. |
+| OFF-03 | Download smaller transcoded copies | Paid | Paid | Planned | 517 (Jellyfin) |  | **Not started** | — | Download smaller converted copies. |
+| OFF-04 | Batch downloads (whole season or album) | Yes | Paid | In progress | 219 (Jellyfin) |  | **Not started** | — | Download a whole season or album. |
+| OFF-05 | Downloads on desktop apps | Yes | Paid | — | — |  | **Not started** | — | Downloads in desktop apps. |
 
 ## Live TV & DVR
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| LTV-01 | HDHomeRun tuners | Paid | Paid | Yes | — |  |
-| LTV-02 | M3U IPTV playlists | No | Paid | Yes | — |  |
-| LTV-03 | Program guide (XMLTV, Schedules Direct, built-in) | Paid | Paid | Yes | — | Emby includes free guide data for the US, Canada and UK. |
-| LTV-04 | DVR recording and series rules | Paid | Paid | Yes | — |  |
-| LTV-05 | Multiple guide sources for multiple tuners | Requested | — | Yes | 611 (Plex) |  |
-| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). |
-| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  |
-| LTV-08 | Skip commercials in recordings | Paid | — | Partial | — |  |
-| LTV-09 | Tvheadend and Vu+ backends **Gap** | No | Plugin | Plugin | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| LTV-01 | HDHomeRun tuners | Paid | Paid | Yes | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-02 | M3U IPTV playlists | No | Paid | Yes | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-03 | Program guide (XMLTV, Schedules Direct, built-in) | Paid | Paid | Yes | — | Emby includes free guide data for the US, Canada and UK. | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-04 | DVR recording and series rules | Paid | Paid | Yes | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-05 | Multiple guide sources for multiple tuners | Requested | — | Yes | 611 (Plex) |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-08 | Skip commercials in recordings | Paid | — | Partial | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-09 | Tvheadend and Vu+ backends **Gap** | No | Plugin | Plugin | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 
 ## Apps & devices
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| APP-01 | Web app | Yes | Yes | Yes | — |  |
-| APP-02 | Windows, macOS and Linux apps | Yes | Paid | Yes | — | Emby's free desktop playback stops after one minute. |
-| APP-03 | iOS and Android apps | Yes | Paid | Yes | — | Emby needs an app unlock or Premiere for full playback. |
-| APP-04 | Android TV and Fire TV | Yes | Yes | Yes | — |  |
-| APP-05 | Apple TV | Yes | Yes | In progress | 462 (Jellyfin) | Third-party options (Swiftfin, Infuse) exist today. |
-| APP-06 | Roku | Yes | Yes | Yes | — |  |
-| APP-07 | Samsung and LG smart TVs | Yes | Yes | In progress | 253 (Jellyfin) |  |
-| APP-08 | Hisense VIDAA TVs **Gap** | — | — | Requested | 453 (Jellyfin) |  |
-| APP-09 | Xbox and PlayStation | Yes | Paid | — | — |  |
-| APP-10 | CarPlay and Android Auto | Partial | Paid | — | — |  |
-| APP-11 | Apple Watch | — | Paid | — | 182 (Plex) |  |
-| APP-12 | VR headsets and 360° video **Gap** | — | — | Requested | 167 (Jellyfin) |  |
-| APP-13 | Kodi add-on **Gap** | Plugin | Plugin | Plugin | — |  |
-| APP-14 | Camera upload from phones | Paid | Paid | No | — |  |
-| APP-15 | Voice assistants (Google, Alexa) | Partial | Paid | Requested | 2,461 (Plex) | Google Home is Plex's #3 request; Jellyfin 243. |
-| APP-16 | Remote-friendly TV navigation with a pinned-library sidebar **Gap** | Partial | — | — | — | Plex users demanded the sidebar back after the 2025–26 redesign. |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| APP-01 | Web app | Yes | Yes | Yes | — |  | **Done** | The web app, with players for video, music, audiobooks, books and comics. | — |
+| APP-02 | Windows, macOS and Linux apps | Yes | Paid | Yes | — | Emby's free desktop playback stops after one minute. | **Not started** | — | Desktop apps. |
+| APP-03 | iOS and Android apps | Yes | Paid | Yes | — | Emby needs an app unlock or Premiere for full playback. | **Not started** | — | iOS and Android apps. |
+| APP-04 | Android TV and Fire TV | Yes | Yes | Yes | — |  | **Not started** | — | Android TV and Fire TV. |
+| APP-05 | Apple TV | Yes | Yes | In progress | 462 (Jellyfin) | Third-party options (Swiftfin, Infuse) exist today. | **Not started** | — | Apple TV. |
+| APP-06 | Roku | Yes | Yes | Yes | — |  | **Not started** | — | Roku. |
+| APP-07 | Samsung and LG smart TVs | Yes | Yes | In progress | 253 (Jellyfin) |  | **Not started** | — | Samsung and LG TVs. |
+| APP-08 | Hisense VIDAA TVs **Gap** | — | — | Requested | 453 (Jellyfin) |  | **Not started** | — | Hisense VIDAA. |
+| APP-09 | Xbox and PlayStation | Yes | Paid | — | — |  | **Not started** | — | Xbox and PlayStation. |
+| APP-10 | CarPlay and Android Auto | Partial | Paid | — | — |  | **Not started** | — | CarPlay and Android Auto. |
+| APP-11 | Apple Watch | — | Paid | — | 182 (Plex) |  | **Not planned** | — | Not planned. |
+| APP-12 | VR headsets and 360° video **Gap** | — | — | Requested | 167 (Jellyfin) |  | **Not planned** | — | Not planned. |
+| APP-13 | Kodi add-on **Gap** | Plugin | Plugin | Plugin | — |  | **Not started** | — | A Kodi add-on. |
+| APP-14 | Camera upload from phones | Paid | Paid | No | — |  | **Not started** | — | Comes with photos (LIB-03) and mobile apps. |
+| APP-15 | Voice assistants (Google, Alexa) | Partial | Paid | Requested | 2,461 (Plex) | Google Home is Plex's #3 request; Jellyfin 243. | **Not started** | — | Voice assistants. |
+| APP-16 | Remote-friendly TV navigation with a pinned-library sidebar **Gap** | Partial | — | — | — | Plex users demanded the sidebar back after the 2025–26 redesign. | **Not started** | — | Remote-friendly navigation for a TV app. |
 
 ## Server & admin
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| ADM-01 | Admin dashboard: sessions, activity, logs, devices, API keys | Yes | Yes | Yes | — |  |
-| ADM-02 | Stop another user's stream | Yes | Yes | Requested | 402 (Jellyfin) |  |
-| ADM-03 | Send messages to users' screens | Requested | Yes | Yes | 1,205 (Plex) |  |
-| ADM-04 | Limit concurrent streams | — | Paid | Yes | — |  |
-| ADM-05 | Server-wide default settings for users **Gap** | — | — | Requested | 258 (Jellyfin) |  |
-| ADM-06 | Let non-admins refresh metadata **Gap** | — | Requested | — | — |  |
-| ADM-07 | Scheduled maintenance tasks | Yes | Yes | Yes | — |  |
-| ADM-08 | Backup and restore | Partial | Paid | Yes | — | Jellyfin 10.11 lets you pick database, metadata, trickplay and subtitles. |
-| ADM-09 | Choice of database (MySQL, PostgreSQL) **Gap** | No | Requested | In progress | 663 (Jellyfin) |  |
-| ADM-10 | Usage statistics and reports **Gap** | Partial | Plugin | Plugin | — | Plex users rely on Tautulli. |
-| ADM-11 | Custom branding and splash screen | — | — | Yes | — |  |
-| ADM-12 | Storage checks and startup status screen | — | — | Yes | — |  |
-| ADM-13 | Keep the computer awake while streaming or recording **Gap** | — | — | Requested | 222 (Plex) | Plex: sleep/wake around DVR recordings. Jellyfin: inhibit idle while streaming. |
-| ADM-14 | Plugin system with a catalog | Partial | Yes | Yes | — | Plex removed plugins in 2018 and now allows only metadata providers. |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| ADM-01 | Admin dashboard: sessions, activity, logs, devices, API keys | Yes | Yes | Yes | — |  | **Partial** | Settings, background jobs with progress and Stop, version and database status. | Sessions, activity, logs and devices pages; API keys for other apps. |
+| ADM-02 | Stop another user's stream | Yes | Yes | Requested | 402 (Jellyfin) |  | **Not started** | — | Stop another user's stream (needs accounts). |
+| ADM-03 | Send messages to users' screens | Requested | Yes | Yes | 1,205 (Plex) |  | **Not started** | — | Send messages to screens. |
+| ADM-04 | Limit concurrent streams | — | Paid | Yes | — |  | **Not started** | — | Limit streams per user. |
+| ADM-05 | Server-wide default settings for users **Gap** | — | — | Requested | 258 (Jellyfin) |  | **Not started** | — | Default settings for new users. |
+| ADM-06 | Let non-admins refresh metadata **Gap** | — | Requested | — | — |  | **Not started** | — | Let non-admins refresh metadata (needs accounts). |
+| ADM-07 | Scheduled maintenance tasks | Yes | Yes | Yes | — |  | **Partial** | Not-found titles retried hourly per library; the cache update check runs on a schedule. | A Scheduled tasks page: see, run and time each task. |
+| ADM-08 | Backup and restore | Partial | Paid | Yes | — | Jellyfin 10.11 lets you pick database, metadata, trickplay and subtitles. | **Not started** | — | Backup and restore of the database and settings. |
+| ADM-09 | Choice of database (MySQL, PostgreSQL) **Gap** | No | Requested | In progress | 663 (Jellyfin) |  | **Not planned** | PostgreSQL only (decision 0001). | Not planned. |
+| ADM-10 | Usage statistics and reports **Gap** | Partial | Plugin | Plugin | — | Plex users rely on Tautulli. | **Not started** | — | Usage statistics. |
+| ADM-11 | Custom branding and splash screen | — | — | Yes | — |  | **Not started** | — | Custom branding. |
+| ADM-12 | Storage checks and startup status screen | — | — | Yes | — |  | **Partial** | Settings → General shows database status; a first-run setup page. | Check library folders and free space; a startup status screen. |
+| ADM-13 | Keep the computer awake while streaming or recording **Gap** | — | — | Requested | 222 (Plex) | Plex: sleep/wake around DVR recordings. Jellyfin: inhibit idle while streaming. | **Not planned** | — | Not planned: CineVault runs on a server. |
+| ADM-14 | Plugin system with a catalog | Partial | Yes | Yes | — | Plex removed plugins in 2018 and now allows only metadata providers. | **Not started** | — | A plugin system. |
 
 ## Integrations
 
-| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes |
-|---|---|---|---|---|---|---|
-| INT-01 | Webhooks | Paid | Paid | Plugin | — |  |
-| INT-02 | Notifications (email, push) | Yes | Plugin | Plugin | — |  |
-| INT-03 | Smart home triggers (lights and scenes) | Partial | Paid | Plugin | 265 (Plex) | Philips Hue integration requested. |
-| INT-04 | Public API with documentation | Yes | Yes | Yes | — |  |
+| ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
+|---|---|---|---|---|---|---|---|---|---|
+| INT-01 | Webhooks | Paid | Paid | Plugin | — |  | **Not started** | — | Webhooks for play, scan and new titles. |
+| INT-02 | Notifications (email, push) | Yes | Plugin | Plugin | — |  | **Not started** | — | Email and push notifications. |
+| INT-03 | Smart home triggers (lights and scenes) | Partial | Paid | Plugin | 265 (Plex) | Philips Hue integration requested. | **Not started** | — | Smart home triggers (from webhooks). |
+| INT-04 | Public API with documentation | Yes | Yes | Yes | — |  | **Partial** | A JSON API, listed in the README. | API keys and an OpenAPI description. |
 
 ## Lessons, not features
 
