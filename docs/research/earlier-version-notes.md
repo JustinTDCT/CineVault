@@ -1,0 +1,314 @@
+# Notes from the earlier version
+
+The owner's notes from a previous version of CineVault, found 29 Nov 2026, kept as written. Each point is filed in [feature-master-list.md](feature-master-list.md): as a new row ("Added 29 Nov 2026"), or as "Earlier notes" on the row it belongs to.
+
+```text
+Library Type
+- Movies
+    - APIs to use: TMDB, OMDB
+        - Track TMDB, OMDB, IMDB numbers
+    - Metadata structure
+        - Title
+        - Release year
+        - Release country
+        - Studio
+        - Tag(s)
+        - Description
+        - Genre(s)
+        - Ratings
+            - IMDb
+            - Rotten Tomatoes 
+            - Metacritic
+        - Content Ratings
+            - Region
+            - Rating (R, PG-13 etc)
+        - Cast members
+        - Runtime
+        - Poster (selected)
+        - Movie tagline
+        - Trailer (URL)
+    - Additional items to track
+        - Filename (full path)
+        - Edition
+            - Known Editions
+            - Edition Selection
+                - Theatrical
+                - TV
+                - Special Edition
+                - Extended Edition
+                - Remastered
+                - Director’s Cut
+                - Unrated Edition
+                - Anniversary Edition
+            - Extended description for each edition type above
+                - Added features/scenes
+                - Runtime
+                - Content rating
+            - Parent Movie
+        - Resolution
+        - Video codec
+        - Audio codec
+        - Bitrate
+        - Background image (selected)
+        - pHash
+        - Added timestamp
+        - Timeline scrubbing images
+        - Preview file/images
+    - Series Member
+        - Series Name(s)
+        - Series ID(s)
+        - Order in series
+    - Collection Member
+        - Collection Name(s)
+        - Collection ID(s)
+
+- Adult Movies
+    - APIs to use: TPDB, TMDB, OMDB
+        - Track TPDB, TMDB, OMDB IDs
+    - Others the same as above
+
+- Adult Movies (Clips)
+    - No API
+    - Filename (full path)
+    - Resolution
+    - Video codec
+    - Audio codec
+    - Bitrate
+    - pHash
+    - Added timestamp
+    - Timeline scrubbing images
+    - Preview file/images
+    - Collection
+        - Collection name(s)
+        - Collection ID(s)
+    - Genre
+    - Tag(s)
+
+- Music
+    - APIs to use: Musicbrainz
+    - Metadata to track
+        - Songname
+        - Length
+        - Artist
+        - Album
+        - Album poster
+        - Record label
+    - Various Artists Album (yes/no)
+    - Filename (full path)
+    - Awards
+        - Song
+        - Album song was on
+    - Bitrate
+    - Audio codec / filetype
+    - pHash (can this be used for duplicate checking here?)
+    - Cover art (albums)
+    - Artist art (artists)
+
+- Music Videos
+    - APIs to use: Musicbrainz
+    - Treat this like music as far as what metadata to track
+    - Resolution
+    - Video codec
+    - Audio codec
+    - Bitrate
+    - pHash
+
+- TV Shows
+    - APIs to use: TVDB, TMDB
+        - Track TVDB, TMDB ID
+    - Metadata
+        - Name
+        - Season
+        - Episode
+        - Description
+            - Show
+            - Episode
+        - Status (Ended/ongoing)
+        - Air date
+            - Episode
+        - Runtime
+            - Episode
+        - Genre(s)
+        - Release country
+        - Cast
+        - Ratings
+            - IMDb
+            - Rotten Tomatoes 
+            - Metacritic
+        - Content Ratings
+            - Region
+            - Rating (R, PG-13 etc)
+        - Studio
+        - Tag(s)
+    - Filename (full path)
+    - pHash
+    - Resolution
+    - Video codec
+    - Audio codec
+
+- Home Videos
+    - No APIs
+    - Filename (full path)
+    - pHash
+    - Resolution
+    - Video codec
+    - Audio codec
+    - Bitrate
+    - Description
+    - Title
+
+- Audiobooks
+    - APIs to use: Openlibrary
+        - Track ID
+    - Author
+    - Book title
+    - Description
+    - Series
+        - Number in series
+    - Content Rating
+    - Filename (full path)
+    - Audio codec (MP3 / audio book file etc)
+    - Awards for book
+    - Release year
+    - Cover art
+    - Origin country
+    - Edition (1st, 2nd etc)
+
+- eBooks
+    - Same as audiobooks
+        - EXECEPTION: File type, since this is not audio
+
+- Comicbooks
+    - APIs to use: Comicvine
+    - Company
+    - Title
+    - Issue number
+    - Cover art
+    - Release date of issue
+    - Key notes (first appearance, death of, etc)
+    - Filename (full path)
+    - Format
+
+
+Left menu
+- Dashboard
+- Libraries (user specific ordering of listed items, stored in user profile)
+    - List all local libraries user has rights to
+
+Library Settings: used when making a new library or editing an existing one
+- Library name
+- Library type
+    - Movies
+    - Adult Movies
+    - Adult Clips
+    - Home Movies
+    - Other Movies
+    - Music
+    - Music Videos
+    - Audiobooks
+    - eBooks
+    - Comicbooks
+- Folder(s) - Browse button to select folder, multiple folders option
+- Permissions
+    - New modal (when saved return to edit modal)
+    - Tab1 - local users
+        - Provide a list of local users in the system and give: None, View, Edit
+            - View: can see contents
+            - Edit: can make changes to library and contents
+            - None: hidden completely from user
+    - Tab2 - remote users
+            - As above but for remote users
+- Include in homepage: slider on/off
+- Include in Search: slider on/off
+- Retrieve Metadata: slider on/off
+- Import NFO: slider on/off
+- Export NFO: slider on/off
+- Libraries which contain some kind of audio (audiobooks, music,. Video etc)
+    - Normalize Audio: slider on /off
+- Video libraries
+    - Timeline scrubbing/images: slider on/off
+    - Preview videos: slider on/off
+    - Intro Detection: slider on/off
+    - Credits Detection: slider on/off
+    - Recap Detection: slider on/off
+
+Global System Settings
+- Settings
+    - Region Drop down to pick region
+    - Duplicates: slider on/off
+    - Skip Application intro: slider on/off
+    - Silent Application intro: slider on/off
+- Video
+    - Default Quality: drop down select quality: list available
+        - Original (Direct Play)
+        - List modes which make sense, use plex/jellyfin as templates
+    - Skip: slider on/off
+        - Auto-skip Intro: slider on/off
+        - Auto-skip Credits: slider on/off
+        - Auto-skip Recaps: slider on/off
+        - Detect segments (use library settings if it is enabled in the library find the enabled segments)
+    - Transoder
+        - Type
+            - Intel QSV
+            - Nvidia CUDA
+            - CPU/Software
+        - Max Simultaneous Transcodes
+- MetaData
+    - Use Cache-server (subscription through patreon will be required in future release)
+    - Automatch Minimum %: Items must be xx% match to automatch, highest wins
+    - Manual Minimum %: items must be at least this much to be considered and returned by cache-server or other API
+    - Manual Matches: XX, show this many possible matches, highest of the list (IE, if match is 75% and 20 possible matches but this is 5 return the 5 closest matches)
+    - APIs: to be used when cache-server NOT enabled
+        - List all sources so the end user can add their own API’s - no openAI that is a function of the cache server
+- Users
+    - Allow editing and listing of user accounts
+- Security
+    - HTTPS: slider on /off
+        - If ON provide place for user to provide private key and cert (PEM)
+    - Allow Fast User switching: slider on/off
+        - If ON Minimum PIN code length: default 4
+    - Password Restrictions
+        - Minimum Length: ##
+        - Complexity: slider on/off
+            - If on require any 3 of these - Symbol, lowercase, uppercase, number
+
+User System
+- Register account
+    - Used to register this instance and subscription will route through this also later on
+    - Full Name
+    - Email
+    - Password
+    - PIN 
+- Shared Accounts
+    - Full Name
+    - Email
+    - Password
+    - PIN
+- Sub Account
+    - Parent level account (select from available parent level accounts)
+    - Full Name
+    - Email
+    - Password
+    - PIN
+    - Child Account: slider on/off
+        - If ON allow child safeguard selection which are typical of parental controls
+
+User Profiles - Specific to each user and trump other settings
+- Avatar (provide system ones and allow user to upload their own)
+- Overlay badges and Positioning (all are a slider on/off and have drop downs to pick locations; locations grey out if in use by other overlays; drop down options - Top Left, Top, Top Right, Left, Right, Bottom Left, Bottom, Bottom Right)
+    - Resolution & Audio
+    - Edition
+    - Ratings
+    - Content Rating
+    - Source Type
+    - Hide Theatrical Overlay (if present): slider on/off
+- Playback Options
+    - Default Video Resolution:
+        - DirectPlay
+        - List some modes which make sense
+    - Auto-play
+        - Music
+        - Videos
+        - Music Videos
+        - Audiobooks
+```

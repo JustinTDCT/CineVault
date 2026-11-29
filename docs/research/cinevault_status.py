@@ -191,6 +191,85 @@ STATUS = {
     "INT-04": ("P", "A JSON API, listed in the README.", "API keys and an OpenAPI description."),
 }
 
+NEW_NOTE = "Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research."
+
+# Rows added after the 30 Sep research: (ID, feature, Plex, Emby, Jellyfin,
+# votes, board, notes). Status words as in the research; "—" where it wasn't
+# researched.
+NEW_ROWS = [
+    ("LIB-15", "Adult movie libraries matched to ThePornDB (TPDB, TMDb and OMDb IDs kept)", "—", "—", "—", None, "", NEW_NOTE),
+    ("LIB-16", "Adult clip libraries: no lookups; genres, tags and collections by hand", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-23", "Duplicate detection by perceptual hash (pHash) for video, acoustic fingerprint for audio", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-24", "More title fields: studio, release country, tags, trailer URL, show status, OMDb ID", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-25", "Awards for every kind of title (songs, albums, books), not just films", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-26", "Comic key notes (first appearances, deaths)", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-27", "Export NFO files", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-28", "Per-library switch to turn metadata lookups off", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-29", "Matching thresholds in Settings (automatic %, manual %, candidates shown)", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-30", "Book printings and editions (1st, 2nd, illustrated)", "—", "—", "—", None, "", NEW_NOTE),
+    ("PLY-25", "Preview clips (short previews of a video)", "—", "—", "—", None, "", NEW_NOTE),
+    ("MUS-11", "Artist pages with artist art; Various Artists compilations", "—", "—", "—", None, "", NEW_NOTE),
+    ("USR-12", "Password rules (length, complexity) and PIN length", "—", "—", "—", None, "", NEW_NOTE),
+    ("USR-13", "Register the server to an owner account (for subscriptions)", "—", "—", "—", None, "", NEW_NOTE),
+    ("USR-14", "Avatars: built-in ones or your own upload", "—", "—", "—", None, "", NEW_NOTE),
+    ("USR-15", "Per-user poster overlay layout that overrides the library's", "—", "—", "—", None, "", NEW_NOTE),
+    ("HOM-12", "Per-user library order in the side menu", "—", "—", "—", None, "", NEW_NOTE),
+    ("REM-10", "Link servers: share with another server's owner, who passes it to their household under both servers' limits", "—", "—", "—", None, "", NEW_NOTE),
+    ("ADM-15", "HTTPS with your own certificate and key (PEM)", "—", "—", "—", None, "", NEW_NOTE),
+]
+
+STATUS.update({
+    "LIB-15": ("N", "", "A library type with ThePornDB matching. Needs accounts and permissions first; never shared with or looked up on the CineVault Cache."),
+    "LIB-16": ("N", "", "A clip library type with no lookups, after accounts. Never sent to the cache."),
+    "MET-23": ("N", "A file fingerprint (size plus a hash of both ends) recognizes the same file after a rename or move.", "pHash of sampled frames to find the same video at another quality; Chromaprint/AcoustID for songs; a Duplicates switch and page."),
+    "MET-24": ("P", "IMDb ID kept; TMDb sends show status but it isn't stored.", "Store studio, country, status, trailer and OMDb ID; tags you add yourself (MET-06)."),
+    "MET-25": ("P", "Film awards from the cache for subscribers.", "Song, album and book awards (Wikidata is a free source)."),
+    "MET-26": ("N", "", "Key notes per issue from Comic Vine's character and story-arc data."),
+    "MET-27": ("N", "", "Write a Kodi .nfo beside each title, per library."),
+    "MET-28": ("P", "\"Prefer what the files say\" per library.", "A switch that stops lookups altogether."),
+    "MET-29": ("P", "Fixed: 80% for a close match held for review.", "Settings for the automatic and manual minimums and how many candidates Fix Match lists."),
+    "MET-30": ("P", "The Edition List has book editions (Anniversary, Illustrated, Deluxe).", "Printings (1st, 2nd) as versions, not editions (decision 0003)."),
+    "PLY-25": ("N", "", "Short preview clips, per library."),
+    "MUS-11": ("P", "Albums by artist; Various Artists releases skipped when choosing a music video's album.", "Artist pages and artist art (Fanart.tv, MusicBrainz links)."),
+    "USR-12": ("N", "", "Comes with accounts (USR-01)."),
+    "USR-13": ("N", "", "Register the server with the owner's account; subscriptions later go through it."),
+    "USR-14": ("N", "", "Comes with accounts (USR-01)."),
+    "USR-15": ("P", "Overlay layouts per library.", "A per-user layout that overrides the library's."),
+    "HOM-12": ("N", "", "Comes with accounts (USR-01)."),
+    "REM-10": ("N", "", "Server-to-server links: the sharing owner sets what the other owner's server may see and do; that server applies its own household limits on top, and the stricter wins. See the open questions in the reply of 29 Nov."),
+    "ADM-15": ("N", "", "HTTPS on/off with an uploaded certificate and key."),
+})
+
+# What the earlier version's notes asked for, on the row it belongs to.
+# "Earlier notes asked for less" marks where the row already goes further.
+EARLIER = {
+    "LIB-02": "Songs with length, artist, album, cover and record label; a Various Artists flag; bitrate and codec.",
+    "LIB-04": "Home videos: title, description, file details; no lookups.",
+    "LIB-06": "eBooks as audiobooks, with the file type instead of the audio codec. Comics: publisher, issue number, cover, release date, format.",
+    "LIB-07": "Open Library only; author, series and number, content rating, awards, year, origin country, edition. Earlier notes asked for less: CineVault also uses Google Books and Audible.",
+    "LIB-11": "Eight editions (Theatrical, TV, Special, Extended, Remastered, Director's Cut, Unrated, Anniversary), each with what's added, runtime and content rating, and a parent movie. Earlier notes asked for less: the Edition List has 45 entries across every kind of title.",
+    "MET-01": "Movies: TMDb and OMDb (IMDb, Rotten Tomatoes, Metacritic). TV: TheTVDB and TMDb. Music and music videos: MusicBrainz. Books: Open Library. Comics: Comic Vine. Users can add their own API keys. Earlier notes asked for less on sources; OMDb for free servers is still to do.",
+    "MET-02": "Import NFO and Export NFO switches per library.",
+    "MET-05": "Collections and series membership with an order in the series.",
+    "MET-18": "An \"Include in Search\" switch per library.",
+    "HOM-05": "An \"Include in homepage\" switch per library.",
+    "HOM-09": "Overlays per user (resolution and audio, edition, ratings, content rating, source type), spots in use greyed out, and \"Hide Theatrical\".",
+    "PLY-02": "Transcoder type (Intel QSV, NVIDIA, CPU) and a maximum number of simultaneous conversions.",
+    "PLY-09": "A server default quality: Original (direct play) and the usual steps below it; a per-user default too.",
+    "PLY-16": "Intro, credits and recap detection switches per library; auto-skip for each in Settings.",
+    "PLY-17": "A timeline images switch per library.",
+    "PLY-20": "Auto-play per user for music, videos, music videos and audiobooks.",
+    "PLY-24": "A Normalize audio switch per library with sound.",
+    "USR-01": "A registered owner account, shared accounts and sub-accounts with child safeguards. Library permissions per user, local and remote: None (hidden), View or Edit.",
+    "USR-02": "Fast user switching with a PIN (4 digits by default).",
+    "REM-04": "Remote users get the same None/View/Edit permissions per library.",
+    "ADM-01": "A Dashboard at the top of the side menu.",
+}
+
+CATS = {"LIB": "lib", "MET": "meta", "PLY": "play", "SUB": "subs", "MUS": "music", "USR": "users", "HOM": "home",
+        "SOC": "social", "REM": "remote", "OFF": "offline", "LTV": "tv", "APP": "clients", "ADM": "admin", "INT": "ext"}
+CODE = {"Yes": "Y", "Paid": "$", "Partial": "P", "Plugin": "U", "In progress": "W", "Planned": "L", "Requested": "R", "No": "N", "—": "-"}
+
 HERE = Path(__file__).parent
 
 
@@ -205,35 +284,64 @@ def cell(text):
     return text.replace("|", "\\|")
 
 
+def gap(p, e, j):
+    return not any(x in ("Yes", "Paid") for x in (p, e, j))
+
+
+def todo_text(id_):
+    todo = STATUS[id_][2]
+    if id_ in EARLIER:
+        todo = (todo + " " if todo else "") + "Earlier notes: " + EARLIER[id_]
+    return todo
+
+
 def update_md():
     p = HERE / "feature-master-list.md"
-    s = p.read_text()
+    lines = p.read_text().splitlines()
+    have = {m.group(1) for l in lines if (m := re.match(r"\| ([A-Z]{3}-\d\d) \|", l))}
+    # New rows go after the last row of their section's table.
+    for r in NEW_ROWS:
+        if r[0] in have:
+            continue
+        pre = r[0][:3]
+        last = max(i for i, l in enumerate(lines) if l.startswith(f"| {pre}-"))
+        id_, feat, pl, em, jf, votes, board, note = r
+        v = f"{votes:,} ({board})" if votes else "—"
+        lines.insert(last + 1, f"| {id_} | {feat} | {pl} | {em} | {jf} | {v} | {note} |")
     out = []
-    for line in s.splitlines():
-        if line.startswith("| ID |"):
-            line = line.rstrip() + (" CineVault | What CineVault has | To finish |" if "CineVault" not in line else "")
-        elif line.startswith("|---") and "CineVault" not in "".join(out[-1:]):
-            pass
-        m = re.match(r"\| ([A-Z]{3}-\d\d) \|", line)
+    for line in lines:
+        if line.startswith("| ID |") and "CineVault" not in line:
+            line = line.rstrip() + " CineVault | What CineVault has | To finish |"
         if line.startswith("|---") and out and out[-1].startswith("| ID |") and line.count("|") < out[-1].count("|"):
             line = line.rstrip() + "---|---|---|"
+        m = re.match(r"\| ([A-Z]{3}-\d\d) \|", line)
         if m and m.group(1) in STATUS:
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip()[1:-1])][:7]  # ID..Notes
-            st, has, todo = STATUS[m.group(1)]
-            cells += [f"**{LABEL[st]}**", cell(has) or "—", cell(todo) or "—"]
+            st, has, _ = STATUS[m.group(1)]
+            cells += [f"**{LABEL[st]}**", cell(has) or "—", cell(todo_text(m.group(1))) or "—"]
             line = "| " + " | ".join(cells) + " |"
         out.append(line)
     s = "\n".join(out) + "\n"
+    new = {r[0] for r in NEW_ROWS}
+    rows = [[c.strip() for c in re.split(r"(?<!\\)\|", l.strip()[1:-1])] for l in out if re.match(r"\| [A-Z]{3}-\d\d \|", l)]
+    rows = [r for r in rows if r[0] not in new]
+    allthree = sum(1 for r in rows if all(x in ("Yes", "Paid") for x in r[2:5]))
+    gaps = sum(1 for r in rows if gap(*r[2:5]))
+    s = re.sub(r"\*\*Totals:\*\* \d+ features( \+ \d+ added)? · \d+ offered by all three · \d+ gaps",
+               f"**Totals:** {len(rows)} features + {len(new)} added · {allthree} offered by all three · {gaps} gaps", s)
+    if "come from CineVault's own notes" not in s:
+        s = s.replace("One row per feature, each with an ID for planning.",
+                      f"One row per feature, each with an ID for planning. The {len(new)} rows marked \"Added 29 Nov 2026\" come from CineVault's own notes: "
+                      "they weren't part of that research, so their Plex, Emby and Jellyfin columns are blank and they're never marked as gaps.", 1)
     c = summary()
     block = (
         f"**CineVault ({UPDATED}):** {c['D']} done · {c['T']} built, not yet tested on the server · {c['P']} partial · "
         f"{c['N']} not started · {c['X']} not planned. The last three columns track CineVault: what it has and what's left. "
-        "To change them, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.\n\n"
+        "\"Earlier notes\" in To finish is what the previous version's notes asked for; \"asked for less\" means CineVault already goes further. "
+        "To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.\n\n"
         "**CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned."
     )
-    s = re.sub(r"\*\*CineVault \(.*?\n\n\*\*CineVault status key:\*\*[^\n]*", block, s, flags=re.S)
-    if "**CineVault status key:**" not in s:
-        s = s.replace("\n**Status key:**", "\n" + block + "\n\n**Status key:**", 1)
+    s = re.sub(r"\*\*CineVault \(.*?\n\n\*\*CineVault status key:\*\*[^\n]*", lambda _: block, s, flags=re.S)
     p.write_text(s)
 
 
@@ -242,10 +350,18 @@ def update_csv():
     rows = list(csv.reader(io.StringIO(p.read_text())))
     head = rows[0]
     keep = head.index("CineVault") if "CineVault" in head else len(head)
-    out = [head[:keep] + ["CineVault", "CineVault has", "To finish"]]
-    for r in rows[1:]:
+    body = [r[:keep] for r in rows[1:]]
+    have = {r[0] for r in body}
+    cats = {r[0][:3]: r[1] for r in body}
+    for id_, feat, pl, em, jf, votes, board, note in NEW_ROWS:
+        if id_ in have:
+            continue
+        last = max(i for i, r in enumerate(body) if r[0].startswith(id_[:3]))
+        body.insert(last + 1, [id_, cats[id_[:3]], feat, pl, em, jf, str(votes or ""), board, "", note])
+    out = [head[:keep] + ["CineVault", "CineVault has", "To finish", "Earlier notes"]]
+    for r in body:
         st, has, todo = STATUS[r[0]]
-        out.append(r[:keep] + [LABEL[st], has, todo])
+        out.append(r + [LABEL[st], has, todo, EARLIER.get(r[0], "")])
     buf = io.StringIO()
     csv.writer(buf, lineterminator="\n").writerows(out)
     p.write_text(buf.getvalue())
@@ -254,7 +370,19 @@ def update_csv():
 def update_html():
     p = HERE / "feature-master-list.html"
     s = p.read_text()
-    data = "const CV=" + json.dumps({k: list(v) for k, v in STATUS.items()}, ensure_ascii=False) + ";"
+    # New rows go after the last of their category, so the page numbers them
+    # with the IDs above.
+    for id_, feat, pl, em, jf, votes, board, note in NEW_ROWS:
+        if json.dumps(feat, ensure_ascii=False) in s:
+            continue
+        cat = CATS[id_[:3]]
+        lines = s.split("\n")
+        last = max(i for i, l in enumerate(lines) if l.startswith(f'["{cat}",'))
+        item = [cat, feat, CODE[pl], CODE[em], CODE[jf], votes, board, note]
+        lines.insert(last + 1, json.dumps(item, ensure_ascii=False) + ",")
+        s = "\n".join(lines)
+    cv = {k: list(v) + [EARLIER.get(k, "")] for k, v in STATUS.items()}
+    data = "const CV=" + json.dumps(cv, ensure_ascii=False) + ";"
     labels = "const CVL=" + json.dumps(LABEL) + ";"
     if "const CV=" in s:
         s = re.sub(r"const CV=.*?;\nconst CVL=.*?;", lambda _: data + "\n" + labels, s, flags=re.S)
@@ -264,10 +392,11 @@ def update_html():
         s = s.replace(
             """<td class="dem">${r.v!=null?`<b>${r.v.toLocaleString()}</b><span>${esc(r.b)}</span>`:'<span>—</span>'}</td></tr>`}""",
             """<td class="dem">${r.v!=null?`<b>${r.v.toLocaleString()}</b><span>${esc(r.b)}</span>`:'<span>—</span>'}</td>${cvHTML(r)}</tr>`}
-function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[st,has,todo]=c;return`<td class="cv"><span class="pill cv-${st}">${CVL[st]}</span>${has?`<span class="note">${esc(has)}</span>`:""}${todo?`<span class="note"><b>To finish:</b> ${esc(todo)}</span>`:""}</td>`}""",
+function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[st,has,todo,old]=c;return`<td class="cv"><span class="pill cv-${st}">${CVL[st]}</span>${has?`<span class="note">${esc(has)}</span>`:""}${todo?`<span class="note"><b>To finish:</b> ${esc(todo)}</span>`:""}${old?`<span class="note"><b>Earlier notes:</b> ${esc(old)}</span>`:""}</td>`}""",
             1,
         )
         s = s.replace('colspan="6"', 'colspan="7"')
+        s = s.replace("gap:!HAS(p)&&!HAS(e)&&!HAS(j),", "gap:!HAS(p)&&!HAS(e)&&!HAS(j)&&!/^Added 29 Nov/.test(n||\"\"),", 1)
         s = s.replace(
             "</style>",
             ".cv{min-width:16em;max-width:24em}.cv .note{display:block;margin-top:.3em}"
@@ -280,8 +409,10 @@ function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[
 
 if __name__ == "__main__":
     ids = set(re.findall(r"^\| ([A-Z]{3}-\d\d) \|", (HERE / "feature-master-list.md").read_text(), flags=re.M))
+    ids |= {r[0] for r in NEW_ROWS}
     missing, extra = ids - STATUS.keys(), STATUS.keys() - ids
     assert not missing and not extra, (sorted(missing), sorted(extra))
+    assert not EARLIER.keys() - ids, sorted(EARLIER.keys() - ids)
     update_md()
     update_csv()
     update_html()
