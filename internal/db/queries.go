@@ -28,13 +28,23 @@ const (
 
 	// Titles are found by the name read from files, not the (possibly renamed)
 	// display name. Year 0 means unknown.
+	// A title the files name, else an album they were joined into
+	// (title_aliases).
 	sqlFindTitle = `
-		SELECT id FROM titles
-		WHERE library_id = $1
-		  AND lower(file_title) = lower($2)
-		  AND file_year IS NOT DISTINCT FROM NULLIF($3::integer, 0)
-		  AND lower(COALESCE(file_artist, '')) = lower($4)
-		ORDER BY id
+		SELECT id FROM (
+		    SELECT id, 0 AS pri FROM titles
+		    WHERE library_id = $1
+		      AND lower(file_title) = lower($2)
+		      AND file_year IS NOT DISTINCT FROM NULLIF($3::integer, 0)
+		      AND lower(COALESCE(file_artist, '')) = lower($4)
+		    UNION ALL
+		    SELECT title_id, 1 FROM title_aliases
+		    WHERE library_id = $1
+		      AND lower(file_title) = lower($2)
+		      AND COALESCE(file_year, 0) = $3::integer
+		      AND lower(file_artist) = lower($4)
+		) found
+		ORDER BY pri, id
 		LIMIT 1`
 
 	// $5 year and $6 tmdb_id: 0 means unknown.
@@ -82,6 +92,15 @@ const (
 		ON CONFLICT (title_id, season_number, episode_number) DO UPDATE
 		   SET name = COALESCE(episodes.name, EXCLUDED.name)
 		RETURNING id`
+
+	// The same number and name on another disc when the album has no such
+	// disc: a box set's "disc 4" copy of a one-disc album.
+	sqlFindTrackOtherDisc = `
+		SELECT id FROM tracks
+		WHERE title_id = $1 AND $3::integer > 0 AND track_number = $3 AND lower(name) = lower($4)
+		  AND NOT EXISTS (SELECT 1 FROM tracks WHERE title_id = $1 AND disc_number = $2)
+		ORDER BY disc_number
+		LIMIT 1`
 
 	sqlFindOrCreateTrack = `
 		INSERT INTO tracks (title_id, disc_number, track_number, name, artist)

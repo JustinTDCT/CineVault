@@ -17,9 +17,9 @@ import (
 
 // Version identifies the built-in list. It goes up by one whenever a built-in
 // entry is added or changed (version 1 was migration 0001, version 2 added
-// 0004's music video editions), so a cache record can say which list it was
-// written against.
-const Version = 2
+// 0004's music video editions, version 3 is migration 0019's "remixed"
+// alias), so a cache record can say which list it was written against.
+const Version = 3
 
 // Media types, as used by libraries and titles.
 const (

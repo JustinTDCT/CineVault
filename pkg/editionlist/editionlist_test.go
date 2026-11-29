@@ -119,13 +119,13 @@ func TestMentions(t *testing.T) {
 // going up. After changing the list on purpose, bump Version and put the new
 // hash here.
 func TestVersionPinned(t *testing.T) {
-	const want = "bc340dc09c11896fb942900d4b60cb933824da76c0abca127ca6c38d26d698ae"
+	const want = "7a71bbe8f78e9d5c6d9762b7c2b269abf4b1c40d9c3880c6470d4da22897692f"
 	b, err := json.Marshal(All())
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(b)
-	if got := hex.EncodeToString(sum[:]); Version != 2 || got != want {
+	if got := hex.EncodeToString(sum[:]); Version != 3 || got != want {
 		t.Fatalf("Edition List changed (hash %s, Version %d): bump Version and update this test", got, Version)
 	}
 }

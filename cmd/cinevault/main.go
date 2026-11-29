@@ -240,6 +240,33 @@ func run(log *slog.Logger) error {
 		}
 	}
 	addLookup("music", match.AlbumFinder{MB: mbClient})
+	// Albums matched to the same MusicBrainz album are joined into one
+	// after every music match, and once now for what's already there.
+	joinAfter := func(run func(context.Context, int64) (match.Result, error)) func(context.Context, int64) (match.Result, error) {
+		return func(ctx context.Context, id int64) (match.Result, error) {
+			res, err := run(ctx, id)
+			if err == nil {
+				if n, jerr := database.JoinAlbums(ctx, id); jerr != nil {
+					log.Warn("join albums", "library_id", id, "error", jerr)
+				} else if n > 0 {
+					log.Info("joined albums", "library_id", id, "joined", n)
+				}
+			}
+			return res, err
+		}
+	}
+	music := lookups["music"]
+	music.Match, music.Rematch = joinAfter(music.Match), joinAfter(music.Rematch)
+	lookups["music"] = music
+	go func() {
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if n, err := database.JoinAlbums(c, 0); err != nil {
+			log.Warn("join albums", "error", err)
+		} else if n > 0 {
+			log.Info("joined albums", "joined", n)
+		}
+	}()
 	olClient := &openlibrary.Client{UserAgent: agent}
 	art.OpenLibrary = olClient
 	// Books and audiobooks try one source after another (docs/decisions/0002):

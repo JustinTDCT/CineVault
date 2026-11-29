@@ -52,6 +52,35 @@ files win, read IDs taggers write into files, and score candidates.
    same order. Matching another show forgets the order. The show's TVDB ID
    comes from names or hint files, else from TMDb.
 
+## Joining albums (29 Nov 2026)
+
+The same album could be filed twice: a box set's disc next to the album, or a
+remix next to the original. Three changes, found with Rush's *Test for Echo*
+and *Vapor Trails*:
+
+- **Disc folders by medium.** Besides "CD2" and "Disc 2", the folder names
+  MusicBrainz Picard uses count as disc folders: "Digital Media 04",
+  "12" Vinyl 01", "Cassette 1", "SACD 1" and so on. The album folder above
+  them then gives the year and edition.
+- **Which folder and year count.** The album folder's year and edition apply
+  only when the folder is that album's (its name is or contains the album
+  tag), so a box set's folder doesn't give its year to the discs inside. The
+  year tags are read original first (`originaldate`, `originalyear`, then
+  `date`, `year`). A few edition words count without brackets at the end of
+  an album name: Remixed, Remastered, Deluxe/Expanded/Anniversary Edition.
+  "Remixed" joined the Remix edition's aliases (Edition List version 3,
+  migration 0019).
+- **Joining.** After every music match, and once at startup, albums in a
+  library matched to the same MusicBrainz release group are joined into the
+  oldest one (`db.JoinAlbums`). Its editions take the others' files (a remix
+  stays its own Remix edition), tracks are matched by disc, number and name,
+  or by number and name on another disc when the album has no such disc (a
+  box set's disc 4), and uploaded art the kept album lacks moves over. The
+  joined titles' file keys go in `title_aliases` (migration 0020), so the next
+  scan files those songs on the kept album, and then they are deleted. Movies
+  and shows matched to the same TMDb ID are not joined: a wrong match would
+  merge two different films.
+
 ## Shared with the cache
 
 `pkg/titlematch` holds Normalize, Similarity, YearPenalty, the 0.80 close

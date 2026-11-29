@@ -11,6 +11,7 @@ var musicTypes = []catalog.EditionType{
 	{ID: "original", DisplayName: "Original", IsDefault: true},
 	{ID: "deluxe", DisplayName: "Deluxe/Expanded", Aliases: []string{"deluxe", "deluxe edition", "expanded edition"}},
 	{ID: "remaster", DisplayName: "Remaster", Aliases: []string{"remaster", "remastered"}},
+	{ID: "extended_mix", DisplayName: "Extended/Remix", Aliases: []string{"extended mix", "remix", "remixed"}},
 }
 
 func tags(kv ...string) mediainfo.Info {
@@ -42,6 +43,19 @@ func TestParseTrack(t *testing.T) {
 			"25", "Adele", "deluxe", 2015, 1, 1, "Hello", ""},
 		{"disc folders", root + "/Pink Floyd/The Wall (1979)/CD2/01 - Hey You.mp3", tags(),
 			"The Wall", "Pink Floyd", "original", 1979, 2, 1, "Hey You", ""},
+		{"Picard vinyl disc folder", root + `/Rush/Vapor Trails (2002)/12" Vinyl 01/03 Secret Touch.flac`, tags(),
+			"Vapor Trails", "Rush", "original", 2002, 1, 3, "Secret Touch", ""},
+		{"Picard digital media disc folder", root + "/Rush/Vapor Trails (2002)/Digital Media 02/01 x.flac", tags("title", "Earthshine"),
+			"Vapor Trails", "Rush", "original", 2002, 2, 1, "Earthshine", ""},
+		{"bare Remixed in folder and tag", root + "/Rush/Vapor Trails Remixed (2013)/12 Vinyl 01/01 x.flac",
+			tags("album", "Vapor Trails Remixed", "album_artist", "Rush", "title", "One Little Victory", "date", "2013"),
+			"Vapor Trails", "Rush", "extended_mix", 2013, 1, 1, "One Little Victory", ""},
+		{"box set disc: the box's folder says nothing about the album", root + "/Rush/The Studio Albums 1989–2007 (2013)/Digital Media 04/x.flac",
+			tags("album", "Test for Echo", "album_artist", "Rush", "title", "Half the World", "track", "3", "disc", "4", "date", "2013", "originaldate", "1996-09-10"),
+			"Test for Echo", "Rush", "original", 1996, 4, 3, "Half the World", ""},
+		{"artist - album folder still counts", root + "/Rush/Rush - Test for Echo (1996)/x.flac",
+			tags("album", "Test for Echo", "title", "Driven", "track", "2", "date", "1997"),
+			"Test for Echo", "Rush", "original", 1996, 1, 2, "Driven", ""},
 		{"disc-track file names", root + "/Pink Floyd/The Wall/2-03 Nobody Home.mp3", tags(),
 			"The Wall", "Pink Floyd", "original", 0, 2, 3, "Nobody Home", ""},
 		{"folder edition wins over a plain album tag", root + "/3 Doors Down/Time of My Life (Deluxe Edition) (2011)/x.flac",

@@ -338,7 +338,14 @@ func (d *DB) TitleEpisodes(ctx context.Context, titleID int64) ([]catalog.Season
 // FindOrCreateTrack implements scan.Store.
 func (d *DB) FindOrCreateTrack(ctx context.Context, titleID int64, disc, number int, name, artist string) (int64, error) {
 	var id int64
-	err := d.Pool.QueryRow(ctx, sqlFindOrCreateTrack, titleID, disc, number, name, artist).Scan(&id)
+	err := d.Pool.QueryRow(ctx, sqlFindTrackOtherDisc, titleID, disc, number, name).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return 0, err
+	}
+	err = d.Pool.QueryRow(ctx, sqlFindOrCreateTrack, titleID, disc, number, name, artist).Scan(&id)
 	return id, err
 }
 

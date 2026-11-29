@@ -1,6 +1,6 @@
 package editionlist
 
-// builtin is the built-in Edition List as migrations 0001 and 0004 leave it
+// builtin is the built-in Edition List as migrations 0001, 0004 and 0019 leave it
 // (0004 also adds musicvideo and comic to some 0001 entries). A migration
 // that changes built-in entries must change this list and Version too;
 // TestIntegrationEditionListMatchesPackage (internal/db) checks they agree.
@@ -47,5 +47,5 @@ var builtin = []Entry{
 	{ID: "acoustic", DisplayName: "Acoustic/Unplugged", ShortLabel: "Acoustic", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"acoustic", "unplugged", "mtv unplugged", "acoustic version"}, SortOrder: 710, IsDefault: false},
 	{ID: "lyric_video", DisplayName: "Lyric Video", ShortLabel: "Lyric", MediaTypes: []string{"musicvideo"}, Aliases: []string{"lyric video", "lyrics video", "lyric", "lyrics"}, SortOrder: 720, IsDefault: false},
 	{ID: "alternate_version", DisplayName: "Alternate Version", ShortLabel: "Alternate", MediaTypes: []string{"musicvideo"}, Aliases: []string{"alternate version", "alt version", "alternate", "us version", "u s version", "uk version", "u k version", "international version", "version 2"}, SortOrder: 730, IsDefault: false},
-	{ID: "extended_mix", DisplayName: "Extended/Remix", ShortLabel: "Remix", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"extended mix", "extended version", "remix", "club mix"}, SortOrder: 740, IsDefault: false},
+	{ID: "extended_mix", DisplayName: "Extended/Remix", ShortLabel: "Remix", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"extended mix", "extended version", "remix", "club mix", "remixed"}, SortOrder: 740, IsDefault: false},
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/mediainfo"
+	"github.com/JustinTDCT/CineVault/pkg/titlematch"
 )
 
 // AudioExtensions are the file types scanned in music libraries.
@@ -32,7 +33,9 @@ type ParsedTrack struct {
 }
 
 var (
-	reDiscDir    = regexp.MustCompile(`(?i)^(?:cd|disc|disk)[ ._-]*(\d{1,2})$`)
+	// Disc folders: "CD2", "Disc 2", and the medium names MusicBrainz
+	// Picard uses ("Digital Media 04", "12\" Vinyl 01", "Cassette 1").
+	reDiscDir    = regexp.MustCompile(`(?i)^(?:cd|disc|disk|digital media|(?:\d{1,2}\s*(?:"|''|”|″|in|inch)?\s*)?vinyl|cassette|sacd|hybrid sacd|hdcd|shm-cd|minidisc|dvd(?:-audio|-video)?|blu-ray(?: audio)?|enhanced cd|copy control cd)[ ._-]*(\d{1,2})$`)
 	reNumberPart = regexp.MustCompile(`^(?:(\d{1,2})-)?(\d{1,3})$`)
 	reLeadNumber = regexp.MustCompile(`^(?:(\d{1,2})-)?(\d{1,3})(?:\s*[-.]\s*|\s+)(.+)$`)
 	reYearPrefix = regexp.MustCompile(`^((?:19|20)\d{2})`)
@@ -73,6 +76,13 @@ func ParseTrack(root, path string, info mediainfo.Info, types []catalog.EditionT
 	album, _ = extractBrackets(album)
 	album = strings.TrimSpace(reSpaces.ReplaceAllString(album, " "))
 	album, edition, year := trimEditionSuffixes(album, types)
+	if bare, e := trimBareEdition(album, types); e != "" {
+		album = bare
+		if edition == "" {
+			edition = e
+		}
+	}
+	tagAlbum := album
 	if album == "" && albumDir != "" {
 		album = albumDir
 	}
@@ -84,9 +94,21 @@ func ParseTrack(root, path string, info mediainfo.Info, types []catalog.EditionT
 	}
 	// The folder's year and edition first: every song in the folder shares
 	// them, so one song with a different (or missing) tag can't split the album.
+	// Only when the folder is this album's: a box set's folder ("The Studio
+	// Albums 1989–2007 (2013)") holding a disc of another album says nothing
+	// about that album's year.
 	if albumDir != "" {
 		dirName, _ := extractBrackets(albumDir)
-		_, dirEdition, y := trimEditionSuffixes(strings.TrimSpace(dirName), types)
+		dirTitle, dirEdition, y := trimEditionSuffixes(strings.TrimSpace(dirName), types)
+		if bare, e := trimBareEdition(dirTitle, types); e != "" {
+			dirTitle = bare
+			if dirEdition == "" {
+				dirEdition = e
+			}
+		}
+		if !folderNames(dirTitle, tagAlbum, info.Tag("album") != "") {
+			y, dirEdition = 0, ""
+		}
 		if y != 0 {
 			year = y
 		}
@@ -95,7 +117,7 @@ func ParseTrack(root, path string, info mediainfo.Info, types []catalog.EditionT
 		}
 	}
 	if year == 0 {
-		if m := reYearPrefix.FindString(info.Tag("date", "year", "originaldate")); m != "" {
+		if m := reYearPrefix.FindString(info.Tag("originaldate", "originalyear", "original_year", "date", "year")); m != "" {
 			year, _ = strconv.Atoi(m)
 		}
 	}
@@ -187,4 +209,36 @@ func yearKey(y int) string {
 		return "9999"
 	}
 	return strconv.Itoa(y)
+}
+
+// bareEditions are edition words taken off the end of an album name even
+// without brackets ("Vapor Trails Remixed"). Only words that are rarely part
+// of a real album name: "Live" or "Unplugged" alone often are.
+var bareEditions = []string{"remixed", "remastered", "deluxe edition", "expanded edition", "anniversary edition"}
+
+// trimBareEdition takes a bare edition word off the end of an album name and
+// returns the rest and the edition; "" when there's none.
+func trimBareEdition(s string, types []catalog.EditionType) (string, string) {
+	low := strings.ToLower(s)
+	for _, w := range bareEditions {
+		if !strings.HasSuffix(low, " "+w) {
+			continue
+		}
+		if id, ok := matchAlias(w, types); ok {
+			return strings.TrimSpace(s[:len(s)-len(w)]), id
+		}
+	}
+	return s, ""
+}
+
+// folderNames reports whether an album folder (its name without year and
+// edition) is the album's own folder: always when the files have no album
+// tag, otherwise when the folder's name is or contains the album's name
+// ("Rush - Test for Echo").
+func folderNames(folder, album string, tagged bool) bool {
+	if !tagged {
+		return true
+	}
+	f, a := titlematch.Normalize(folder), titlematch.Normalize(album)
+	return f == "" || a == "" || strings.Contains(f, a) || titlematch.Similarity(f, a) >= titlematch.CloseMatch
 }
