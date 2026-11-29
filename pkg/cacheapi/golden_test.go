@@ -17,6 +17,7 @@ func TestGoldenFilesRoundTrip(t *testing.T) {
 		"record_withdrawn.json":    func() any { return new(Record) },
 		"record_musicvideo.json":   func() any { return new(Record) },
 		"record_album.json":        func() any { return new(Record) },
+		"record_rich.json":         func() any { return new(Record) },
 		"lookup_pending.json":      func() any { return new(Pending) },
 		"sync_request.json":        func() any { return new(SyncRequest) },
 		"sync_response.json":       func() any { return new(SyncResponse) },
@@ -67,7 +68,7 @@ func TestGoldenFilesRoundTrip(t *testing.T) {
 }
 
 func TestGoldenValuesAreValid(t *testing.T) {
-	for _, name := range []string{"record_aliens.json", "record_withdrawn.json", "record_musicvideo.json", "record_album.json"} {
+	for _, name := range []string{"record_aliens.json", "record_withdrawn.json", "record_musicvideo.json", "record_album.json", "record_rich.json"} {
 		var r Record
 		readGolden(t, name, &r)
 		if err := r.Validate(); err != nil {

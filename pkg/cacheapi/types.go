@@ -108,6 +108,14 @@ type Record struct {
 	// Credits are a music video's on-screen credits (music videos only).
 	Credits *Credits `json:"credits,omitempty"`
 
+	// Details, Ratings and Artwork are the combined record (cache decision
+	// 16): what every source the cache reads says about the title, merged.
+	// For subscribers they are the authority for each field they carry,
+	// except where a person edited or locked it (CineVault decision 0004).
+	Details *Details `json:"details,omitempty"`
+	Ratings *Ratings `json:"ratings,omitempty"`
+	Artwork *Artwork `json:"artwork,omitempty"`
+
 	Sources []Source `json:"sources,omitempty"`
 }
 
@@ -378,3 +386,127 @@ type ContributeEdition struct {
 type ContributeResponse struct {
 	Accepted int `json:"accepted"`
 }
+
+// Details is a title's metadata merged from every source (cache decision
+// 16). From names the source each field came from, keyed by its JSON name
+// ("overview": "tmdb"). Fields a kind doesn't have stay empty.
+type Details struct {
+	Title          string   `json:"title,omitempty"`
+	OriginalTitle  string   `json:"original_title,omitempty"`
+	Overview       string   `json:"overview,omitempty"`
+	Tagline        string   `json:"tagline,omitempty"`
+	ReleaseDate    string   `json:"release_date,omitempty"` // YYYY-MM-DD, or YYYY-MM or YYYY when that's all that's known
+	RuntimeMin     int      `json:"runtime_min,omitempty"`
+	Genres         []string `json:"genres,omitempty"`
+	ContentRatings []Rating `json:"content_ratings,omitempty"`
+	// TV shows.
+	Status  string `json:"status,omitempty"` // e.g. "Ended", "Returning Series"
+	Network string `json:"network,omitempty"`
+	// People: a film's directors and writers, a show's creators; Creators
+	// are a book's authors, an album's artists, a comic's publisher.
+	Directors []string     `json:"directors,omitempty"`
+	Writers   []string     `json:"writers,omitempty"`
+	Creators  []string     `json:"creators,omitempty"`
+	Cast      []CastMember `json:"cast,omitempty"` // top of the bill, in billing order
+	Studios   []string     `json:"studios,omitempty"`
+	Countries []string     `json:"countries,omitempty"` // ISO 3166-1
+	Languages []string     `json:"languages,omitempty"` // ISO 639-1
+	// Books, audiobooks, albums and comics.
+	Publisher string   `json:"publisher,omitempty"`
+	Label     string   `json:"label,omitempty"`
+	Pages     int      `json:"pages,omitempty"`
+	ISBNs     []string `json:"isbns,omitempty"`
+	// Awards is a line such as "Won 2 Oscars. 19 wins & 22 nominations".
+	Awards     string      `json:"awards,omitempty"`
+	Collection *Collection `json:"collection,omitempty"`
+	// ExternalIDs are the title's IDs elsewhere, keyed by provider (the
+	// ID* constants).
+	ExternalIDs map[string]string `json:"external_ids,omitempty"`
+	From        map[string]string `json:"from,omitempty"`
+}
+
+// External ID providers, the keys of Details.ExternalIDs.
+const (
+	IDIMDb    = "imdb"
+	IDTMDb    = "tmdb"
+	IDTVDB    = "tvdb"
+	IDTrakt   = "trakt"
+	IDMBID    = "musicbrainz"
+	IDOLID    = "openlibrary"
+	IDCVID    = "comicvine"
+	IDDiscogs = "discogs"
+	IDGoogle  = "googlebooks"
+)
+
+// CastMember is one actor in a title's cast.
+type CastMember struct {
+	Name      string `json:"name"`
+	Character string `json:"character,omitempty"`
+}
+
+// Collection is the film series a movie belongs to.
+type Collection struct {
+	TMDbID int    `json:"tmdb_id"`
+	Name   string `json:"name"`
+}
+
+// Ratings are scores from rating sites, refreshed on their own schedule.
+// Small moves (votes, a tenth of a point) don't make a new record version,
+// so UpdatedAt can be older than the scores the cache holds.
+type Ratings struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	Scores    []Score   `json:"scores"`
+}
+
+// Score is one site's rating of a title.
+type Score struct {
+	Source string  `json:"source"` // a Score* constant
+	Value  float64 `json:"value"`
+	Max    float64 `json:"max"` // the scale: 10, 100 or 5
+	Votes  int     `json:"votes,omitempty"`
+	// Via is the service the cache read it from, when not the site itself
+	// ("mdblist", "omdb").
+	Via string `json:"via,omitempty"`
+}
+
+// Rating sites, Score.Source.
+const (
+	ScoreIMDb           = "imdb"
+	ScoreTMDb           = "tmdb"
+	ScoreTrakt          = "trakt"
+	ScoreLetterboxd     = "letterboxd"
+	ScoreMetacritic     = "metacritic"
+	ScoreMetacriticUser = "metacritic_user"
+	ScoreRottenTomatoes = "rotten_tomatoes"
+	ScoreRottenAudience = "rotten_tomatoes_audience"
+	ScoreRogerEbert     = "rogerebert"
+	ScoreMyAnimeList    = "myanimelist"
+)
+
+// Artwork is pictures for the title from artwork sites.
+type Artwork struct {
+	Images []Image `json:"images"`
+}
+
+// Image is one picture. URL is the image's full address at its source.
+type Image struct {
+	Kind   string `json:"kind"` // an Art* constant
+	URL    string `json:"url"`
+	Lang   string `json:"lang,omitempty"` // ISO 639-1; empty when it has no text
+	Likes  int    `json:"likes,omitempty"`
+	Season int    `json:"season,omitempty"` // TV season pictures
+	Source string `json:"source"`           // "fanart", "tmdb"
+}
+
+// Artwork kinds, Image.Kind.
+const (
+	ArtPoster     = "poster"
+	ArtBackground = "background"
+	ArtLogo       = "logo"     // the title as a transparent logo
+	ArtClearArt   = "clearart" // characters on a transparent background
+	ArtBanner     = "banner"
+	ArtThumb      = "thumb" // a 16:9 landscape still with the title
+	ArtDisc       = "disc"  // disc art (DVD, Blu-ray, CD)
+	ArtCharacter  = "character"
+	ArtSeason     = "season_poster"
+)

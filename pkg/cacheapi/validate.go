@@ -199,8 +199,8 @@ func (r Record) Validate() error {
 	switch r.Status {
 	case StatusReady:
 	case StatusWithdrawn:
-		if len(r.Editions) > 0 || r.Base != nil || r.Credits != nil {
-			return errors.New("a withdrawn record has no editions, base metadata or credits")
+		if len(r.Editions) > 0 || r.Base != nil || r.Credits != nil || r.Details != nil || r.Ratings != nil || r.Artwork != nil {
+			return errors.New("a withdrawn record has no editions, base metadata, credits, details, ratings or artwork")
 		}
 		return nil
 	default:
@@ -211,6 +211,12 @@ func (r Record) Validate() error {
 	}
 	if (r.Credits != nil) != (r.Key.Kind == KindMusicVideo) {
 		return errors.New("a music video's record has credits, and only a music video's")
+	}
+	if err := r.Ratings.validate(); err != nil {
+		return err
+	}
+	if err := r.Artwork.validate(); err != nil {
+		return err
 	}
 
 	sources := map[string]bool{}
@@ -413,6 +419,35 @@ func (r ContributeRequest) Validate() error {
 			if e.RuntimeMin < 0 || e.RuntimeMin > MaxRuntimeMin {
 				return fmt.Errorf("%s: runtime %d is out of range", it.Key(), e.RuntimeMin)
 			}
+		}
+	}
+	return nil
+}
+
+func (r *Ratings) validate() error {
+	if r == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, sc := range r.Scores {
+		if sc.Source == "" || seen[sc.Source] {
+			return fmt.Errorf("ratings: score source %q empty or listed twice", sc.Source)
+		}
+		seen[sc.Source] = true
+		if sc.Max <= 0 || sc.Value < 0 || sc.Value > sc.Max || sc.Votes < 0 {
+			return fmt.Errorf("ratings: %s score %v of %v isn't a score", sc.Source, sc.Value, sc.Max)
+		}
+	}
+	return nil
+}
+
+func (a *Artwork) validate() error {
+	if a == nil {
+		return nil
+	}
+	for _, im := range a.Images {
+		if im.Kind == "" || im.Source == "" || !strings.HasPrefix(im.URL, "https://") {
+			return fmt.Errorf("artwork: an image needs a kind, a source and an https address (%q)", im.URL)
 		}
 	}
 	return nil

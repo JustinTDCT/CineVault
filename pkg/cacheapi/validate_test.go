@@ -238,3 +238,27 @@ func TestNewKindKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateRichRecord(t *testing.T) {
+	var r Record
+	readGolden(t, "record_rich.json", &r)
+	bad := r
+	bad.Ratings = &Ratings{Scores: []Score{{Source: "imdb", Value: 11, Max: 10}}}
+	if bad.Validate() == nil {
+		t.Error("a score above its scale passed")
+	}
+	bad = r
+	bad.Ratings = &Ratings{Scores: []Score{{Source: "imdb", Value: 8, Max: 10}, {Source: "imdb", Value: 8, Max: 10}}}
+	if bad.Validate() == nil {
+		t.Error("a score source listed twice passed")
+	}
+	bad = r
+	bad.Artwork = &Artwork{Images: []Image{{Kind: ArtLogo, URL: "http://x/y.png", Source: "fanart"}}}
+	if bad.Validate() == nil {
+		t.Error("an http image passed")
+	}
+	w := Record{Key: r.Key, Status: StatusWithdrawn, RecordVersion: 2, Details: r.Details}
+	if w.Validate() == nil {
+		t.Error("a withdrawn record with details passed")
+	}
+}

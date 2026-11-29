@@ -1,0 +1,52 @@
+{
+  "key": {"kind": "movie", "tmdb_id": 679},
+  "status": "ready",
+  "record_version": 5,
+  "published_at": "2026-11-29T16:00:00Z",
+  "edition_list_version": 2,
+  "editions": [
+    {"edition": "theatrical", "status": "published", "runtime_min": 137, "runtime_sources": ["s1"], "confidence": "high"}
+  ],
+  "details": {
+    "title": "Aliens",
+    "original_title": "Aliens",
+    "overview": "Ripley returns to LV-426 with a unit of colonial marines.",
+    "tagline": "This time it's war.",
+    "release_date": "1986-07-18",
+    "runtime_min": 137,
+    "genres": ["Action", "Thriller", "Science Fiction"],
+    "content_ratings": [{"country": "US", "rating": "R"}],
+    "directors": ["James Cameron"],
+    "writers": ["James Cameron", "David Giler", "Walter Hill"],
+    "cast": [{"name": "Sigourney Weaver", "character": "Ellen Ripley"}, {"name": "Michael Biehn", "character": "Corporal Dwayne Hicks"}],
+    "studios": ["20th Century Fox", "Brandywine Productions"],
+    "countries": ["US", "GB"],
+    "languages": ["en"],
+    "awards": "Won 2 Oscars. 19 wins & 22 nominations total",
+    "collection": {"tmdb_id": 8091, "name": "Alien Collection"},
+    "external_ids": {"imdb": "tt0090605", "tmdb": "679", "trakt": "534"},
+    "from": {"title": "tmdb", "overview": "tmdb", "tagline": "tmdb", "release_date": "tmdb", "runtime_min": "tmdb", "genres": "tmdb",
+             "content_ratings": "tmdb", "directors": "tmdb", "writers": "tmdb", "cast": "tmdb", "studios": "tmdb", "countries": "tmdb",
+             "languages": "tmdb", "awards": "omdb", "collection": "tmdb", "external_ids": "tmdb"}
+  },
+  "ratings": {
+    "updated_at": "2026-11-29T15:58:00Z",
+    "scores": [
+      {"source": "imdb", "value": 8.4, "max": 10, "votes": 812000, "via": "mdblist"},
+      {"source": "rotten_tomatoes", "value": 97, "max": 100, "via": "mdblist"},
+      {"source": "metacritic", "value": 84, "max": 100, "via": "mdblist"},
+      {"source": "letterboxd", "value": 4.1, "max": 5, "via": "mdblist"},
+      {"source": "trakt", "value": 8.3, "max": 10, "votes": 41000}
+    ]
+  },
+  "artwork": {
+    "images": [
+      {"kind": "logo", "url": "https://assets.fanart.tv/fanart/movies/679/hdmovielogo/aliens-1.png", "lang": "en", "likes": 12, "source": "fanart"},
+      {"kind": "disc", "url": "https://assets.fanart.tv/fanart/movies/679/moviedisc/aliens-2.png", "lang": "en", "likes": 4, "source": "fanart"},
+      {"kind": "background", "url": "https://assets.fanart.tv/fanart/movies/679/moviebackground/aliens-3.jpg", "likes": 9, "source": "fanart"}
+    ]
+  },
+  "sources": [
+    {"id": "s1", "name": "TMDb", "url": "https://www.themoviedb.org/movie/679"}
+  ]
+}
