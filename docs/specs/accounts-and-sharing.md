@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 1 · 29 Nov 2026 · 3 open questions · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 2 · 29 Nov 2026 · decisions complete · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 
@@ -12,6 +12,9 @@ Status: Draft 1 · 29 Nov 2026 · 3 open questions · Related: [feature list](..
 | 4 | Who streams the video? | **My server, directly** to the friend's apps. My conversion and bandwidth limits apply to the link. |
 | 5 | What does my server learn about the friend's household? | **The minimum:** an anonymous, stable ID per viewer (for resume points) and that viewer's age limit. No names. More can be added later. |
 | 6 | Can I see what's watched through a share? | **Yes.** Every play is recorded against its source: my household (per person), each guest, each linked server (as a whole). So I can tell what nobody in my household watches but someone I share with does, and what nobody watches at all. |
+| 7 | Titles with no age rating? | **Hidden when shared.** Sharing is by library; a title with no rating (from TMDb, the cache or set by hand) is hidden from the link until it gets one, then appears. Each link has an **Allow titles with no rating** switch, off by default, for libraries such as home movies. The same rule and switch apply to guests and to household accounts with an age limit. |
+| 8 | Viewers in other countries? | **Each limit is checked in its own country's ratings, and a title must pass every one.** A title with no rating in that country counts as unrated (decision 7). |
+| 9 | Names in reports? | **Guests by name** (they're my accounts); **linked servers only as the link** ("Bob's server"). |
 
 ## 1. Goal
 
@@ -40,6 +43,8 @@ Every account has a name, email, password (USR-12 rules), optional PIN for quick
 
 - Per library and per account: **None** (hidden entirely), **View**, or **Edit** (change titles and the library; household only).
 - **Age limit** per account: the highest rating allowed in the account's rating region, for example PG-13 (US) or 12 (GB). Titles above it are hidden everywhere: libraries, Home, search, collections, Continue. Ratings come from `titles.content_ratings` (migration 0022), which hold every country's rating, so each viewer is checked in their own region.
+- **Titles with no rating** in the viewer's region are hidden from accounts with an age limit and from guests, unless that account's **Allow titles with no rating** switch is on (off by default). Once a title gets a rating, from TMDb, the cache or by hand, it's checked like any other and appears if it passes.
+- **Ratings by hand:** Edit details on a title sets its rating for the server's region, saved and locked like other edited fields, so home movies and other titles no source rates can be shared.
 - Children also get: no Settings, no Edit, a PIN to leave the child profile, and optional time limits later.
 
 ## 5. Linking servers
@@ -49,6 +54,7 @@ Every account has a name, email, password (USR-12 rules), optional PIN for quick
 **What I set per link** (Bob can't change any of it):
 - Which libraries Bob's server sees (a library can never be Edit over a link).
 - A **ceiling** age rating: nothing above it reaches Bob's household, whatever his own settings say.
+- **Allow titles with no rating:** off by default, so a shared library's unrated titles stay hidden until they're rated. Turn it on for a link to share, say, home movies as they are. I can change it, like everything here, by editing how I share with Bob.
 - Downloads allowed or not; maximum streams at once; maximum quality or bitrate; an optional expiry.
 
 **What Bob's server does:**
@@ -56,7 +62,7 @@ Every account has a name, email, password (USR-12 rules), optional PIN for quick
 - Applies Bob's own limits too: if his child is limited to PG-13, my R-rated titles are hidden from her.
 - Searches my server alongside his own: his titles first, then mine; when both have a title (same TMDb or other ID), his copy leads and mine is listed as "Also on Justin's server".
 
-**How limits are enforced.** Bob's server asks my server for lists, search results and playback on behalf of one viewer, sending that viewer's anonymous ID, age limit and rating region. **My server checks every request itself:** it applies the stricter of my ceiling for the link and the viewer's limit, so a misbehaving or out-of-date server can't loosen either. Titles are filtered before anything is returned, so a hidden title is never listed, searched or playable.
+**How limits are enforced.** Bob's server asks my server for lists, search results and playback on behalf of one viewer, sending that viewer's anonymous ID, age limit and rating region. **My server checks every request itself:** a title must pass my ceiling for the link (in my rating region) and the viewer's limit (in the viewer's region), so a misbehaving or out-of-date server can't loosen either. A title unrated in either region is hidden unless the link allows titles with no rating. Titles are filtered before anything is returned, so a hidden title is never listed, searched or playable.
 
 **No re-sharing.** Content from a link is only offered to Bob's household members: never to Bob's guests or Bob's own links. My stream limit for the link is the backstop.
 
@@ -94,6 +100,4 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 ## 10. Open questions
 
-1. **Titles with no rating** (home videos, many music videos, some imports): hidden from viewers with an age limit, or shown? *Suggest: hidden from children, shown to other limited viewers; the owner can rate a title by hand.*
-2. **Different countries:** Bob's child in Germany is limited to FSK 12 and my ceiling for Bob is US PG-13. *Suggest: each limit is checked in its own region, and a title must pass both; a title without a rating in that region counts as unrated (question 1).*
-3. **Guests and linked users in reports by name?** Guests are mine, so they're shown by name; linked servers only as the link. Confirm that's what you want from decision 6.
+None. Decisions 7 to 9 settled the last three on 29 Nov 2026.

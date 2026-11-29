@@ -40,7 +40,7 @@ STATUS = {
     "MET-03": ("P", "The CineVault Cache acts as one combined provider for subscribers.", "A way to add other providers (plugins)."),
     "MET-04": ("N", "", "AniDB or AniList for anime, with absolute episode numbers."),
     "MET-05": ("P", "TMDb's collection name shows above a movie's title.", "Build the collections-and-viewing-orders spec: automatic and manual collections, their pages, viewing orders."),
-    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match.", "Tags (none yet)."),
+    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match.", "Tags (none yet); setting a title's age rating by hand, so unrated titles can be shared (accounts-and-sharing spec §4)."),
     "MET-07": ("N", "", "Select many titles (the new filters help) and edit or lock them together."),
     "MET-08": ("D", "Art by URL, upload or choice from the sources.", ""),
     "MET-09": ("N", "", "A setting to show original-language titles."),
@@ -236,7 +236,7 @@ STATUS.update({
     "USR-14": ("N", "", "Comes with accounts (USR-01)."),
     "USR-15": ("P", "Overlay layouts per library.", "A per-user layout that overrides the library's."),
     "HOM-12": ("N", "", "Comes with accounts (USR-01)."),
-    "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
+    "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, whether unrated titles show (hidden by default), downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
     "ADM-15": ("N", "", "HTTPS on/off with an uploaded certificate and key."),
 })
 
