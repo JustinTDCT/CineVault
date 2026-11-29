@@ -133,7 +133,7 @@ Settings come from environment variables:
 | `CINEVAULT_CACHE_TOKEN` | none | A CineVault Cache subscription token. Optional: the token can instead be saved in Settings → CineVault Cache, which checks it with the cache first. When this variable is set it wins, and Settings shows it read-only. Without any token the server only shares titles with the cache (if sharing is on). `make run` reads both from `~/.config/cinevault/cache.env`. |
 | `CINEVAULT_TMDB_TOKEN` | none | TMDb API read access token. Without it, titles aren't matched to TMDb. `make run` reads it from `~/.config/cinevault/tmdb.env`. |
 | `CINEVAULT_COMICVINE_KEY` | none | Comic Vine API key (free at comicvine.gamespot.com/api). Without it, comic series aren't looked up. `make run` reads it from `~/.config/cinevault/comicvine.env`. |
-| `CINEVAULT_GOOGLE_BOOKS_KEY` | none | Optional Google Books API key. Google Books is the fallback for books and audiobooks Open Library doesn't have; without a key it uses a small anonymous quota. |
+| `CINEVAULT_GOOGLE_BOOKS_KEY` | none | Optional Google Books API key. Google Books is the fallback for books and audiobooks Open Library doesn't have; without a key it uses a small anonymous quota, often used up. `make run` reads it from `~/.config/cinevault/googlebooks.env`. |
 
 ### TV file names
 

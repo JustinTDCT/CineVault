@@ -238,7 +238,7 @@ func run(log *slog.Logger) error {
 	audibleFinder := match.AudibleFinder{A: &audible.Client{UserAgent: agent}, On: audibleOn.Load}
 	addLookup("book", match.Tiered{Tiers: []match.Finder{books, google}})
 	addLookup("audiobook", match.Tiered{Tiers: []match.Finder{audibleFinder, books, google}})
-	log.Info("metadata", "books", "Open Library, Google Books", "audible", sources.Audible)
+	log.Info("metadata", "books", "Open Library, Google Books", "google_books_key", cfg.GoogleBooksKey != "", "audible", sources.Audible)
 	if cfg.ComicVineKey != "" {
 		addLookup("comic", match.ComicFinder{CV: &comicvine.Client{APIKey: cfg.ComicVineKey, UserAgent: agent}})
 		log.Info("metadata", "source", "Comic Vine")

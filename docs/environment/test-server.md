@@ -155,6 +155,14 @@ printf 'CINEVAULT_COMICVINE_KEY=%s\n' "$K" > ~/.config/cinevault/comicvine.env; 
 chmod 600 ~/.config/cinevault/comicvine.env
 ```
 
+**Google Books key** (optional; the fallback for books and audiobooks Open Library doesn't have) is in `~/.config/cinevault/googlebooks.env` (mode 600) as `CINEVAULT_GOOGLE_BOOKS_KEY=…`. Without it Google Books shares an anonymous daily quota that is often used up ("Google Books: daily quota used up"). In Google Cloud Console: create a project, enable the Books API, then APIs & Services → Credentials → Create credentials → API key, restricted to the Books API. `make run` loads it if the file exists:
+
+```bash
+read -rsp 'Google Books API key: ' K; echo
+printf 'CINEVAULT_GOOGLE_BOOKS_KEY=%s\n' "$K" > ~/.config/cinevault/googlebooks.env; unset K
+chmod 600 ~/.config/cinevault/googlebooks.env
+```
+
 Albums (MusicBrainz) and books and audiobooks (Open Library) need no key.
 
 **CineVault Cache** URL and subscription token are in `~/.config/cinevault/cache.env` (mode 600) as `CINEVAULT_CACHE_URL=…` and `CINEVAULT_CACHE_TOKEN=…`. `make run` loads it if the file exists. Since 27 Nov 2026 the token can be saved in Settings → CineVault Cache instead; the variable, when set, wins. Without a token the server still shares its titles with the cache (Settings, "Help build the CineVault Cache").
