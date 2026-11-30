@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "29 Nov 2026"
+UPDATED = "30 Nov 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
@@ -73,15 +73,15 @@ STATUS = {
     "PLY-13": ("D", "Files label Atmos, DTS:X, DTS-HD MA and TrueHD correctly.", ""),
     "PLY-14": ("N", "", "A stats overlay in the player: direct or converted, bitrate, codecs, buffer."),
     "PLY-15": ("P", "Speed control for audiobooks.", "Speed control in the video player."),
-    "PLY-16": ("N", "", "Detect intros and credits (audio fingerprints or chapters) and offer Skip."),
-    "PLY-17": ("N", "", "Seek-bar preview images (trickplay)."),
+    "PLY-16": ("N", "A Find intros, recaps and credits switch (and Find commercials) in Settings → Analysis, per server and per library, not built yet.", "Detect intros and credits (audio fingerprints or chapters) and offer Skip."),
+    "PLY-17": ("N", "Seek-bar previews and Chapter pictures switches in Settings → Analysis, per server and per library, not built yet.", "Seek-bar preview images (trickplay)."),
     "PLY-18": ("N", "", "Trailers and pre-roll before a movie."),
     "PLY-19": ("N", "", "Ask after several episodes in a row."),
     "PLY-20": ("D", "The next episode plays when one ends.", "A countdown with Cancel."),
     "PLY-21": ("N", "", "Chromecast from the web app."),
     "PLY-22": ("N", "", "A DLNA server."),
     "PLY-23": ("N", "", "Watch together, synced (needs accounts first)."),
-    "PLY-24": ("N", "", "ReplayGain or loudness levelling for music."),
+    "PLY-24": ("N", "An Even out loudness switch in Settings → Analysis, per server and per library, not built yet.", "ReplayGain or loudness levelling for music."),
     # Subtitles & tracks
     "SUB-01": ("N", "", "Embedded and external (.srt, .ass) subtitles, chosen in the player, burned in when converting. Next on the plan."),
     "SUB-02": ("N", "", "Download subtitles (OpenSubtitles)."),
@@ -192,6 +192,7 @@ STATUS = {
 }
 
 NEW_NOTE = "Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research."
+NEW_NOTE_30 = "Added 30 Nov 2026 from CineVault's own work; not part of the 30 Sep research."
 
 # Rows added after the 30 Sep research: (ID, feature, Plex, Emby, Jellyfin,
 # votes, board, notes). Status words as in the research; "—" where it wasn't
@@ -216,12 +217,13 @@ NEW_ROWS = [
     ("HOM-12", "Per-user library order in the side menu", "—", "—", "—", None, "", NEW_NOTE),
     ("REM-10", "Link servers: share with another server's owner, who passes it to their household under both servers' limits", "—", "—", "—", None, "", NEW_NOTE),
     ("ADM-15", "HTTPS with your own certificate and key (PEM)", "—", "—", "—", None, "", NEW_NOTE),
+    ("MET-31", "Keep a title's progress, edits and edition when its files are moved or renamed", "—", "—", "—", None, "", NEW_NOTE_30),
 ]
 
 STATUS.update({
     "LIB-15": ("N", "", "A library type with ThePornDB matching. Needs accounts and permissions first; never shared with or looked up on the CineVault Cache."),
     "LIB-16": ("N", "", "A clip library type with no lookups, after accounts. Never sent to the cache."),
-    "MET-23": ("N", "A file fingerprint (size plus a hash of both ends) recognizes the same file after a rename or move.", "pHash of sampled frames to find the same video at another quality; Chromaprint/AcoustID for songs; a Duplicates switch and page."),
+    "MET-23": ("P", "Songs and music videos are identified by their sound (Chromaprint and AcoustID, migration 0030). Settings → Analysis has a Find duplicate videos switch, per server and per library, not built yet.", "pHash of sampled frames to find the same video at another quality; duplicate songs by recording; a Duplicates page."),
     "MET-24": ("P", "IMDb ID kept; TMDb sends show status but it isn't stored.", "Store studio, country, status, trailer and OMDb ID; tags you add yourself (MET-06)."),
     "MET-25": ("P", "Film awards from the cache for subscribers.", "Song, album and book awards (Wikidata is a free source)."),
     "MET-26": ("N", "", "Key notes per issue from Comic Vine's character and story-arc data."),
@@ -238,6 +240,7 @@ STATUS.update({
     "HOM-12": ("N", "", "Comes with accounts (USR-01)."),
     "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, whether unrated titles show (hidden by default), downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
     "ADM-15": ("N", "", "HTTPS on/off with an uploaded certificate and key."),
+    "MET-31": ("P", "Each file's fingerprint (its size plus a hash of its first and last 64 KiB) is stored; files of a deleted library kept for later get their details back by it, in any folder and under any name.", "Within a library: when a scan finds a new file whose fingerprint matches a missing one, move that file to its new path instead of adding it, keeping progress, edits, edition and analysis results. Matters now that a library can have several folders (30 Nov)."),
 })
 
 # What the earlier version's notes asked for, on the row it belongs to.
@@ -333,6 +336,8 @@ def update_md():
         s = s.replace("One row per feature, each with an ID for planning.",
                       f"One row per feature, each with an ID for planning. The {len(new)} rows marked \"Added 29 Nov 2026\" come from CineVault's own notes: "
                       "they weren't part of that research, so their Plex, Emby and Jellyfin columns are blank and they're never marked as gaps.", 1)
+    s = re.sub(r'The \d+ rows marked "Added[^"]*" come from CineVault\'s own notes',
+               f'The {len(new)} rows marked "Added" (29 or 30 Nov 2026) come from CineVault\'s own notes', s)
     c = summary()
     block = (
         f"**CineVault ({UPDATED}):** {c['D']} done · {c['T']} built, not yet tested on the server · {c['P']} partial · "
@@ -396,7 +401,7 @@ function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[
             1,
         )
         s = s.replace('colspan="6"', 'colspan="7"')
-        s = s.replace("gap:!HAS(p)&&!HAS(e)&&!HAS(j),", "gap:!HAS(p)&&!HAS(e)&&!HAS(j)&&!/^Added 29 Nov/.test(n||\"\"),", 1)
+        s = s.replace("gap:!HAS(p)&&!HAS(e)&&!HAS(j),", "gap:!HAS(p)&&!HAS(e)&&!HAS(j)&&!/^Added \\d/.test(n||\"\"),", 1)
         s = s.replace(
             "</style>",
             ".cv{min-width:16em;max-width:24em}.cv .note{display:block;margin-top:.3em}"
@@ -404,6 +409,8 @@ function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[
             ".cv-N{background:#555;color:#fff}.cv-X{background:transparent;border:1px solid #888}\n</style>",
             1,
         )
+    # Pages written before rows were added on 30 Nov only skipped 29 Nov's.
+    s = s.replace("&&!/^Added 29 Nov/.test(", "&&!/^Added \\d/.test(", 1)
     p.write_text(s)
 
 
