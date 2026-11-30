@@ -73,10 +73,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUTH_EVENT, on);
   }, [refresh]);
 
+  // Leaving a child's profile asks for a grown-up's PIN first.
+  const [leaving, setLeaving] = useState(false);
   const switchProfile = useCallback(async () => {
+    if (state?.profile?.kind === "child") {
+      setLeaving(true);
+      return;
+    }
     await api.switchProfile().catch(() => {});
     refresh();
-  }, [refresh]);
+  }, [refresh, state]);
   const signOut = useCallback(async () => {
     await api.signOut().catch(() => {});
     refresh();
@@ -110,6 +116,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div key={state!.profile!.id} style={{ display: "contents" }}>
         {children}
       </div>
+      {leaving ? (
+        <LeaveChild
+          onCancel={() => setLeaving(false)}
+          onLeft={() => {
+            setLeaving(false);
+            refresh();
+          }}
+        />
+      ) : null}
     </ProfileContext.Provider>
   );
 }
@@ -305,9 +320,42 @@ function WhoIsWatching({ onChosen, onSignOut }: { onChosen: (s: AuthState) => vo
   );
 }
 
+/** A grown-up's PIN, to leave a child's profile. */
+function LeaveChild({ onCancel, onLeft }: { onCancel: () => void; onLeft: () => void }) {
+  return (
+    <div className="gate gate--over" role="dialog" aria-modal="true" aria-label="Leave this profile">
+      <div className="gate__card gate__card--wide">
+        <h1 className="cv-page-title gate__title">Grown-ups only</h1>
+        <PinPad
+          profile={{ id: 0, name: "a grown-up", kind: "member", has_pin: true }}
+          prompt="A grown-up's PIN to leave this profile"
+          onCancel={onCancel}
+          onSubmit={async (pin) => {
+            await api.switchProfile(pin);
+            onLeft();
+          }}
+          cancelLabel="Stay here"
+        />
+      </div>
+    </div>
+  );
+}
+
 /** A PIN pad: type on a keyboard, or press the keys with a mouse or a TV
  *  remote. Wrong PINs clear it and say so. */
-function PinPad({ profile, onCancel, onSubmit }: { profile: ProfileCard; onCancel: () => void; onSubmit: (pin: string) => Promise<void> }) {
+function PinPad({
+  profile,
+  onCancel,
+  onSubmit,
+  prompt,
+  cancelLabel = "Back to profiles",
+}: {
+  profile: ProfileCard;
+  onCancel: () => void;
+  onSubmit: (pin: string) => Promise<void>;
+  prompt?: string;
+  cancelLabel?: string;
+}) {
   const [pin, setPin] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -332,8 +380,8 @@ function PinPad({ profile, onCancel, onSubmit }: { profile: ProfileCard; onCance
   };
   return (
     <div className="pinpad">
-      <Avatar name={profile.name} id={profile.id} />
-      <p className="pinpad__who">Enter {profile.name}'s PIN</p>
+      {profile.id ? <Avatar name={profile.name} id={profile.id} /> : null}
+      <p className="pinpad__who">{prompt ?? `Enter ${profile.name}'s PIN`}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -346,7 +394,7 @@ function PinPad({ profile, onCancel, onSubmit }: { profile: ProfileCard; onCance
           type="password"
           inputMode="numeric"
           autoComplete="off"
-          aria-label={`${profile.name}'s PIN`}
+          aria-label={prompt ?? `${profile.name}'s PIN`}
           value={pin}
           maxLength={8}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
@@ -375,7 +423,7 @@ function PinPad({ profile, onCancel, onSubmit }: { profile: ProfileCard; onCance
         </p>
       ) : null}
       <button type="button" className="cv-linkish" onClick={onCancel}>
-        Back to profiles
+        {cancelLabel}
       </button>
     </div>
   );

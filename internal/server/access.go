@@ -32,7 +32,26 @@ func (s *Server) viewerFor(ctx context.Context, u catalog.User) (catalog.Viewer,
 	if region == "" {
 		region = s.ratingRegion()
 	}
-	return catalog.Viewer{Levels: a.Levels, AgeLimit: a.AgeLimit, Region: region, AllowUnrated: a.AllowUnrated}, nil
+	levels := map[int64]string{}
+	for id, l := range a.Levels {
+		if l == catalog.AccessEdit && u.Kind != catalog.UserMember {
+			l = catalog.AccessView // children and guests never edit
+		}
+		levels[id] = l
+	}
+	if u.Kind == catalog.UserGuest {
+		// A guest sees only the libraries shared with them.
+		libs, err := s.opt.Libraries.Libraries(ctx)
+		if err != nil {
+			return catalog.Viewer{}, err
+		}
+		for _, l := range libs {
+			if _, set := levels[l.ID]; !set {
+				levels[l.ID] = catalog.AccessNone
+			}
+		}
+	}
+	return catalog.Viewer{Levels: levels, AgeLimit: a.AgeLimit, Region: region, AllowUnrated: a.AllowUnrated}, nil
 }
 
 // requestViewer is the request's viewer: everything when accounts are off.
@@ -221,6 +240,11 @@ type AccessView struct {
 	Scale        []catalog.RatingAge `json:"scale"`
 	// Applies is false for the owner and admins, who see everything.
 	Applies bool `json:"applies"`
+	// DefaultLevel is a library's level when not set: "none" for a guest,
+	// who sees only what's shared with them; "view" otherwise. CanEdit is
+	// false for children and guests.
+	DefaultLevel string `json:"default_level"`
+	CanEdit      bool   `json:"can_edit"`
 }
 
 func (s *Server) accessView(u catalog.User, a catalog.UserAccess) AccessView {
@@ -228,8 +252,12 @@ func (s *Server) accessView(u catalog.User, a catalog.UserAccess) AccessView {
 	if region == "" {
 		region = s.ratingRegion()
 	}
+	def := catalog.AccessView
+	if u.Kind == catalog.UserGuest {
+		def = catalog.AccessNone
+	}
 	return AccessView{UserAccess: a, ServerRegion: s.ratingRegion(), Scale: catalog.RatingScale(region),
-		Applies: !u.IsAdmin && u.Kind != catalog.UserOwner}
+		Applies: !u.IsAdmin && u.Kind != catalog.UserOwner, DefaultLevel: def, CanEdit: u.Kind == catalog.UserMember}
 }
 
 func (s *Server) getUserAccess(w http.ResponseWriter, r *http.Request) {
@@ -269,6 +297,10 @@ func (s *Server) putUserAccess(w http.ResponseWriter, r *http.Request) {
 	for id, level := range a.Levels {
 		if level != catalog.AccessNone && level != catalog.AccessView && level != catalog.AccessEdit {
 			writeError(w, http.StatusBadRequest, "A library's access is none, view or edit (library "+strconv.FormatInt(id, 10)+").")
+			return
+		}
+		if level == catalog.AccessEdit && u.Kind != catalog.UserMember {
+			writeError(w, http.StatusBadRequest, "Children and guests can view libraries, not edit them.")
 			return
 		}
 	}

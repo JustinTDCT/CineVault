@@ -93,3 +93,55 @@ func TestIntegrationAccounts(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Phase 3: a child has a parent and no sign-in; a guest has a sign-in and an
+// end date, after which its sessions stop working.
+func TestIntegrationChildrenAndGuests(t *testing.T) {
+	d := testDatabase(t)
+	ctx := context.Background()
+	if _, err := d.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserOwner, Name: "Justin", Email: "j@example.com", PasswordHash: "pw", PINHash: "pin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kid, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserChild, Name: "Mia", ParentID: &owner.ID})
+	if err != nil || kid.ParentID == nil || *kid.ParentID != owner.ID || kid.Email != "" {
+		t.Fatalf("child %+v %v", kid, err)
+	}
+	// The table refuses a child with a password, or without a parent.
+	if _, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserChild, Name: "X", ParentID: &owner.ID, Email: "x@example.com", PasswordHash: "pw"}); err == nil {
+		t.Error("child with a sign-in")
+	}
+	if _, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserChild, Name: "Y"}); err == nil {
+		t.Error("child without a parent")
+	}
+	end := time.Now().Add(time.Hour)
+	guest, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserGuest, Name: "Bob", Email: "bob@example.com", PasswordHash: "pw", ExpiresAt: &end})
+	if err != nil || guest.ExpiresAt == nil {
+		t.Fatalf("guest %+v %v", guest, err)
+	}
+	sum := []byte("guest-device-xxxxxxxxxxxxxxxxxxx")
+	if err := d.CreateDeviceSession(ctx, sum, guest.ID, time.Now().Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.DeviceSession(ctx, sum); err != nil {
+		t.Fatalf("guest session before the end: %v", err)
+	}
+	// Ended yesterday: the session stops; clearing the date brings it back.
+	yesterday := time.Now().AddDate(0, 0, -2).Format("2006-01-02")
+	if u, err := d.UpdateUser(ctx, guest.ID, catalog.UserUpdate{Expires: &yesterday}); err != nil || u.ExpiresAt == nil {
+		t.Fatalf("set end %+v %v", u, err)
+	}
+	if _, err := d.DeviceSession(ctx, sum); !errors.Is(err, catalog.ErrNotFound) {
+		t.Errorf("expired guest still signed in: %v", err)
+	}
+	none := ""
+	if u, _ := d.UpdateUser(ctx, guest.ID, catalog.UserUpdate{Expires: &none}); u.ExpiresAt != nil {
+		t.Error("end date not cleared")
+	}
+	if _, err := d.DeviceSession(ctx, sum); err != nil {
+		t.Errorf("guest without an end date: %v", err)
+	}
+}

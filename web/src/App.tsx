@@ -72,10 +72,12 @@ export function App() {
           ) : null}
           <div className="cv-sidebar__spacer" />
           <BuildVersion />
-          <a {...linkTo(admin ? "/settings" : "/settings/account")} {...current(route.page === "settings")}>
-            <Icon name="settings" />
-            Settings
-          </a>
+          {who?.profile.kind !== "child" ? (
+            <a {...linkTo(admin ? "/settings" : "/settings/account")} {...current(route.page === "settings")}>
+              <Icon name="settings" />
+              Settings
+            </a>
+          ) : null}
           {who ? (
             <div className="profile-chip">
               <Avatar name={who.profile.name} id={who.profile.id} size="small" />

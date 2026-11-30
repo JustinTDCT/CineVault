@@ -20,7 +20,13 @@ type User struct {
 	HasPIN    bool      `json:"has_pin"`
 	Disabled  bool      `json:"disabled"`
 	CreatedAt time.Time `json:"created_at"`
+	// ParentID is a child's parent; ExpiresAt a guest's end date (nil: none).
+	ParentID  *int64     `json:"parent_id,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
+
+// Expired reports whether a guest's end date has passed.
+func (u User) Expired(now time.Time) bool { return u.ExpiresAt != nil && !now.Before(*u.ExpiresAt) }
 
 // Household reports whether the account belongs to the server's household
 // (shown in "Who's watching?"), as guests don't.
@@ -36,6 +42,8 @@ type NewUser struct {
 	PasswordHash string
 	PINHash      string
 	IsAdmin      bool
+	ParentID     *int64
+	ExpiresAt    *time.Time
 }
 
 // UserUpdate changes an account; nil fields stay as they are.
@@ -44,6 +52,8 @@ type UserUpdate struct {
 	Email    *string `json:"email"`
 	IsAdmin  *bool   `json:"is_admin"`
 	Disabled *bool   `json:"disabled"`
+	// Expires is a guest's end date, "YYYY-MM-DD" ("" takes it away).
+	Expires *string `json:"expires"`
 }
 
 // Session is a signed-in device, or a profile chosen on one.

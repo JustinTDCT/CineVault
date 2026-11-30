@@ -12,11 +12,13 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 )
 
-const userColumns = `id, kind, name, coalesce(email, ''), is_admin, pin_hash IS NOT NULL, disabled_at IS NOT NULL, created_at`
+const userColumns = `id, kind, name, coalesce(email, ''), is_admin, pin_hash IS NOT NULL, disabled_at IS NOT NULL, created_at,
+	parent_id, expires_at`
 
 func scanUser(row pgx.Row, extra ...any) (catalog.User, error) {
 	var u catalog.User
-	err := row.Scan(append([]any{&u.ID, &u.Kind, &u.Name, &u.Email, &u.IsAdmin, &u.HasPIN, &u.Disabled, &u.CreatedAt}, extra...)...)
+	err := row.Scan(append([]any{&u.ID, &u.Kind, &u.Name, &u.Email, &u.IsAdmin, &u.HasPIN, &u.Disabled, &u.CreatedAt,
+		&u.ParentID, &u.ExpiresAt}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return u, catalog.ErrNotFound
 	}
@@ -53,9 +55,9 @@ func (d *DB) CreateUser(ctx context.Context, n catalog.NewUser) (catalog.User, e
 		pw = &n.PasswordHash
 	}
 	u, err := scanUser(d.Pool.QueryRow(ctx, `
-		INSERT INTO users (kind, name, email, password_hash, pin_hash, is_admin)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING `+userColumns,
-		n.Kind, strings.TrimSpace(n.Name), email, pw, pin, n.IsAdmin || n.Kind == catalog.UserOwner))
+		INSERT INTO users (kind, name, email, password_hash, pin_hash, is_admin, parent_id, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+userColumns,
+		n.Kind, strings.TrimSpace(n.Name), email, pw, pin, n.IsAdmin || n.Kind == catalog.UserOwner, n.ParentID, n.ExpiresAt))
 	return u, conflict(err)
 }
 
@@ -119,11 +121,24 @@ func (d *DB) UpdateUser(ctx context.Context, id int64, up catalog.UserUpdate) (c
 		return catalog.User{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// Expires: nil leaves it, "" clears it, a date sets the end of that day
+	// (UTC).
+	var expires *time.Time
+	clearExpiry := false
+	if up.Expires != nil {
+		if *up.Expires == "" {
+			clearExpiry = true
+		} else if t, err := time.Parse("2006-01-02", *up.Expires); err == nil {
+			t = t.Add(24 * time.Hour)
+			expires = &t
+		}
+	}
 	u, err := scanUser(tx.QueryRow(ctx, `
 		UPDATE users SET name = coalesce($2, name), email = coalesce($3, email), is_admin = coalesce($4, is_admin),
 		       disabled_at = CASE WHEN $5::boolean IS NULL THEN disabled_at
-		                          WHEN $5 THEN coalesce(disabled_at, now()) ELSE NULL END
-		WHERE id = $1 RETURNING `+userColumns, id, name, email, up.IsAdmin, up.Disabled))
+		                          WHEN $5 THEN coalesce(disabled_at, now()) ELSE NULL END,
+		       expires_at = CASE WHEN $7 THEN NULL ELSE coalesce($6, expires_at) END
+		WHERE id = $1 RETURNING `+userColumns, id, name, email, up.IsAdmin, up.Disabled, expires, clearExpiry))
 	if err != nil {
 		return u, conflict(err)
 	}
@@ -201,7 +216,8 @@ func (d *DB) DeviceSession(ctx context.Context, sum []byte) (catalog.Session, er
 	var s catalog.Session
 	err := d.Pool.QueryRow(ctx, `
 		SELECT s.user_id, s.last_seen_at, s.expires_at FROM device_sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_sha256 = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`, sum).Scan(&s.UserID, &s.LastSeenAt, &s.ExpiresAt)
+		WHERE s.token_sha256 = $1 AND s.expires_at > now() AND u.disabled_at IS NULL
+		  AND (u.expires_at IS NULL OR u.expires_at > now())`, sum).Scan(&s.UserID, &s.LastSeenAt, &s.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, catalog.ErrNotFound
 	}
@@ -224,7 +240,8 @@ func (d *DB) ProfileSession(ctx context.Context, sum []byte) (catalog.Session, e
 		SELECT p.user_id, p.last_seen_at, p.expires_at, p.device_token_sha256
 		FROM profile_sessions p JOIN users u ON u.id = p.user_id
 		JOIN device_sessions dv ON dv.token_sha256 = p.device_token_sha256
-		WHERE p.token_sha256 = $1 AND p.expires_at > now() AND dv.expires_at > now() AND u.disabled_at IS NULL`, sum).
+		WHERE p.token_sha256 = $1 AND p.expires_at > now() AND dv.expires_at > now() AND u.disabled_at IS NULL
+		  AND (u.expires_at IS NULL OR u.expires_at > now())`, sum).
 		Scan(&s.UserID, &s.LastSeenAt, &s.ExpiresAt, &s.DeviceSum)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, catalog.ErrNotFound

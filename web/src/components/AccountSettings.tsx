@@ -46,8 +46,9 @@ export function UsersSection() {
   return (
     <div className="cv-settings-group">
       <p className="cv-caption">
-        Everyone here signs devices in with their email and password, and picks themselves on Who's watching with their PIN. Admins can change
-        libraries and settings; members watch, listen and read. Which libraries each person sees, and age limits, come next.
+        Adults sign devices in with their email and password and pick themselves on Who's watching with their PIN. Children are profiles on
+        Who's watching, with no sign-in of their own. Guests sign in on their own devices and never show on yours. Admins change libraries and
+        settings; Access… sets which libraries anyone else sees, and their age limit.
       </p>
       {problem ? (
         <div className="cv-notice cv-notice--error" role="alert">
@@ -67,10 +68,16 @@ export function UsersSection() {
                   {u.id === me?.id ? <span className="cv-caption"> (you)</span> : null}
                 </strong>
                 <span className="cv-caption">
-                  {u.email} · {KIND_LABELS[u.kind]}
-                  {u.is_admin && u.kind !== "owner" ? " · Admin" : ""}
-                  {u.disabled ? " · Turned off" : ""}
-                  {!u.has_pin && u.kind !== "child" ? " · No PIN" : ""}
+                  {[
+                    u.email,
+                    KIND_LABELS[u.kind] + (u.parent_id ? ` of ${users.find((p) => p.id === u.parent_id)?.name ?? "someone"}` : ""),
+                    u.is_admin && u.kind !== "owner" ? "Admin" : "",
+                    u.expires_at ? `Until ${lastDay(u.expires_at)}` : "",
+                    u.disabled ? "Turned off" : "",
+                    !u.has_pin && u.kind !== "child" && u.kind !== "guest" ? "No PIN" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </div>
               {canManage(u) ? (
@@ -80,7 +87,7 @@ export function UsersSection() {
                       Access…
                     </button>
                   ) : null}
-                  {owner && u.kind !== "owner" ? (
+                  {owner && u.kind === "member" ? (
                     <button
                       className="cv-btn cv-btn--small"
                       onClick={() => act(() => api.updateUser(u.id, { is_admin: !u.is_admin }), u.is_admin ? `${u.name} isn't an admin now` : `${u.name} is an admin now`)}
@@ -91,9 +98,11 @@ export function UsersSection() {
                   <button className="cv-btn cv-btn--small" onClick={() => setReset({ user: u, what: "pin" })}>
                     Reset PIN
                   </button>
-                  <button className="cv-btn cv-btn--small" onClick={() => setReset({ user: u, what: "password" })}>
-                    Reset password
-                  </button>
+                  {u.kind !== "child" ? (
+                    <button className="cv-btn cv-btn--small" onClick={() => setReset({ user: u, what: "password" })}>
+                      Reset password
+                    </button>
+                  ) : null}
                   {u.kind !== "owner" && u.id !== me?.id ? (
                     <button
                       className="cv-btn cv-btn--small"
@@ -127,6 +136,8 @@ export function UsersSection() {
       ) : null}
       {adding ? (
         <AddUser
+          adults={(users ?? []).filter((u) => (u.kind === "owner" || u.kind === "member") && !u.disabled)}
+          me={me}
           canMakeAdmin={owner}
           onClose={() => setAdding(false)}
           onAdded={(u) => {
@@ -142,8 +153,37 @@ export function UsersSection() {
   );
 }
 
-function AddUser({ canMakeAdmin, onClose, onAdded }: { canMakeAdmin: boolean; onClose: () => void; onAdded: (u: User) => void }) {
-  const [f, setF] = useState({ name: "", email: "", password: "", pin: "", is_admin: false });
+/** A guest's end, shown as their last day. */
+function lastDay(expiresAt: string): string {
+  return new Date(Date.parse(expiresAt) - 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+}
+
+type Kind = "member" | "child" | "guest";
+
+const KIND_HELP: Record<Kind, string> = {
+  member:
+    "An adult in your household: signs devices in with their email and password, and picks themselves on Who's watching with their PIN.",
+  child:
+    "A child in your household: no email or password, just a profile on Who's watching (a PIN is optional). No Settings, and a grown-up's PIN to leave their profile. Set what they can see with Access….",
+  guest:
+    "Someone outside your household: they sign in on their own devices and never show on your Who's watching. They see no library until you share one with Access….",
+};
+
+function AddUser({
+  adults,
+  me,
+  canMakeAdmin,
+  onClose,
+  onAdded,
+}: {
+  adults: User[];
+  me?: User;
+  canMakeAdmin: boolean;
+  onClose: () => void;
+  onAdded: (u: User) => void;
+}) {
+  const [kind, setKind] = useState<Kind>("member");
+  const [f, setF] = useState({ name: "", email: "", password: "", pin: "", is_admin: false, parent_id: me?.id ?? 0, expires: "" });
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
@@ -151,7 +191,19 @@ function AddUser({ canMakeAdmin, onClose, onAdded }: { canMakeAdmin: boolean; on
     setBusy(true);
     setProblem("");
     try {
-      onAdded(await api.createUser(f));
+      const child = kind === "child";
+      onAdded(
+        await api.createUser({
+          kind,
+          name: f.name,
+          email: child ? "" : f.email,
+          password: child ? "" : f.password,
+          pin: f.pin,
+          is_admin: kind === "member" && f.is_admin,
+          parent_id: child ? f.parent_id : undefined,
+          expires: kind === "guest" && f.expires ? f.expires : undefined,
+        }),
+      );
     } catch (err) {
       setProblem((err as Error).message);
       setBusy(false);
@@ -160,7 +212,7 @@ function AddUser({ canMakeAdmin, onClose, onAdded }: { canMakeAdmin: boolean; on
   return (
     <Dialog
       title="Add someone"
-      subtitle="They sign devices in with this email and password, and choose themselves on Who's watching with the PIN. Give them both; they can change them in Settings → My account."
+      subtitle={KIND_HELP[kind]}
       onClose={onClose}
       footer={
         <>
@@ -174,21 +226,58 @@ function AddUser({ canMakeAdmin, onClose, onAdded }: { canMakeAdmin: boolean; on
       }
     >
       <form id="add-user" className="account-form" onSubmit={submit}>
+        <div className="access-levels" role="radiogroup" aria-label="Kind of account">
+          {(["member", "child", "guest"] as const).map((k) => (
+            <label key={k} className={`access-level${kind === k ? " is-on" : ""}`}>
+              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
+              {k === "member" ? "Adult" : k === "child" ? "Child" : "Guest"}
+            </label>
+          ))}
+        </div>
         <label>
           Name <input className="cv-input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={60} required autoFocus />
         </label>
+        {kind !== "child" ? (
+          <>
+            <label>
+              Email <input className="cv-input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+            </label>
+            <label>
+              Password (12 characters or more)
+              <input className="cv-input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={12} required />
+            </label>
+          </>
+        ) : (
+          <label>
+            Parent
+            <select className="cv-select" value={f.parent_id} onChange={(e) => setF({ ...f, parent_id: Number(e.target.value) })}>
+              {adults.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
-          Email <input className="cv-input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+          {kind === "member" ? "PIN (4 to 8 digits)" : "PIN (optional, 4 to 8 digits)"}
+          <input
+            className="cv-input"
+            inputMode="numeric"
+            pattern="[0-9]{4,8}"
+            autoComplete="off"
+            value={f.pin}
+            onChange={(e) => setF({ ...f, pin: e.target.value })}
+            required={kind === "member"}
+          />
         </label>
-        <label>
-          Password (12 characters or more)
-          <input className="cv-input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} minLength={12} required />
-        </label>
-        <label>
-          PIN (4 to 8 digits)
-          <input className="cv-input" inputMode="numeric" pattern="[0-9]{4,8}" autoComplete="off" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} required />
-        </label>
-        {canMakeAdmin ? (
+        {kind === "guest" ? (
+          <label>
+            Last day (optional)
+            <input className="cv-input" type="date" value={f.expires} onChange={(e) => setF({ ...f, expires: e.target.value })} />
+          </label>
+        ) : null}
+        {canMakeAdmin && kind === "member" ? (
           <label className="account-form__check">
             <input type="checkbox" checked={f.is_admin} onChange={(e) => setF({ ...f, is_admin: e.target.checked })} /> Admin: can change libraries, settings and other
             members
@@ -300,6 +389,7 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
     setProblem("");
     try {
       await api.setUserAccess(user.id, draft);
+      if (user.kind === "guest") await api.updateUser(user.id, { expires });
       toast(`${user.name}'s access saved`);
       onClose();
     } catch (e) {
@@ -307,7 +397,8 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
       setSaving(false);
     }
   }
-  const level = (id: number) => draft?.libraries[String(id)] ?? "view";
+  const level = (id: number) => draft?.libraries[String(id)] ?? view?.default_level ?? "view";
+  const [expires, setExpires] = useState(user.expires_at ? new Date(Date.parse(user.expires_at) - 1000).toISOString().slice(0, 10) : "");
   const setLevel = (id: number, l: "none" | "view" | "edit") =>
     setDraft((d) => d && { ...d, libraries: { ...d.libraries, [String(id)]: l } });
   return (
@@ -342,7 +433,7 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
               <div key={l.id} className="access-row">
                 <span>{l.name}</span>
                 <div className="access-levels" role="radiogroup" aria-label={`${l.name}: access`}>
-                  {(["none", "view", "edit"] as const).map((x) => (
+                  {(view.can_edit ? (["none", "view", "edit"] as const) : (["none", "view"] as const)).map((x) => (
                     <label key={x} className={`access-level${level(l.id) === x ? " is-on" : ""}`}>
                       <input type="radio" name={`lib-${l.id}`} checked={level(l.id) === x} onChange={() => setLevel(l.id, x)} />
                       {x === "none" ? "Hidden" : x === "view" ? "View" : "Edit"}
@@ -351,8 +442,24 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
                 </div>
               </div>
             ))}
-            <p className="cv-caption">Edit lets them fix matches and change titles' details in that library. Scanning and library settings stay with admins.</p>
+            <p className="cv-caption">
+              {view.can_edit
+                ? "Edit lets them fix matches and change titles' details in that library. Scanning and library settings stay with admins."
+                : user.kind === "guest"
+                  ? "A guest sees only the libraries set to View here. Children and guests can't edit."
+                  : "Children can't edit."}
+            </p>
           </fieldset>
+          {user.kind === "guest" ? (
+            <fieldset>
+              <legend className="cv-settings-subhead">Until</legend>
+              <label className="access-pair">
+                Last day (empty: no end)
+                <input className="cv-input" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+              </label>
+              <p className="cv-caption">After this day {user.name} is signed out and can't sign in again until you change it.</p>
+            </fieldset>
+          ) : null}
           <fieldset>
             <legend className="cv-settings-subhead">Age limit</legend>
             <div className="access-pair">

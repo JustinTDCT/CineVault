@@ -1968,6 +1968,7 @@ img {
 /* ---------- Accounts: setup, sign-in, Who's watching (AuthGate) ---------- */
 .gate { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6) var(--space-4); background: var(--bg); color: var(--ink); font-family: var(--font-text); }
 .gate__card { width: min(30rem, 100%); display: grid; gap: var(--space-4); }
+.gate--over { position: fixed; inset: 0; z-index: 200; min-height: 0; background: rgba(5, 7, 10, 0.96); }
 .gate__card--wide { width: min(56rem, 100%); justify-items: center; text-align: center; }
 .gate__brand { font-size: 1.6rem; justify-self: start; }
 .gate__card--wide .gate__brand { justify-self: center; }
@@ -2047,3 +2048,5 @@ img {
 .access-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3); }
 .access-pair .cv-select { width: 100%; }
 .access-pair label { display: grid; gap: 6px; }
+
+.home-empty { margin: var(--space-6) var(--space-6) 0; }

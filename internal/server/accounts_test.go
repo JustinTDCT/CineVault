@@ -43,12 +43,12 @@ func (m *memAccounts) CreateUser(_ context.Context, n catalog.NewUser) (catalog.
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, u := range m.users {
-		if u.Email == n.Email || (n.Kind == catalog.UserOwner && u.Kind == catalog.UserOwner) {
+		if (n.Email != "" && u.Email == n.Email) || (n.Kind == catalog.UserOwner && u.Kind == catalog.UserOwner) {
 			return catalog.User{}, catalog.ErrConflict
 		}
 	}
 	u := catalog.User{ID: int64(len(m.users) + 1), Kind: n.Kind, Name: n.Name, Email: n.Email,
-		IsAdmin: n.IsAdmin || n.Kind == catalog.UserOwner, HasPIN: n.PINHash != ""}
+		IsAdmin: n.IsAdmin || n.Kind == catalog.UserOwner, HasPIN: n.PINHash != "", ParentID: n.ParentID, ExpiresAt: n.ExpiresAt}
 	m.users = append(m.users, u)
 	m.secrets[u.ID] = [2]string{n.PasswordHash, n.PINHash}
 	return u, nil
@@ -580,5 +580,85 @@ func TestAccessLimits(t *testing.T) {
 	}
 	if code, body := owner.do("GET", "/api/users/1/access", nil); code != 200 || !strings.Contains(body, `"applies": false`) {
 		t.Fatalf("owner's access: %d %s", code, body)
+	}
+}
+
+// Phase 3: children have no sign-in and need a grown-up's PIN to leave;
+// guests sign in on their own devices, stay off the household's list, see
+// only what's shared with them, and stop at their end date.
+func TestChildrenAndGuests(t *testing.T) {
+	srv, store := accountsServer(t)
+	owner := newClient(t, srv)
+	owner.do("POST", "/api/auth/setup", map[string]any{"code": "K7QM-2XRP", "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"})
+	// A child: no email or password, PIN optional, the owner as parent.
+	code, body := owner.do("POST", "/api/users", map[string]any{"kind": "child", "name": "Mia"})
+	if code != 201 || !strings.Contains(body, `"kind": "child"`) || !strings.Contains(body, `"parent_id": 1`) {
+		t.Fatalf("add child: %d %s", code, body)
+	}
+	if code, _ := owner.do("POST", "/api/users", map[string]any{"kind": "child", "name": "Max", "is_admin": true}); code != 403 {
+		t.Fatalf("admin child: %d", code)
+	}
+	if code, _ := owner.do("PUT", "/api/users/2/password", map[string]any{"password": "a long enough password"}); code != 400 {
+		t.Fatalf("child password: %d", code)
+	}
+	// A guest: email and password, no PIN, an end date.
+	if code, body := owner.do("POST", "/api/users", map[string]any{"kind": "guest", "name": "Bob", "email": "bob@example.com",
+		"password": "a long enough password", "expires": "2099-12-31"}); code != 201 || !strings.Contains(body, `"expires_at"`) {
+		t.Fatalf("add guest: %d %s", code, body)
+	}
+	if code, _ := owner.do("PUT", "/api/users/3/access", map[string]any{"libraries": map[string]string{"1": "edit"}}); code != 400 {
+		t.Fatalf("guest with edit: %d", code)
+	}
+	if code, body := owner.do("GET", "/api/users/3/access", nil); code != 200 || !strings.Contains(body, `"default_level": "none"`) {
+		t.Fatalf("guest default: %d %s", code, body)
+	}
+
+	// The household device lists the child, not the guest; the child needs no PIN.
+	owner.do("POST", "/api/auth/switch", nil)
+	if _, body := owner.do("GET", "/api/auth/profiles", nil); !strings.Contains(body, "Mia") || strings.Contains(body, "Bob") {
+		t.Fatalf("household profiles: %s", body)
+	}
+	if code, _ := owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 2}); code != 200 {
+		t.Fatalf("choose child: %d", code)
+	}
+	// The child can't change her PIN, sign the device out, or leave without a grown-up.
+	if code, _ := owner.do("PUT", "/api/me/pin", map[string]any{"pin": "1111"}); code != 403 {
+		t.Fatalf("child PIN change: %d", code)
+	}
+	if code, _ := owner.do("POST", "/api/auth/logout", nil); code != 403 {
+		t.Fatalf("child signs out: %d", code)
+	}
+	if code, _ := owner.do("POST", "/api/auth/switch", map[string]any{"pin": "0000"}); code != 403 {
+		t.Fatalf("leave with a wrong PIN: %d", code)
+	}
+	if code, _ := owner.do("POST", "/api/auth/switch", map[string]any{"pin": "4821"}); code != 204 {
+		t.Fatalf("leave with the owner's PIN: %d", code)
+	}
+
+	// The guest signs in on their own device: only themselves, no PIN, no libraries.
+	bob := newClient(t, srv)
+	if code, _ := bob.do("POST", "/api/auth/login", map[string]any{"email": "bob@example.com", "password": "a long enough password"}); code != 200 {
+		t.Fatalf("guest signs in: %d", code)
+	}
+	if _, body := bob.do("GET", "/api/auth/profiles", nil); !strings.Contains(body, "Bob") || strings.Contains(body, "Justin") || strings.Contains(body, "Mia") {
+		t.Fatalf("guest profiles: %s", body)
+	}
+	if code, _ := bob.do("POST", "/api/auth/profile", map[string]any{"user_id": 3}); code != 200 {
+		t.Fatalf("guest chooses himself: %d", code)
+	}
+	if code, body := bob.do("GET", "/api/libraries", nil); code != 200 || strings.Contains(body, "Movies") {
+		t.Fatalf("guest sees an unshared library: %d %s", code, body)
+	}
+	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 1, "pin": "4821"})
+	owner.do("PUT", "/api/users/3/access", map[string]any{"libraries": map[string]string{"1": "view"}})
+	if _, body := bob.do("GET", "/api/libraries", nil); !strings.Contains(body, "Movies") {
+		t.Fatalf("guest doesn't see a shared library: %s", body)
+	}
+	// Past the end date, signing in is refused.
+	past := time.Now().Add(-time.Hour)
+	store.users[2].ExpiresAt = &past
+	if code, body := newClient(t, srv).do("POST", "/api/auth/login", map[string]any{"email": "bob@example.com", "password": "a long enough password"}); code != 403 || !strings.Contains(body, "ended") {
+		t.Fatalf("expired guest signs in: %d %s", code, body)
 	}
 }

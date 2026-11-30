@@ -45,6 +45,13 @@ export function SettingsPage({
   useEffect(() => {
     currentLink.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current.id]);
+  if (who?.profile.kind === "child") {
+    return (
+      <div className="cv-notice">
+        <p>Settings are for grown-ups.</p>
+      </div>
+    );
+  }
   return (
     <section className="cv-settings" aria-labelledby="settings-title">
       <div className="cv-settings__head">

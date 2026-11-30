@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 and 2 built (migrations 0023, 0024) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 3 built (migrations 0023 to 0025) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 

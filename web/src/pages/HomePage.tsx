@@ -6,6 +6,7 @@ import { linkTo } from "../router";
 import { isUnowned, itemNoun, ownedEditions } from "../format";
 import { progressCaption, progressFraction } from "../home";
 import { Dialog } from "../components/Dialog";
+import { useOptionalProfile } from "./AuthGate";
 
 /** How long each spotlight title shows before the next. */
 const SPOTLIGHT_MS = 9000;
@@ -14,6 +15,9 @@ const SPOTLIGHT_MS = 9000;
  *  library, a tile per library), in the order chosen with Customize Home. Each row
  *  arrives filled and only as long as it's shown, so Home never loads whole libraries. */
 export function HomePage({ libraries }: { libraries: Library[] | null }) {
+  // Customize Home and adding libraries are for admins (accounts off: everyone).
+  const who = useOptionalProfile();
+  const admin = !who || who.profile.is_admin;
   const [home, setHome] = useState<HomeData | null>(null);
   const [error, setError] = useState("");
   const [customizing, setCustomizing] = useState(false);
@@ -47,9 +51,14 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
         </div>
       ) : null}
       {(home?.rows ?? []).map((row) => (
-        <HomeRowView key={row.id} row={row} libraries={libraries} counts={home!.counts} onChanged={changed} />
+        <HomeRowView key={row.id} row={row} libraries={libraries} counts={home!.counts} onChanged={changed} admin={admin} />
       ))}
-      {home ? (
+      {home && !home.rows.some((r) => r.id !== "libraries" && (r.titles?.length ?? 0) > 0) && !admin ? (
+        <div className="cv-notice home-empty">
+          <p>Nothing to show here yet. When something is shared with you, it appears on Home and in the side bar.</p>
+        </div>
+      ) : null}
+      {home && admin ? (
         <div className="home-customize">
           <button type="button" className="cv-btn cv-btn--small" onClick={() => setCustomizing(true)}>
             Customize Home…
@@ -74,11 +83,13 @@ function HomeRowView({
   libraries,
   counts,
   onChanged,
+  admin,
 }: {
   row: HomeRow;
   libraries: Library[];
   counts: HomeData["counts"];
   onChanged: (t: Title) => void;
+  admin: boolean;
 }) {
   const titles = row.titles ?? [];
   if (row.id === "spotlight") return titles.length ? <Spotlight titles={titles} /> : null;
@@ -110,13 +121,16 @@ function HomeRowView({
     );
   }
   if (row.id === "libraries") {
+    if (!libraries.length) return null;
     return (
       <section className="cv-section" aria-label="Your libraries">
         <div className="cv-section-head">
           <h2 className="cv-section-title">Your libraries</h2>
-          <a className="cv-link" {...linkTo("/setup")}>
-            Add a library
-          </a>
+          {admin ? (
+            <a className="cv-link" {...linkTo("/setup")}>
+              Add a library
+            </a>
+          ) : null}
         </div>
         <div className="cv-row" style={{ ["--cols" as string]: Math.min(4, Math.max(1, libraries.length)) }}>
           {libraries.map((l) => {

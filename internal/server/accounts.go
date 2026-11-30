@@ -190,6 +190,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				writeError(w, http.StatusForbidden, "Only an admin can do that.")
 				return
 			}
+			// A child's PIN and password are a grown-up's to change.
+			if wh.profile.Kind == catalog.UserChild && strings.HasPrefix(r.URL.Path, "/api/me/") && r.Method != http.MethodGet {
+				writeError(w, http.StatusForbidden, "Ask a grown-up to change that.")
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -255,6 +260,11 @@ type accountForm struct {
 	IsAdmin  bool   `json:"is_admin"`
 	Current  string `json:"current"` // the current password or PIN, to change it
 	UserID   int64  `json:"user_id"`
+	// Kind of account to add: "member" (default), "child" or "guest"; a
+	// child's parent (default: who adds it); a guest's end date.
+	Kind     string `json:"kind"`
+	ParentID int64  `json:"parent_id"`
+	Expires  string `json:"expires"`
 }
 
 func readForm(w http.ResponseWriter, r *http.Request) (accountForm, bool) {
@@ -266,27 +276,41 @@ func readForm(w http.ResponseWriter, r *http.Request) (accountForm, bool) {
 	return f, true
 }
 
-// newAccount checks and hashes a new account's details.
+// newAccount checks and hashes a new account's details. Owners and members
+// sign in and need a PIN; guests sign in and may have a PIN; children never
+// sign in (no email or password) and may have a PIN.
 func newAccount(f accountForm, kind string) (catalog.NewUser, string) {
 	n := catalog.NewUser{Kind: kind, Name: strings.TrimSpace(f.Name), Email: strings.ToLower(strings.TrimSpace(f.Email)), IsAdmin: f.IsAdmin}
-	switch {
-	case n.Name == "" || len([]rune(n.Name)) > 60:
+	if n.Name == "" || len([]rune(n.Name)) > 60 {
 		return n, "Give a name of up to 60 characters."
-	case !strings.Contains(n.Email, "@") || strings.ContainsAny(n.Email, " \t"):
-		return n, "Give an email address."
 	}
-	if err := auth.CheckPassword(f.Password); err != nil {
-		return n, "The password: " + err.Error() + "."
+	signsIn := kind != catalog.UserChild
+	if signsIn {
+		if !strings.Contains(n.Email, "@") || strings.ContainsAny(n.Email, " \t") {
+			return n, "Give an email address."
+		}
+		if err := auth.CheckPassword(f.Password); err != nil {
+			return n, "The password: " + err.Error() + "."
+		}
+	} else {
+		n.Email, n.IsAdmin = "", false
 	}
-	if err := auth.CheckPIN(f.PIN); err != nil {
-		return n, "The PIN: " + err.Error() + "."
+	pinNeeded := kind == catalog.UserOwner || kind == catalog.UserMember
+	if f.PIN != "" || pinNeeded {
+		if err := auth.CheckPIN(f.PIN); err != nil {
+			return n, "The PIN: " + err.Error() + "."
+		}
 	}
 	var err error
-	if n.PasswordHash, err = auth.Hash(f.Password); err != nil {
-		return n, err.Error()
+	if signsIn {
+		if n.PasswordHash, err = auth.Hash(f.Password); err != nil {
+			return n, err.Error()
+		}
 	}
-	if n.PINHash, err = auth.Hash(f.PIN); err != nil {
-		return n, err.Error()
+	if f.PIN != "" {
+		if n.PINHash, err = auth.Hash(f.PIN); err != nil {
+			return n, err.Error()
+		}
 	}
 	return n, ""
 }
@@ -402,6 +426,10 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "That email and password don't match an account here.")
 		return
 	}
+	if u.Expired(a.now()) {
+		writeError(w, http.StatusForbidden, "This guest account ended on "+u.ExpiresAt.Add(-time.Second).Local().Format("2 January 2006")+".")
+		return
+	}
 	a.signIns.Clear(email)
 	if err := s.startDevice(w, r, u, false); err != nil {
 		s.internalError(w, "sign in", err)
@@ -411,6 +439,10 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {
+	if wh := requestWho(r); wh != nil && wh.profile != nil && wh.profile.Kind == catalog.UserChild {
+		writeError(w, http.StatusForbidden, "Ask a grown-up to sign this device out.")
+		return
+	}
 	if wh := requestWho(r); wh != nil && wh.deviceSum != nil {
 		_ = s.opt.Accounts.Store.DeleteDeviceSession(r.Context(), wh.deviceSum)
 	}
@@ -494,7 +526,7 @@ func (s *Server) authProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case pin == "" && u.Kind != catalog.UserChild:
+	case pin == "" && u.Kind != catalog.UserChild && u.Kind != catalog.UserGuest:
 		writeError(w, http.StatusForbidden, "This profile has no PIN yet. An admin can set one in Settings → Users.")
 		return
 	case pin != "" && !auth.Verify(pin, f.PIN):
@@ -516,13 +548,57 @@ func (s *Server) authProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, AuthState{SignedIn: true, Profile: u})
 }
 
-// authSwitch goes back to "Who's watching?".
+// authSwitch goes back to "Who's watching?". Leaving a child's profile
+// needs a grown-up's PIN: any adult in the household (spec §4).
 func (s *Server) authSwitch(w http.ResponseWriter, r *http.Request) {
-	if wh := requestWho(r); wh.profileSum != nil {
+	wh := requestWho(r)
+	if wh.profile != nil && wh.profile.Kind == catalog.UserChild {
+		var f accountForm
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&f)
+		ok, err := s.adultPIN(r, wh, f.PIN)
+		if err != nil {
+			s.internalError(w, "check PIN", err)
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusForbidden, "A grown-up's PIN is needed to leave this profile.")
+			return
+		}
+	}
+	if wh.profileSum != nil {
 		_ = s.opt.Accounts.Store.DeleteProfileSession(r.Context(), wh.profileSum)
 	}
 	setCookie(w, r, profileCookie, "", 0)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// adultPIN reports whether pin is the PIN of an adult in the household
+// (the owner or a member), with the same lockout as choosing a profile.
+func (s *Server) adultPIN(r *http.Request, wh *who, pin string) (bool, error) {
+	a := s.opt.Accounts
+	key := fmt.Sprintf("%x:leave", wh.deviceSum)
+	if locked, _ := a.pins.Locked(key); locked || pin == "" {
+		return false, nil
+	}
+	users, err := a.Store.Users(r.Context())
+	if err != nil {
+		return false, err
+	}
+	for _, u := range users {
+		if u.Disabled || (u.Kind != catalog.UserOwner && u.Kind != catalog.UserMember) || !u.HasPIN {
+			continue
+		}
+		_, h, err := a.Store.Secrets(r.Context(), u.ID)
+		if err != nil {
+			return false, err
+		}
+		if auth.Verify(h, pin) {
+			a.pins.Clear(key)
+			return true, nil
+		}
+	}
+	a.pins.Fail(key)
+	return false, nil
 }
 
 // ── Accounts: admins manage them; everyone manages their own ────────────
@@ -554,14 +630,47 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if f.IsAdmin && actor.Kind != catalog.UserOwner {
-		writeError(w, http.StatusForbidden, "Only the owner can make admins.")
+	kind := f.Kind
+	if kind == "" {
+		kind = catalog.UserMember
+	}
+	if kind != catalog.UserMember && kind != catalog.UserChild && kind != catalog.UserGuest {
+		writeError(w, http.StatusBadRequest, "Add a member, a child or a guest.")
 		return
 	}
-	n, msg := newAccount(f, catalog.UserMember)
+	if f.IsAdmin && (actor.Kind != catalog.UserOwner || kind != catalog.UserMember) {
+		writeError(w, http.StatusForbidden, "Only the owner can make admins, and only of adult members.")
+		return
+	}
+	n, msg := newAccount(f, kind)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
+	}
+	switch kind {
+	case catalog.UserChild:
+		// A child belongs to an adult in the household: who adds it, by
+		// default.
+		parent := f.ParentID
+		if parent == 0 {
+			parent = actor.ID
+		}
+		p, err := s.opt.Accounts.Store.User(r.Context(), parent)
+		if err != nil || (p.Kind != catalog.UserOwner && p.Kind != catalog.UserMember) {
+			writeError(w, http.StatusBadRequest, "A child's parent is an adult in the household.")
+			return
+		}
+		n.ParentID = &p.ID
+	case catalog.UserGuest:
+		if f.Expires != "" {
+			t, err := time.Parse("2006-01-02", f.Expires)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "A guest's end date is YYYY-MM-DD.")
+				return
+			}
+			t = t.Add(24 * time.Hour) // through the end of that day
+			n.ExpiresAt = &t
+		}
 	}
 	u, err := s.opt.Accounts.Store.CreateUser(r.Context(), n)
 	if errors.Is(err, catalog.ErrConflict) {
@@ -621,6 +730,18 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 	case up.Disabled != nil && (u.Kind == catalog.UserOwner || u.ID == actor.ID):
 		writeError(w, http.StatusForbidden, "The owner, and your own account, can't be turned off.")
 		return
+	case up.Expires != nil && u.Kind != catalog.UserGuest:
+		writeError(w, http.StatusBadRequest, "Only a guest has an end date.")
+		return
+	case up.Expires != nil && *up.Expires != "" && !validDate(*up.Expires):
+		writeError(w, http.StatusBadRequest, "A guest's end date is YYYY-MM-DD.")
+		return
+	case up.IsAdmin != nil && *up.IsAdmin && u.Kind != catalog.UserMember:
+		writeError(w, http.StatusBadRequest, "Only adult members can be admins.")
+		return
+	case up.Email != nil && u.Kind == catalog.UserChild:
+		writeError(w, http.StatusBadRequest, "A child has no email: it doesn't sign in.")
+		return
 	}
 	nu, err := s.opt.Accounts.Store.UpdateUser(r.Context(), u.ID, up)
 	if errors.Is(err, catalog.ErrConflict) {
@@ -631,6 +752,11 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, nu)
+}
+
+func validDate(s string) bool {
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
 }
 
 func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
@@ -656,6 +782,10 @@ func (s *Server) setUserSecret(pin bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, u, ok := s.target(w, r)
 		if !ok {
+			return
+		}
+		if !pin && u.Kind == catalog.UserChild {
+			writeError(w, http.StatusBadRequest, "A child has no password: it doesn't sign in.")
 			return
 		}
 		f, ok := readForm(w, r)

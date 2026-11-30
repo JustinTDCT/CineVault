@@ -532,6 +532,10 @@ export interface User {
   has_pin: boolean;
   disabled: boolean;
   created_at: string;
+  /** A child's parent. */
+  parent_id?: number;
+  /** A guest's end (the moment after their last day). */
+  expires_at?: string;
 }
 
 /** GET /api/auth/state: what to show first. */
@@ -566,6 +570,10 @@ export interface AccessView extends UserAccess {
   scale: { rating: string; age: number }[];
   /** False for the owner and admins, who see everything. */
   applies: boolean;
+  /** A library's level when not set: "none" for guests. */
+  default_level: "none" | "view";
+  /** False for children and guests. */
+  can_edit: boolean;
 }
 
 /** GET /api/me/access: what the current profile may see. */
@@ -584,6 +592,11 @@ export interface AccountForm {
   password: string;
   pin: string;
   is_admin?: boolean;
+  /** "member" (default), "child" or "guest". */
+  kind?: "member" | "child" | "guest";
+  parent_id?: number;
+  /** A guest's last day, YYYY-MM-DD. */
+  expires?: string;
 }
 
 /** One row of Home, as GET /api/home sends it. */
@@ -672,10 +685,11 @@ export const api = {
   signOut: () => request<null>("POST", "/api/auth/logout"),
   profiles: () => request<ProfileCard[]>("GET", "/api/auth/profiles"),
   chooseProfile: (userId: number, pin: string) => request<AuthState>("POST", "/api/auth/profile", { user_id: userId, pin }),
-  switchProfile: () => request<null>("POST", "/api/auth/switch"),
+  /** Leaving a child's profile needs a grown-up's PIN. */
+  switchProfile: (pin?: string) => request<null>("POST", "/api/auth/switch", pin ? { pin } : undefined),
   users: () => request<User[]>("GET", "/api/users"),
   createUser: (f: AccountForm) => request<User>("POST", "/api/users", f),
-  updateUser: (id: number, up: { name?: string; email?: string; is_admin?: boolean; disabled?: boolean }) =>
+  updateUser: (id: number, up: { name?: string; email?: string; is_admin?: boolean; disabled?: boolean; expires?: string }) =>
     request<User>("PATCH", `/api/users/${id}`, up),
   deleteUser: (id: number) => request<null>("DELETE", `/api/users/${id}`),
   resetPassword: (id: number, password: string) => request<null>("PUT", `/api/users/${id}/password`, { password }),
