@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -35,8 +37,11 @@ func TestPick(t *testing.T) {
 }
 
 func TestLookup(t *testing.T) {
-	var got []string
+	var got, raw []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw = append(raw, string(b))
+		r.Body = io.NopCloser(strings.NewReader(string(b)))
 		_ = r.ParseForm()
 		got = append(got, fmt.Sprintf("%s %s %s %s %s", r.URL.Path, r.Form.Get("client"), r.Form.Get("user"), r.Form.Get("duration"), r.Form.Get("meta")))
 		switch r.Form.Get("fingerprint") {
@@ -65,8 +70,13 @@ func TestLookup(t *testing.T) {
 	if time.Since(start) < 2*minGap {
 		t.Error("three lookups weren't spaced out")
 	}
-	if got[0] != "/lookup app mine 242 recordingids+releasegroupids" {
+	if got[0] != "/lookup app mine 242 recordings releasegroups compress" {
 		t.Errorf("request %q", got[0])
+	}
+	// On the wire the meta values are joined by "+", as AcoustID expects;
+	// a literal "+" (%2B) is one value it doesn't know.
+	if !strings.Contains(raw[0], "meta=recordings+releasegroups+compress") || strings.Contains(raw[0], "%2B") {
+		t.Errorf("body %q", raw[0])
 	}
 }
 

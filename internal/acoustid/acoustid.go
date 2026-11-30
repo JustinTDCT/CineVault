@@ -131,8 +131,10 @@ func (c *Client) Lookup(ctx context.Context, fp Fingerprint) (m Match, ok bool, 
 		"client":      {c.AppKey()},
 		"duration":    {strconv.Itoa(int(fp.Duration + 0.5))},
 		"fingerprint": {fp.Fingerprint},
-		"meta":        {"recordingids+releasegroupids"},
-		"format":      {"json"},
+		// AcoustID joins meta values with "+", which is a space in a
+		// form: send spaces, never a literal "+" (%2B).
+		"meta":   {"recordings releasegroups compress"},
+		"format": {"json"},
 	}
 	if c.UserKey != nil && c.UserKey() != "" {
 		form.Set("user", c.UserKey())
