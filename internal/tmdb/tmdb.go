@@ -384,3 +384,27 @@ func (c *Client) token() string {
 	}
 	return c.Token
 }
+
+// Collection is a TMDb collection (a film series) and the films in it.
+type Collection struct {
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	Overview     string `json:"overview"`
+	PosterPath   string `json:"poster_path"`
+	BackdropPath string `json:"backdrop_path"`
+	Parts        []struct {
+		ID          int    `json:"id"`
+		Title       string `json:"title"`
+		Overview    string `json:"overview"`
+		ReleaseDate string `json:"release_date"`
+		PosterPath  string `json:"poster_path"`
+		MediaType   string `json:"media_type"`
+	} `json:"parts"`
+}
+
+// Collection fetches a collection and its films by TMDb ID.
+func (c *Client) Collection(ctx context.Context, id int) (Collection, error) {
+	var out Collection
+	err := c.get(ctx, "/collection/"+strconv.Itoa(id), nil, &out)
+	return out, err
+}

@@ -49,6 +49,9 @@ type Options struct {
 	Fingerprints *Fingerprints
 	// Analysis is Settings → Analysis (GET/PUT /api/settings/analysis).
 	Analysis *Analysis
+	// Collections and their "Make collections from TMDb" setting.
+	Collections        CollectionStore
+	CollectionSettings *CollectionSettings
 	// MetadataKeys is Settings → Metadata's keys; nil hides them.
 	MetadataKeys MetadataKeys
 	// DBAddr is shown in health errors; it never includes credentials.
@@ -223,6 +226,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings/fingerprints", s.getFingerprints)
 	mux.HandleFunc("PUT /api/settings/fingerprints", s.putFingerprints)
 	mux.HandleFunc("GET /api/settings/analysis", s.getAnalysis)
+	mux.HandleFunc("GET /api/collections", s.listCollections)
+	mux.HandleFunc("POST /api/collections", s.createCollection)
+	mux.HandleFunc("GET /api/collections/{id}", s.getCollection)
+	mux.HandleFunc("PATCH /api/collections/{id}", s.editCollection)
+	mux.HandleFunc("DELETE /api/collections/{id}", s.deleteCollection)
+	mux.HandleFunc("POST /api/collections/{id}/entries", s.addToCollection)
+	mux.HandleFunc("DELETE /api/collections/{id}/entries/{entry}", s.removeFromCollection)
+	mux.HandleFunc("POST /api/collections/{id}/orders", s.saveCollectionOrder)
+	mux.HandleFunc("PUT /api/collections/{id}/orders/{order}", s.saveCollectionOrder)
+	mux.HandleFunc("DELETE /api/collections/{id}/orders/{order}", s.deleteCollectionOrder)
+	mux.HandleFunc("PUT /api/collections/{id}/choice", s.chooseCollectionOrder)
+	mux.HandleFunc("GET /api/settings/collections", s.getCollectionSettings)
+	mux.HandleFunc("PUT /api/settings/collections", s.putCollectionSettings)
 	mux.HandleFunc("PUT /api/settings/analysis", s.putAnalysis)
 	mux.HandleFunc("POST /api/libraries/{id}/rate", s.rateTitles)
 	mux.HandleFunc("GET /api/me/home", s.getMyHome)

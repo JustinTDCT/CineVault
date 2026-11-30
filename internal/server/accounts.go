@@ -117,7 +117,8 @@ func memberAllowed(r *http.Request) bool {
 	case http.MethodPost:
 		return p == "/api/playback" || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/report"))
 	case http.MethodPut:
-		return strings.HasPrefix(p, "/api/me/") || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/progress"))
+		return strings.HasPrefix(p, "/api/me/") || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/progress")) ||
+			(strings.HasPrefix(p, "/api/collections/") && strings.HasSuffix(p, "/choice"))
 	case http.MethodDelete:
 		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home"
 	}

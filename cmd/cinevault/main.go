@@ -26,6 +26,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/auth"
 	"github.com/JustinTDCT/CineVault/internal/cachesync"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
+	"github.com/JustinTDCT/CineVault/internal/collections"
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
 	"github.com/JustinTDCT/CineVault/internal/config"
@@ -178,9 +179,22 @@ func run(log *slog.Logger) error {
 	art := artwork.Finder{}
 	// Shows' episode orders: TMDb's, plus TheTVDB's with a key.
 	var episodeOrders server.EpisodeOrders
+	// Collections made from TMDb's (Settings → General), on by default.
+	const settingCollections = "collections"
+	collectionsAuto := func(ctx context.Context) bool {
+		v := struct {
+			Auto *bool `json:"auto"`
+		}{}
+		if _, err := database.Setting(ctx, settingCollections, &v); err != nil || v.Auto == nil {
+			return err == nil
+		}
+		return *v.Auto
+	}
+	autoCollections := &collections.Auto{Store: database, Enabled: collectionsAuto, Log: log}
 	if keys.Get("tmdb") != "" {
 		tmdbClient := tmdb.New("")
 		tmdbClient.TokenFunc = keys.Func("tmdb")
+		autoCollections.TMDb = tmdbClient
 		fixer.TMDb = tmdbClient
 		art.TMDb = tmdbClient
 		orders := &match.Orders{Store: database, TMDb: tmdbClient}
@@ -201,6 +215,8 @@ func run(log *slog.Logger) error {
 					warm()
 					warm()
 				}()
+				// Movies just matched may belong to TMDb collections.
+				autoCollections.Kick()
 			}
 			return res, err
 		}
@@ -387,8 +403,16 @@ func run(log *slog.Logger) error {
 	}
 
 	api := server.New(server.Options{
-		Fingerprints:       fingerprints,
-		Analysis:           analysisOpt,
+		Fingerprints: fingerprints,
+		Analysis:     analysisOpt,
+		Collections:  database,
+		CollectionSettings: &server.CollectionSettings{
+			Auto: collectionsAuto,
+			SetAuto: func(ctx context.Context, on bool) error {
+				return database.SaveSetting(ctx, settingCollections, map[string]bool{"auto": on})
+			},
+			Kick: autoCollections.Kick,
+		},
 		Accounts:           accounts,
 		Version:            version,
 		Commit:             commit,
@@ -497,6 +521,7 @@ func run(log *slog.Logger) error {
 	go func() { streamer.RunReaper(ctx); close(reaperDone) }()
 	go cache.Run(ctx)
 	go prints.Run(ctx)
+	go autoCollections.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
 	errc := make(chan error, 1)

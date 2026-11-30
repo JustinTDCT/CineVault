@@ -10,6 +10,11 @@ import (
 
 // titlesInOrder reads whole titles and returns them in the order of ids,
 // leaving out any that went in between.
+// TitlesInOrder loads titles by ID, in that order (missing ones left out).
+func (d *DB) TitlesInOrder(ctx context.Context, ids []int64) ([]catalog.Title, error) {
+	return d.titlesInOrder(ctx, ids)
+}
+
 func (d *DB) titlesInOrder(ctx context.Context, ids []int64) ([]catalog.Title, error) {
 	if len(ids) == 0 {
 		return []catalog.Title{}, nil
