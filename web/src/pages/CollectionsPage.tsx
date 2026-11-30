@@ -4,7 +4,7 @@ import { countsLine, freshName, sections } from "../collections";
 import { EditCollectionDialog, NewCollectionDialog, OrderEditorDialog } from "../components/CollectionDialogs";
 import { Icon } from "../components/Icon";
 import { PosterCard } from "../components/PosterCard";
-import { Switch } from "../components/SettingRow";
+import { Menu, type MenuItem } from "../components/TitleMenu";
 import { toast } from "../components/Toast";
 import { linkTo, navigate } from "../router";
 import { useOptionalProfile } from "./AuthGate";
@@ -15,27 +15,12 @@ export function CollectionsPage() {
   const who = useOptionalProfile();
   const admin = !who || who.profile.is_admin;
   const [list, setList] = useState<CollectionCard[] | null>(null);
-  const [auto, setAuto] = useState<boolean | null>(null);
   const [problem, setProblem] = useState("");
   const [making, setMaking] = useState(false);
   const load = useCallback(() => {
     api.collections().then(setList, (e) => setProblem((e as Error).message));
   }, []);
-  useEffect(() => {
-    load();
-    if (admin) api.collectionSettings().then((s) => setAuto(s.auto), () => setAuto(null));
-  }, [load, admin]);
-
-  async function setAutoOn(on: boolean) {
-    setAuto(on);
-    try {
-      await api.setCollectionSettings(on);
-      if (on) toast("Collections from TMDb are being made. They show here in a minute or so.");
-    } catch (e) {
-      setAuto(!on);
-      toast((e as Error).message, true);
-    }
-  }
+  useEffect(load, [load]);
 
   return (
     <section className="collections">
@@ -50,26 +35,12 @@ export function CollectionsPage() {
           </button>
         ) : null}
       </header>
-      {admin && auto !== null ? (
-        <div className="cv-setting collections-auto">
-          <div className="cv-setting__text">
-            <div className="cv-setting__label">Make collections from TMDb</div>
-            <div className="cv-setting__note">
-              Every film series TMDb knows that you have a film from becomes a collection, with the films you don't have shown as "Not in library".
-              Deleted ones aren't made again.
-            </div>
-          </div>
-          <div className="cv-setting__control">
-            <Switch on={auto} label="Make collections from TMDb" onChange={setAutoOn} />
-          </div>
-        </div>
-      ) : null}
       {problem ? <p className="settings-notice">{problem}</p> : null}
       {list === null && !problem ? <p className="cv-caption">Loading…</p> : null}
       {list?.length === 0 ? (
         <p className="cv-caption collections-empty">
           No collections yet.{" "}
-          {admin ? "Make one with New collection, or from a title's menu (Add to collection), or turn on Make collections from TMDb." : ""}
+          {admin ? "Make one with New collection, or from a title's menu (Add to collection), or turn on Make collections from TMDb in Settings → Libraries." : ""}
         </p>
       ) : null}
       {list?.length ? (
@@ -134,6 +105,15 @@ export function CollectionPage({ collectionId }: { collectionId: number }) {
       toast((e as Error).message, true);
     }
   }
+  async function removeEntry(it: CollectionItem) {
+    const name = it.title?.name ?? it.entry!.name;
+    try {
+      setPage(await api.removeFromCollection(collectionId, it.entry!.id));
+      toast(`Took ${name} out of ${c.name}.`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  }
   async function newOrder() {
     try {
       const p = await api.newCollectionOrder(collectionId, freshName("Story order", c.orders.map((o) => o.name)), page!.order);
@@ -188,7 +168,13 @@ export function CollectionPage({ collectionId }: { collectionId: number }) {
           {s.heading ? <h2 className="collection-section__head">{s.heading}</h2> : null}
           <div className="cv-grid">
             {s.items.map((it) => (
-              <EntryCard key={it.entry!.id} it={it} onChanged={load} />
+              <EntryCard
+                key={it.entry!.id}
+                it={it}
+                onChanged={load}
+                remove={page.can_edit ? () => removeEntry(it) : undefined}
+                collectionName={c.name}
+              />
             ))}
           </div>
         </div>
@@ -220,17 +206,56 @@ export function CollectionPage({ collectionId }: { collectionId: number }) {
   );
 }
 
-function EntryCard({ it, onChanged }: { it: CollectionItem; onChanged: () => void }) {
-  if (it.title) return <PosterCard title={it.title} onChanged={onChanged} />;
+function EntryCard({
+  it,
+  onChanged,
+  remove,
+  collectionName,
+}: {
+  it: CollectionItem;
+  onChanged: () => void;
+  /** Takes it out of the collection (admins); undefined: not offered. */
+  remove?: () => void;
+  collectionName: string;
+}) {
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; above?: number } | null>(null);
+  const extra: MenuItem[] = remove ? [{ kind: "item", id: "remove-collection", label: `Remove from ${collectionName}`, run: remove }] : [];
+  if (it.title) return <PosterCard title={it.title} onChanged={onChanged} menuExtra={extra} />;
   const e = it.entry!;
   return (
-    <article className="cv-card is-missing collection-missing" title="Not in your library">
+    <article
+      className="cv-card is-missing collection-missing"
+      title="Not in your library"
+      onContextMenu={
+        remove
+          ? (ev) => {
+              ev.preventDefault();
+              setMenuAt({ x: ev.clientX, y: ev.clientY });
+            }
+          : undefined
+      }
+    >
+      {remove ? (
+        <button
+          type="button"
+          className="cv-card__more"
+          aria-label={`More for ${e.name}`}
+          aria-haspopup="menu"
+          onClick={(ev) => {
+            const r = ev.currentTarget.getBoundingClientRect();
+            setMenuAt({ x: r.left, y: r.bottom + 4, above: r.top });
+          }}
+        >
+          <Icon name="more" />
+        </button>
+      ) : null}
       <div className="cv-card__art cv-card__art--missing">
         <Art url={e.poster_url} name={e.name} />
         <span className="collection-missing__label">Not in library</span>
       </div>
       <h3 className="cv-card__title">{e.name}</h3>
       <p className="cv-card__meta">{e.year ?? ""}</p>
+      {menuAt ? <Menu items={extra} at={menuAt} label={`Actions for ${e.name}`} onClose={() => setMenuAt(null)} /> : null}
     </article>
   );
 }

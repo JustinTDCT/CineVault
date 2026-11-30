@@ -15,6 +15,7 @@ import { MyAccountSection, UsersSection } from "../components/AccountSettings";
 import { useOptionalProfile } from "./AuthGate";
 import { RATING_REGIONS } from "../regions";
 import { Row, Switch } from "../components/SettingRow";
+import { toast } from "../components/Toast";
 import { LibraryEditor } from "../components/LibraryEditor";
 import type { AnalysisSettings } from "../api";
 import { TASK_TEXT, fingerprintCounts, overrideNote, taskLabel } from "../analysis";
@@ -628,6 +629,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         );
       })}
       {totalLine(space, libraries.length) ? <p className="cv-caption settings-blurb">{totalLine(space, libraries.length)}</p> : null}
+      <CollectionsAutoRow />
       {editing ? (
         <LibraryEditor
           library={editing}
@@ -708,6 +710,33 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         </a>
       </div>
     </div>
+  );
+}
+
+/** Settings → Libraries: make collections from TMDb's film series. */
+function CollectionsAutoRow() {
+  const [auto, setAuto] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.collectionSettings().then((s) => setAuto(s.auto), () => setAuto(null));
+  }, []);
+  if (auto === null) return null;
+  async function set(on: boolean) {
+    setAuto(on);
+    try {
+      await api.setCollectionSettings(on);
+      if (on) toast("Collections from TMDb are being made. They show under Collections in a minute or so.");
+    } catch (e) {
+      setAuto(!on);
+      toast((e as Error).message, true);
+    }
+  }
+  return (
+    <Row
+      label="Make collections from TMDb"
+      note={`Every film series TMDb knows that you have a film from becomes a collection (Collections in the side menu), with the films you don't have shown as "Not in library". Collections you delete aren't made again; turning this off keeps the ones already made.`}
+    >
+      <Switch on={auto} label="Make collections from TMDb" onChange={set} />
+    </Row>
   );
 }
 

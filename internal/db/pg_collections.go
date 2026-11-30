@@ -140,6 +140,13 @@ func addEntries(ctx context.Context, tx pgx.Tx, collectionID int64, titleIDs []i
 	if len(titleIDs) == 0 {
 		return nil
 	}
+	// Added by hand: no longer "taken out".
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM collection_removed r USING titles t
+		WHERE r.collection_id = $1 AND t.id = ANY($2::bigint[]) AND r.kind = t.media_type AND r.tmdb_id = t.tmdb_id`,
+		collectionID, titleIDs); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, sqlAddEntries, collectionID, titleIDs)
 	return err
 }
@@ -158,13 +165,23 @@ func (d *DB) AddToCollection(ctx context.Context, collectionID int64, titleIDs [
 	})
 }
 
-// RemoveFromCollection takes an entry out of a collection (and its orders).
+// RemoveFromCollection takes an entry out of a collection (and its
+// orders), remembering it so collections from TMDb don't put it back.
 func (d *DB) RemoveFromCollection(ctx context.Context, collectionID, entryID int64) error {
-	tag, err := d.Pool.Exec(ctx, `DELETE FROM collection_entries WHERE id = $1 AND collection_id = $2`, entryID, collectionID)
-	if err == nil && tag.RowsAffected() == 0 {
-		err = catalog.ErrNotFound
-	}
-	return err
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		var kind string
+		var tmdb *int
+		err := tx.QueryRow(ctx, `DELETE FROM collection_entries WHERE id = $1 AND collection_id = $2 RETURNING kind, tmdb_id`,
+			entryID, collectionID).Scan(&kind, &tmdb)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return catalog.ErrNotFound
+		}
+		if err != nil || tmdb == nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO collection_removed VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, collectionID, kind, *tmdb)
+		return err
+	})
 }
 
 // EditCollection changes a collection's name, description, display or
@@ -342,6 +359,7 @@ func (d *DB) SaveAutoCollection(ctx context.Context, a catalog.AutoCollection, o
 			SELECT DISTINCT ON (t.tmdb_id) $1::bigint, 'movie', t.tmdb_id, t.name, t.year,
 			       t.release_date, COALESCE(t.overview, '')
 			FROM titles t WHERE t.media_type = 'movie' AND t.collection_tmdb_id = $2 AND t.tmdb_id IS NOT NULL
+			  AND NOT EXISTS (SELECT 1 FROM collection_removed r WHERE r.collection_id = $1 AND r.kind = 'movie' AND r.tmdb_id = t.tmdb_id)
 			ORDER BY t.tmdb_id, t.id
 			ON CONFLICT DO NOTHING`, id, a.TMDbID); err != nil {
 			return err
@@ -350,6 +368,14 @@ func (d *DB) SaveAutoCollection(ctx context.Context, a catalog.AutoCollection, o
 			return nil
 		}
 		for _, p := range parts {
+			var gone bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collection_removed WHERE collection_id = $1 AND kind = 'movie' AND tmdb_id = $2)`,
+				id, p.TMDbID).Scan(&gone); err != nil {
+				return err
+			}
+			if gone {
+				continue
+			}
 			var year *int
 			var date *string
 			if len(p.ReleaseDate) == 10 {

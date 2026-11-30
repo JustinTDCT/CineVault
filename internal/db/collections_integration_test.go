@@ -87,6 +87,42 @@ func TestIntegrationCollections(t *testing.T) {
 		t.Errorf("read time kept: %+v", due)
 	}
 
+	// Taken out by hand: making from TMDb doesn't put it back; adding it by
+	// hand does.
+	if err := d.RemoveFromCollection(ctx, c.ID, byName["Aliens"].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RemoveFromCollection(ctx, c.ID, byName["Alien"].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveAutoCollection(ctx, due[0], "", "", "", parts); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ = d.Collection(ctx, c.ID); len(c.Entries) != 0 {
+		t.Fatalf("taken out, back again: %+v", c.Entries)
+	}
+	if err := d.AddToCollection(ctx, c.ID, []int64{alien}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveAutoCollection(ctx, due[0], "", "", "", parts); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ = d.Collection(ctx, c.ID); len(c.Entries) != 1 || c.Entries[0].Name != "Alien" {
+		t.Fatalf("Alien added again by hand: %+v", c.Entries)
+	}
+	// Aliens back as a placeholder for the rest of the test.
+	if _, err := d.Pool.Exec(ctx, `DELETE FROM collection_removed`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveAutoCollection(ctx, due[0], "", "", "", parts); err != nil {
+		t.Fatal(err)
+	}
+	c, _ = d.Collection(ctx, c.ID)
+	byName = map[string]catalog.CollectionEntry{}
+	for _, e := range c.Entries {
+		byName[e.Name] = e
+	}
+
 	// A custom order with a section, chosen, then deleted.
 	items := []catalog.OrderItem{{Section: "Ripley"}, {EntryID: byName["Aliens"].ID}, {EntryID: byName["Alien"].ID}}
 	oid, err := d.SaveCollectionOrder(ctx, c.ID, 0, "Story order", items)

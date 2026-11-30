@@ -45,4 +45,11 @@ describe("collections", () => {
     expect(has(movie, false)).toBe(false);
     expect(has(album, true)).toBe(false);
   });
+
+  it("adds the page's own items to a title's menu", () => {
+    const act = { play() {}, open() {}, refresh() {}, fixMatch() {}, edit() {}, lock() {}, report() {} };
+    const movie = { id: 1, library_id: 1, media_type: "movie", name: "Alien" } as unknown as Title;
+    const items = titleMenuItems(movie, act, { extra: [{ kind: "item", id: "remove-collection", label: "Remove from Alien Collection", run() {} }] });
+    expect(items.some((i) => i.kind === "item" && i.label === "Remove from Alien Collection")).toBe(true);
+  });
 });

@@ -37,7 +37,7 @@ export function titleMenuItems(
     episodeOrder?: () => void;
     addToCollection?: () => void;
   },
-  opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean } = {},
+  opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean; extra?: MenuItem[] } = {},
 ): MenuItem[] {
   // Changing a title is for admins and people with Edit on its library.
   const canEdit = opts.canEdit ?? true;
@@ -53,6 +53,8 @@ export function titleMenuItems(
   }
   if (t.media_type === "movie" || t.media_type === "tv") items.push(soon("trailer", "Play trailer"));
   items.push(soon("share", "Share…"));
+  // What the page adds, such as Remove from this collection.
+  if (opts.extra?.length) items.push({ kind: "divider", id: "d-extra" }, ...opts.extra);
 
   items.push({ kind: "divider", id: "d1" });
   items.push(soon("watched", video ? "Mark as watched" : "Mark as finished"));
@@ -82,7 +84,7 @@ export function titleMenuItems(
  * it from a button (openFrom). Its dialogs (Fix match, Edit) come with it.
  * onChanged gets the title as it is after a change.
  */
-export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean } = {}) {
+export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean; extra?: MenuItem[] } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
   const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | null>(null);
   const href = `/libraries/${title.library_id}/titles/${title.id}`;

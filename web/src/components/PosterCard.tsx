@@ -3,7 +3,7 @@ import type { Title } from "../api";
 import { coverUrl, sized, editionListing, ownedEditions, showCounts, thumbUrl } from "../format";
 import { linkTo } from "../router";
 import { Icon } from "./Icon";
-import { useTitleMenu } from "./TitleMenu";
+import { useTitleMenu, type MenuItem } from "./TitleMenu";
 import { PosterOverlays, useLayout } from "./Overlays";
 
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
@@ -53,6 +53,7 @@ export function PosterCard({
   caption,
   href: hrefOverride,
   onChanged,
+  menuExtra,
 }: {
   title: Title;
   /** How far along, 0 to 1: drawn as a bar on the art ("Continue"). */
@@ -63,9 +64,11 @@ export function PosterCard({
   href?: string;
   /** Gets the title as it is after a change made from its menu. */
   onChanged?: (t: Title) => void;
+  /** More menu items from the page, such as Remove from this collection. */
+  menuExtra?: MenuItem[];
 }) {
   const [expanded, setExpanded] = useState(false);
-  const menu = useTitleMenu(title, onChanged);
+  const menu = useTitleMenu(title, onChanged, { extra: menuExtra });
   const moreButton = useRef<HTMLButtonElement>(null);
   const href = hrefOverride ?? `/libraries/${title.library_id}/titles/${title.id}`;
   const layout = useLayout(title);
