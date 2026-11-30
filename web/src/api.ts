@@ -510,6 +510,26 @@ export interface BrowsePage {
   facets?: Facets;
 }
 
+/** One row of Home, as GET /api/home sends it. */
+export interface HomeRow {
+  /** "spotlight", "continue", "recent", "libraries" or "library:<id>". */
+  id: string;
+  titles?: Title[];
+  library_id?: number;
+  total?: number;
+}
+
+/** GET /api/home: the rows that are on, in order, and each library's size. */
+export interface HomeData {
+  rows: HomeRow[];
+  counts: Record<string, { titles: number; multi_edition: number }>;
+}
+
+/** GET/PUT /api/settings/home: every row, on or off, in order. */
+export interface HomeLayout {
+  rows: { id: string; on: boolean; label?: string }[];
+}
+
 /** GET/PUT /api/settings/display. */
 export interface DisplaySettings {
   rating_region: string;
@@ -570,6 +590,10 @@ export const api = {
     q.set("limit", String(limit));
     return request<BrowsePage>("GET", `/api/libraries/${libraryId}/browse?${q}`);
   },
+  home: () => request<HomeData>("GET", "/api/home"),
+  homeLayout: () => request<HomeLayout>("GET", "/api/settings/home"),
+  setHomeLayout: (l: HomeLayout) =>
+    request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),
   setDisplay: (d: DisplaySettings) => request<DisplaySettings>("PUT", "/api/settings/display", d),
   tracks: (titleId: number) => request<AlbumEdition[]>("GET", `/api/titles/${titleId}/tracks`),

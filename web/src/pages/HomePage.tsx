@@ -1,46 +1,41 @@
-import { useEffect, useMemo, useState } from "react";
-import { api, type Library, type Title } from "../api";
+import { useEffect, useState } from "react";
+import { api, type HomeData, type HomeLayout, type HomeRow, type Library, type Title } from "../api";
 import { PosterCard } from "../components/PosterCard";
 import { Icon } from "../components/Icon";
 import { linkTo } from "../router";
 import { isUnowned, itemNoun, ownedEditions } from "../format";
-import { continueTitles, progressCaption, progressFraction, recentlyAdded, spotlightTitles } from "../home";
+import { progressCaption, progressFraction } from "../home";
+import { Dialog } from "../components/Dialog";
 
 /** How long each spotlight title shows before the next. */
 const SPOTLIGHT_MS = 9000;
 
-/** How many posters a library's row on Home shows. */
-const ROW_LENGTH = 7;
-
-/** Home: a spotlight on one title, a row per library, and every library as a tile. */
+/** Home: the rows the server picks (spotlight, Continue, Recently added, a row per
+ *  library, a tile per library), in the order chosen with Customize Home. Each row
+ *  arrives filled and only as long as it's shown, so Home never loads whole libraries. */
 export function HomePage({ libraries }: { libraries: Library[] | null }) {
-  const [titles, setTitles] = useState<Record<number, Title[]>>({});
+  const [home, setHome] = useState<HomeData | null>(null);
   const [error, setError] = useState("");
+  const [customizing, setCustomizing] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!libraries) return;
     let stale = false;
-    Promise.all(libraries.map((l) => api.titles(l.id).then((ts) => [l.id, ts] as const)))
-      .then((pairs) => {
-        if (!stale) setTitles(Object.fromEntries(pairs));
-      })
-      .catch((e: Error) => !stale && setError(e.message));
+    api.home().then(
+      (h) => !stale && (setHome(h), setError("")),
+      (e: Error) => !stale && setError(e.message),
+    );
     return () => {
       stale = true;
     };
-  }, [libraries]);
+  }, [libraries, version]);
 
   // A change from a card's menu updates that title in every row.
   const changed = (t: Title) =>
-    setTitles((cur) => ({ ...cur, [t.library_id]: (cur[t.library_id] ?? []).map((x) => (x.id === t.id ? t : x)) }));
-
-  const all = useMemo(() => Object.values(titles).flat(), [titles]);
-  const spots = useMemo(() => spotlightTitles(all), [all]);
-  const continuing = useMemo(() => continueTitles(all), [all]);
-  const recent = useMemo(() => recentlyAdded(all), [all]);
+    setHome((cur) => cur && { ...cur, rows: cur.rows.map((r) => ({ ...r, titles: r.titles?.map((x) => (x.id === t.id ? t : x)) })) });
 
   if (!libraries) return <p className="cv-page cv-sub">Loading…</p>;
-  const ready = Object.keys(titles).length > 0;
 
   return (
     <div className="home">
@@ -51,61 +46,71 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
           </div>
         </div>
       ) : null}
-      {spots.length ? <Spotlight titles={spots} /> : null}
+      {(home?.rows ?? []).map((row) => (
+        <HomeRowView key={row.id} row={row} libraries={libraries} counts={home!.counts} onChanged={changed} />
+      ))}
+      {home ? (
+        <div className="home-customize">
+          <button type="button" className="cv-btn cv-btn--small" onClick={() => setCustomizing(true)}>
+            Customize Home…
+          </button>
+        </div>
+      ) : null}
+      {customizing ? (
+        <CustomizeHome
+          onClose={() => setCustomizing(false)}
+          onSaved={() => {
+            setCustomizing(false);
+            setVersion((v) => v + 1);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
 
-      {continuing.length ? (
-        <section className="cv-section" aria-label="Continue">
-          <div className="cv-section-head">
-            <h2 className="cv-section-title">Continue</h2>
-          </div>
-          <div className="cv-row cv-row--posters">
-            {continuing.map((t) => (
+function HomeRowView({
+  row,
+  libraries,
+  counts,
+  onChanged,
+}: {
+  row: HomeRow;
+  libraries: Library[];
+  counts: HomeData["counts"];
+  onChanged: (t: Title) => void;
+}) {
+  const titles = row.titles ?? [];
+  if (row.id === "spotlight") return titles.length ? <Spotlight titles={titles} /> : null;
+  if (row.id === "continue" || row.id === "recent") {
+    if (!titles.length) return null;
+    const label = row.id === "continue" ? "Continue" : "Recently added";
+    return (
+      <section className="cv-section" aria-label={label}>
+        <div className="cv-section-head">
+          <h2 className="cv-section-title">{label}</h2>
+        </div>
+        <div className="cv-row cv-row--posters">
+          {titles.map((t) =>
+            row.id === "continue" ? (
               <PosterCard
                 key={t.id}
                 title={t}
                 progress={progressFraction(t)}
                 caption={progressCaption(t)}
                 href={`/libraries/${t.library_id}/titles/${t.id}${t.media_type === "movie" || t.media_type === "tv" ? "?play=1" : ""}`}
-                onChanged={changed}
+                onChanged={onChanged}
               />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {ready && recent.length > 0 ? (
-        <section className="cv-section" aria-label="Recently added">
-          <div className="cv-section-head">
-            <h2 className="cv-section-title">Recently added</h2>
-          </div>
-          <div className="cv-row cv-row--posters">
-            {recent.map((t) => (
-              <PosterCard key={t.id} title={t} caption={libraryName(libraries, t.library_id)} onChanged={changed} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {libraries.map((l) => {
-        const ts = titles[l.id];
-        if (!ts?.length) return null;
-        return (
-          <section key={l.id} className="cv-section" aria-label={l.name}>
-            <div className="cv-section-head">
-              <h2 className="cv-section-title">{l.name}</h2>
-              <a className="cv-link" {...linkTo(`/libraries/${l.id}`)}>
-                See all {ts.length}
-              </a>
-            </div>
-            <div className={l.media_type === "musicvideo" ? "cv-row cv-row--stills" : "cv-row cv-row--posters"}>
-              {ts.slice(0, l.media_type === "musicvideo" ? 4 : ROW_LENGTH).map((t) => (
-                <PosterCard key={t.id} title={t} onChanged={changed} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-
+            ) : (
+              <PosterCard key={t.id} title={t} caption={libraryName(libraries, t.library_id)} onChanged={onChanged} />
+            ),
+          )}
+        </div>
+      </section>
+    );
+  }
+  if (row.id === "libraries") {
+    return (
       <section className="cv-section" aria-label="Your libraries">
         <div className="cv-section-head">
           <h2 className="cv-section-title">Your libraries</h2>
@@ -115,23 +120,121 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
         </div>
         <div className="cv-row" style={{ ["--cols" as string]: Math.min(4, Math.max(1, libraries.length)) }}>
           {libraries.map((l) => {
-            const ts = titles[l.id];
-            const extra = ts ? ts.filter((t) => t.editions.length > 1).length : 0;
+            const c = counts[String(l.id)] ?? { titles: 0, multi_edition: 0 };
             return (
               <a key={l.id} className="cv-tile" {...linkTo(`/libraries/${l.id}`)}>
                 <div className="library-tile-name">
                   <Icon name={l.media_type} /> {l.name}
                 </div>
                 <div className="cv-caption">
-                  {ts ? `${ts.length} ${itemNoun(l.media_type, ts.length)}` : "…"}
-                  {extra && (l.media_type === "movie" || l.media_type === "tv") ? ` · ${extra} with more than one edition` : ""}
+                  {`${c.titles} ${itemNoun(l.media_type, c.titles)}`}
+                  {c.multi_edition && (l.media_type === "movie" || l.media_type === "tv") ? ` · ${c.multi_edition} with more than one edition` : ""}
                 </div>
               </a>
             );
           })}
         </div>
       </section>
-    </div>
+    );
+  }
+  const l = libraries.find((x) => x.id === row.library_id);
+  if (!l || !titles.length) return null;
+  return (
+    <section className="cv-section" aria-label={l.name}>
+      <div className="cv-section-head">
+        <h2 className="cv-section-title">{l.name}</h2>
+        <a className="cv-link" {...linkTo(`/libraries/${l.id}`)}>
+          See all {row.total}
+        </a>
+      </div>
+      <div className={l.media_type === "musicvideo" ? "cv-row cv-row--stills" : "cv-row cv-row--posters"}>
+        {titles.map((t) => (
+          <PosterCard key={t.id} title={t} onChanged={onChanged} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Which rows Home shows, and in what order. */
+function CustomizeHome({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [layout, setLayout] = useState<HomeLayout | null>(null);
+  const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api.homeLayout().then(setLayout, (e: Error) => setProblem(e.message));
+  }, []);
+  const move = (i: number, by: number) =>
+    setLayout((l) => {
+      if (!l) return l;
+      const rows = [...l.rows];
+      const j = i + by;
+      if (j < 0 || j >= rows.length) return l;
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+      return { rows };
+    });
+  const toggle = (i: number) => setLayout((l) => l && { rows: l.rows.map((r, k) => (k === i ? { ...r, on: !r.on } : r)) });
+  async function save() {
+    if (!layout) return;
+    setSaving(true);
+    setProblem("");
+    try {
+      await api.setHomeLayout(layout);
+      onSaved();
+    } catch (e) {
+      setProblem((e as Error).message);
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      title="Customize Home"
+      subtitle="Choose which rows Home shows and their order. For now this applies to everyone on this server; with accounts, each person will have their own."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="cv-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="cv-btn cv-btn--primary" onClick={save} disabled={!layout || saving}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      {problem ? (
+        <div className="cv-notice cv-notice--error" role="alert">
+          <p>{problem}</p>
+        </div>
+      ) : null}
+      {layout ? (
+        <ol className="home-rows">
+          {layout.rows.map((r, i) => (
+            <li key={r.id} className={r.on ? undefined : "is-off"}>
+              <label className="home-rows__name">
+                <input type="checkbox" checked={r.on} onChange={() => toggle(i)} /> {r.label || r.id}
+              </label>
+              <span className="home-rows__move">
+                <button type="button" className="cv-btn cv-btn--small" aria-label={`Move ${r.label} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="cv-btn cv-btn--small"
+                  aria-label={`Move ${r.label} down`}
+                  disabled={i === layout.rows.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : !problem ? (
+        <p className="cv-caption">Loading…</p>
+      ) : null}
+    </Dialog>
   );
 }
 

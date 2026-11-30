@@ -7,7 +7,7 @@ This is a fresh start (November 2026). Earlier work is preserved on these branch
 - `v2-archive`: the previous main branch, archived 26 Nov 2026
 - `v1-archive`: the earlier archive
 
-## Status (27 Nov 2026)
+## Status (29 Nov 2026)
 
 **Working and tested on the test server** (10.150.125.60, NVIDIA A2):
 - Movies with editions and versions, matched to TMDb; playback with direct play or NVENC HLS conversion, throttled so FFmpeg pauses 3 min ahead
@@ -21,16 +21,19 @@ This is a fresh start (November 2026). Earlier work is preserved on these branch
 - **Built-in keys and the cache as the authority for subscribers** (migration 0018, docs/decisions/0004). Settings → Metadata shows where each source's key comes from (built in, the environment, or your own) and lets you set your own, used at once. `make release` builds keys in from `~/.config/cinevault/builtin-keys.env`, never committed. For subscribers the CineVault Cache's combined record fills overview, tagline, dates, runtime, genres, cast and more (fields you edited or locked keep your value), and adds ratings (IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt…), awards and a clear logo on title pages; they stop showing if the subscription lapses.
 - Settings in groups down the side, as in Plex and Jellyfin: General (version, database, TMDb), Libraries (scan, add), Playback (converting, FFmpeg, GPUs) and CineVault Cache. The Cache group has a master on/off switch (off: the server never contacts the cache) and a token field: the token is checked with the cache, saved in the database, and never shown again (only its last 4 characters)
 - Movies and episodes save where you stopped and offer **Resume** (or Start over); a finished episode resumes at the next one
-- Home: a spotlight that cycles through up to 5 titles (several editions, a cut the cache knows, new or half-watched first; the order changes daily), **Continue** across every kind of title, and **Recently added**
-- **Age ratings, sorting and filters** (migration 0022). Movies and shows keep TMDb's age rating for every country (a film's theatrical certificate first, a show's TV rating); Settings → General → **Rating region** picks the country shown (default US). A subscriber's cache ratings win. The rating shows on title pages, as a poster overlay (on by default for movie and TV libraries without a saved layout) and as a library filter. Every library sorts by title, date added, release date, year, rating or running time, either way, and filters by genre, age rating and years; the choice stays in the page's address. Titles matched earlier get ratings at the next scan or match
+- Home: a spotlight that cycles through up to 5 titles (several editions, a cut the cache knows, new or half-watched first; the order changes daily), **Continue** across every kind of title, **Recently added**, a row per library and a tile per library. The server picks each row (`GET /api/home`), so Home reads only what it shows instead of every title of every library. **Customize Home…** at the bottom turns rows on or off and orders them; for now the layout is server-wide, and with accounts each person gets their own
+- **Age ratings, sorting and filters** (migration 0022). Movies and shows keep TMDb's age rating for every country (a film's theatrical certificate first, a show's TV rating); Settings → General → **Rating region** picks the country shown (default US). A subscriber's cache ratings win. The rating shows on title pages, as a poster overlay (on by default for movie and TV libraries without a saved layout) and as a library filter. Every library sorts by title, date added, release date, year, rating or running time, either way, and filters by genre, age rating and years; the choice stays in the page's address. Titles matched earlier get ratings at the next scan or match (checked on .60 on 29 Nov: *Aliens* shows R)
 - **Cast** with photos and "Directed by" (a show's "Created by") on title pages, from TMDb credits. Migration 0010 adds them; titles matched earlier get them at the next scan or match
 
 **Built, not yet tested on the server:** the CineVault Cache client (`internal/cachesync`, migration 0009): lookups after matching, the scheduled update check, the daily share of titles, greyed "Not in library" editions, "What's different in this cut", "Report a mistake", a "Medium confidence" label, and a Settings page. The cache's research worker now fills pending titles on its own (cache build step 4, 27 Nov 2026): *Alien* is published there, and shows up here at the next update check.
 
-**Next, in order:**
-1. The cache's `POST /v1/contribute` endpoint, so shared titles are received (in [JustinTDCT/cinevault-cache](https://github.com/JustinTDCT/cinevault-cache))
-2. Subtitles (external `.srt` files next to the video first)
-3. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service, preloading hls.js
+**Next, in order** (the full picture is the CineVault columns of [docs/research/feature-master-list.md](docs/research/feature-master-list.md)):
+1. Try what's built on .60: matching (IDs in names, review, episode orders), Settings → Metadata, album joining, sorting and filters, Customize Home
+2. Accounts, households and sharing ([docs/specs/accounts-and-sharing.md](docs/specs/accounts-and-sharing.md)): owner, members, children, hidden guests, permissions and age limits, then HTTPS and linked servers
+3. Subtitles (external `.srt` files next to the video first)
+4. Search, then watched marks and favourites
+5. Collections ([docs/specs/collections-and-viewing-orders.md](docs/specs/collections-and-viewing-orders.md))
+6. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service
 
 ## Development quick start
 
@@ -88,6 +91,8 @@ npm run dev    # serves on port 5173 and forwards /api to the Go server on 8456
 | `GET /api/libraries/{id}/titles` | Titles with their editions and versions. Shows list their season and episode counts instead of files. |
 | `DELETE /api/libraries/{id}` | Delete a library (Settings → Libraries → **Delete…**) with its titles and everything CineVault knows about them; files on disk aren't touched. Refused while that library's scan or match runs; its waiting ones are dropped. Optional body `{"keep": {"details": true, "art": true, "progress": true, "overlays": true}}`, nothing kept by default: each title's match, details, edits and locks; posters and backgrounds chosen or uploaded; where playback stopped; the overlay layout. Kept titles get it back when a scan finds a file with the same fingerprint, in any folder and under any name, so a library can be rebuilt on a new drive or share. A kept layout goes to the next new library of that kind, one with the same name first (migration 0015). Returns `{"titles", "kept", "kept_overlays"}`. |
 | `GET /api/folders?path=/mnt` | The folders inside a folder on the server, for **Browse…** when adding a library: `{"path", "parent", "folders": [names], "places": ["/mnt", …]}`. Folder names only, never files; hidden folders are left out. Without a path it starts at `/mnt` (or `/`). |
+| `GET /api/home` | Home's rows that are on, in order, each filled with only what it shows: `{"rows": [{"id": "spotlight", "titles": […]}, {"id": "continue", …}, {"id": "recent", …}, {"id": "library:3", "library_id": 3, "total": 412, "titles": […]}, {"id": "libraries"}], "counts": {"3": {"titles": 412, "multi_edition": 9}}}`. The spotlight holds up to 5 titles, other rows 7 (music videos 4). |
+| `GET /api/settings/home`, `PUT /api/settings/home` | Home's layout (Customize Home…): `{"rows": [{"id": "continue", "on": true}, …]}`, every row in order with `label` when read. Rows left out of a saved layout (a new library, say) come back on; rows of deleted libraries go. Server-wide until accounts exist. |
 | `GET /api/settings/display`, `PUT /api/settings/display` | How titles are shown: `{"rating_region": "US"}`, the two-letter country whose age ratings (G, PG-13, R; 12, 15, 18) titles carry as `content_rating`, on their pages and poster overlays and in library filters (Settings → General → **Rating region**). |
 | `GET /api/settings/sources`, `PUT /api/settings/sources` | Metadata source choices: `{"audible": false}`. Audible looks audiobooks up by the ASIN their files carry; off by default (see docs/decisions/0002). |
 | `GET /api/titles/{id}/episode-orders` | A show's episode order now and the ones it can have: `{"current": "tmdb", "orders": [{"id", "name", "source", "note"}]}`. TMDb's aired order (`tmdb`), TMDb episode groups (`tmdb-group:<id>`), and TheTVDB's orders (`tvdb:dvd`…) when `CINEVAULT_TVDB_KEY` is set (docs/decisions/0003). |

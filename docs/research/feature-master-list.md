@@ -8,7 +8,7 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features + 19 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (29 Nov 2026):** 15 done · 3 built, not yet tested on the server · 24 partial · 134 not started · 7 not planned. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (29 Nov 2026):** 16 done · 3 built, not yet tested on the server · 24 partial · 133 not started · 7 not planned. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -155,11 +155,11 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
-| HOM-01 | Continue Watching and Next Up rows | Yes | Yes | Yes | — |  | **Partial** | Spotlight, Continue across every kind of title, Recently added. | Load only what the rows need (Home loads every title today); a Next Up row. |
+| HOM-01 | Continue Watching and Next Up rows | Yes | Yes | Yes | — |  | **Done** | Spotlight, Continue across every kind of title, Recently added, a row per library; the server picks each row, so Home reads only what it shows (29 Nov). | A Next Up row (HOM-03). |
 | HOM-02 | Remove an item from Continue Watching | Yes | Yes | Planned | 1,724 (Jellyfin) |  | **Not started** | — | Remove a title from Continue. |
 | HOM-03 | Merge Next Up and Continue Watching **Gap** | — | — | Requested | 202 (Jellyfin) |  | **Not started** | — | Continue already includes the next episode; decide when Next Up is built. |
 | HOM-04 | Include playlists and collections in Next Up **Gap** | — | Requested | — | 44 (Emby likes) |  | **Not started** | — | Comes with collections and playlists. |
-| HOM-05 | Customizable home screen sections | Yes | Yes | Planned | 169 (Jellyfin) |  | **Not started** | — | Choose, order and hide Home rows. Earlier notes: An "Include in homepage" switch per library. |
+| HOM-05 | Customizable home screen sections | Yes | Yes | Planned | 169 (Jellyfin) |  | **Partial** | Customize Home: each row on or off, in any order (29 Nov). Server-wide for now. | Each person's own layout, with accounts (accounts-and-sharing spec §2). Earlier notes: An "Include in homepage" switch per library. Customize Home's switch for each library's row does this. |
 | HOM-06 | Watchlist | Yes | Requested | Planned | 1,293 (Jellyfin) |  | **Not started** | — | A watchlist (needs accounts). |
 | HOM-07 | Watch history | Yes | — | Planned | 830 (Jellyfin) |  | **Not started** | Where playback stopped is saved. | A watch history page. |
 | HOM-08 | Personal ratings | Yes | — | Planned | 453 (Jellyfin) |  | **Not started** | — | Your own star ratings. |

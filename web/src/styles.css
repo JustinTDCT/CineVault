@@ -1956,3 +1956,11 @@ img {
 .library-toolbar__years { display: flex; align-items: center; gap: var(--space-2, 8px); }
 .library-toolbar__years .cv-input { width: 7em; }
 .region-code { width: 4em; margin-left: var(--space-2, 8px); text-transform: uppercase; }
+
+/* Customize Home. */
+.home-customize { display: flex; justify-content: center; padding: var(--space-6, 24px) 0 var(--space-8, 32px); }
+.home-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: min(28rem, 80vw); }
+.home-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line, rgba(255,255,255,0.12)); border-radius: 8px; }
+.home-rows li.is-off .home-rows__name { opacity: 0.55; }
+.home-rows__name { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.home-rows__move { display: inline-flex; gap: 4px; }

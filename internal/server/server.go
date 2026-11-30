@@ -73,6 +73,10 @@ type Options struct {
 	Sources *SourceSettings
 	// Display holds the rating region; nil means the default (US).
 	Display *DisplaySettings
+	// Home reads Home's rows; nil disables GET /api/home. HomeLayout keeps
+	// which rows show, in what order; nil means the default layout.
+	Home       HomeStore
+	HomeLayout *HomeSettings
 	// EpisodeOrders lists and changes shows' episode orders; nil without
 	// TMDb.
 	EpisodeOrders EpisodeOrders
@@ -191,6 +195,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("PUT /api/settings/metadata-keys/{id}", s.putMetadataKey)
 		mux.HandleFunc("DELETE /api/settings/metadata-keys/{id}", s.deleteMetadataKey)
 	}
+	mux.HandleFunc("GET /api/home", s.getHome)
+	mux.HandleFunc("GET /api/settings/home", s.getHomeLayout)
+	mux.HandleFunc("PUT /api/settings/home", s.putHomeLayout)
 	mux.HandleFunc("GET /api/settings/display", s.getDisplay)
 	mux.HandleFunc("PUT /api/settings/display", s.putDisplay)
 	mux.HandleFunc("GET /api/settings/sources", s.getSources)

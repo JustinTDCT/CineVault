@@ -22,6 +22,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/artwork"
 	"github.com/JustinTDCT/CineVault/internal/audible"
 	"github.com/JustinTDCT/CineVault/internal/cachesync"
+	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/comicvine"
 	"github.com/JustinTDCT/CineVault/internal/config"
@@ -63,6 +64,9 @@ const settingSources = "metadata.sources"
 
 // settingDisplay keeps the display choices: the rating region.
 const settingDisplay = "display"
+
+// settingHome keeps Home's layout: which rows show, in what order.
+const settingHome = "home"
 
 func run(log *slog.Logger) error {
 	cfg, err := config.Load()
@@ -325,6 +329,17 @@ func run(log *slog.Logger) error {
 		RematchMusicVideos: rematchMusicVideos,
 		Lookups:            lookups,
 		EpisodeOrders:      episodeOrders,
+		Home:               database,
+		HomeLayout: &server.HomeSettings{
+			Get: func(ctx context.Context) (catalog.HomeLayout, error) {
+				var l catalog.HomeLayout
+				_, err := database.Setting(ctx, settingHome, &l)
+				return l, err
+			},
+			Set: func(ctx context.Context, l catalog.HomeLayout) error {
+				return database.SaveSetting(ctx, settingHome, l)
+			},
+		},
 		Display: &server.DisplaySettings{
 			Get: func() server.Display { return display.Load().(server.Display) },
 			Set: func(ctx context.Context, d server.Display) error {

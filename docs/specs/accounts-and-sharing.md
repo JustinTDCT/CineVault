@@ -31,7 +31,7 @@ One server owner, their household, people they share with, and other CineVault o
 | **Guest** | My server | Owner | Someone without their own server. Hidden from the household (§3). |
 | **Linked server** | Their server | Them, after accepting my invite | Another CineVault owner (Bob). I set what the link allows; Bob's server passes it to Bob's household (§5). |
 
-Every account has a name, email, password (USR-12 rules), optional PIN for quick switching (USR-02, 4 digits by default), avatar (USR-14) and its own profile settings (overlays, playback defaults, autoplay per media type; see the earlier notes).
+Every account has a name, email, password (USR-12 rules), optional PIN for quick switching (USR-02, 4 digits by default), avatar (USR-14) and its own profile settings: overlays, playback defaults, autoplay per media type (see the earlier notes), and the Home layout, which is server-wide until accounts exist (Customize Home, `GET /api/settings/home`).
 
 ## 3. Guests are invisible to the household
 
