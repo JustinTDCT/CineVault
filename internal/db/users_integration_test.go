@@ -110,6 +110,14 @@ func TestIntegrationChildrenAndGuests(t *testing.T) {
 	if err != nil || kid.ParentID == nil || *kid.ParentID != owner.ID || kid.Email != "" {
 		t.Fatalf("child %+v %v", kid, err)
 	}
+	// Require PIN to switch users: on until turned off.
+	if !kid.SwitchNeedsPIN {
+		t.Error("a new child doesn't need a PIN to switch")
+	}
+	off := false
+	if u, err := d.UpdateUser(ctx, kid.ID, catalog.UserUpdate{SwitchNeedsPIN: &off}); err != nil || u.SwitchNeedsPIN {
+		t.Errorf("switch PIN off: %+v %v", u, err)
+	}
 	// The table refuses a child with a password, or without a parent.
 	if _, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserChild, Name: "X", ParentID: &owner.ID, Email: "x@example.com", PasswordHash: "pw"}); err == nil {
 		t.Error("child with a sign-in")

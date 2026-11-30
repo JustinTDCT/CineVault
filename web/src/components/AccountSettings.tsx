@@ -390,6 +390,7 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
     try {
       await api.setUserAccess(user.id, draft);
       if (user.kind === "guest") await api.updateUser(user.id, { expires });
+      if (user.kind === "child" && switchPIN !== user.switch_needs_pin) await api.updateUser(user.id, { switch_needs_pin: switchPIN });
       toast(`${user.name}'s access saved`);
       onClose();
     } catch (e) {
@@ -398,6 +399,7 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
     }
   }
   const level = (id: number) => draft?.libraries[String(id)] ?? view?.default_level ?? "view";
+  const [switchPIN, setSwitchPIN] = useState(user.switch_needs_pin);
   const [expires, setExpires] = useState(user.expires_at ? new Date(Date.parse(user.expires_at) - 1000).toISOString().slice(0, 10) : "");
   const setLevel = (id: number, l: "none" | "view" | "edit") =>
     setDraft((d) => d && { ...d, libraries: { ...d.libraries, [String(id)]: l } });
@@ -450,6 +452,19 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
                   : "Children can't edit."}
             </p>
           </fieldset>
+          {user.kind === "child" ? (
+            <fieldset>
+              <legend className="cv-settings-subhead">Switching</legend>
+              <label className="account-form__check">
+                <input type="checkbox" checked={switchPIN} onChange={(e) => setSwitchPIN(e.target.checked)} />
+                Require PIN to switch users
+              </label>
+              <p className="cv-caption">
+                On: leaving {user.name}'s profile needs a grown-up's PIN, so {user.name} can't switch to someone else's. Off: {user.name} can go
+                back to Who's watching on their own.
+              </p>
+            </fieldset>
+          ) : null}
           {user.kind === "guest" ? (
             <fieldset>
               <legend className="cv-settings-subhead">Until</legend>

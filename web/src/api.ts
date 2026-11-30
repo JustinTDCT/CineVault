@@ -536,6 +536,8 @@ export interface User {
   parent_id?: number;
   /** A guest's end (the moment after their last day). */
   expires_at?: string;
+  /** A child's "Require PIN to switch users". */
+  switch_needs_pin: boolean;
 }
 
 /** GET /api/auth/state: what to show first. */
@@ -691,7 +693,10 @@ export const api = {
   switchProfile: (pin?: string) => request<null>("POST", "/api/auth/switch", pin ? { pin } : undefined),
   users: () => request<User[]>("GET", "/api/users"),
   createUser: (f: AccountForm) => request<User>("POST", "/api/users", f),
-  updateUser: (id: number, up: { name?: string; email?: string; is_admin?: boolean; disabled?: boolean; expires?: string }) =>
+  updateUser: (
+    id: number,
+    up: { name?: string; email?: string; is_admin?: boolean; disabled?: boolean; expires?: string; switch_needs_pin?: boolean },
+  ) =>
     request<User>("PATCH", `/api/users/${id}`, up),
   deleteUser: (id: number) => request<null>("DELETE", `/api/users/${id}`),
   resetPassword: (id: number, password: string) => request<null>("PUT", `/api/users/${id}/password`, { password }),

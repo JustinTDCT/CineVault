@@ -48,7 +48,8 @@ func (m *memAccounts) CreateUser(_ context.Context, n catalog.NewUser) (catalog.
 		}
 	}
 	u := catalog.User{ID: int64(len(m.users) + 1), Kind: n.Kind, Name: n.Name, Email: n.Email,
-		IsAdmin: n.IsAdmin || n.Kind == catalog.UserOwner, HasPIN: n.PINHash != "", ParentID: n.ParentID, ExpiresAt: n.ExpiresAt}
+		IsAdmin: n.IsAdmin || n.Kind == catalog.UserOwner, HasPIN: n.PINHash != "", ParentID: n.ParentID, ExpiresAt: n.ExpiresAt,
+		SwitchNeedsPIN: true}
 	m.users = append(m.users, u)
 	m.secrets[u.ID] = [2]string{n.PasswordHash, n.PINHash}
 	return u, nil
@@ -105,6 +106,9 @@ func (m *memAccounts) UpdateUser(_ context.Context, id int64, up catalog.UserUpd
 	}
 	if up.IsAdmin != nil {
 		m.users[i].IsAdmin = *up.IsAdmin
+	}
+	if up.SwitchNeedsPIN != nil {
+		m.users[i].SwitchNeedsPIN = *up.SwitchNeedsPIN
 	}
 	if up.Disabled != nil {
 		m.users[i].Disabled = *up.Disabled
@@ -634,6 +638,19 @@ func TestChildrenAndGuests(t *testing.T) {
 	}
 	if code, _ := owner.do("POST", "/api/auth/switch", map[string]any{"pin": "4821"}); code != 204 {
 		t.Fatalf("leave with the owner's PIN: %d", code)
+	}
+	// With Require PIN to switch users off, she can leave on her own.
+	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 1, "pin": "4821"})
+	if code, _ := owner.do("PATCH", "/api/users/1", map[string]any{"switch_needs_pin": false}); code != 400 {
+		t.Fatalf("switch PIN on an adult: %d", code)
+	}
+	if code, body := owner.do("PATCH", "/api/users/2", map[string]any{"switch_needs_pin": false}); code != 200 || !strings.Contains(body, `"switch_needs_pin": false`) {
+		t.Fatalf("turn off the child's switch PIN: %d %s", code, body)
+	}
+	owner.do("POST", "/api/auth/switch", nil)
+	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 2})
+	if code, _ := owner.do("POST", "/api/auth/switch", nil); code != 204 {
+		t.Fatalf("leave without a PIN when it isn't needed: %d", code)
 	}
 
 	// The guest signs in on their own device: only themselves, no PIN, no libraries.

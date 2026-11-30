@@ -73,10 +73,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUTH_EVENT, on);
   }, [refresh]);
 
-  // Leaving a child's profile asks for a grown-up's PIN first.
+  // Leaving a child's profile asks for a grown-up's PIN first, unless their
+  // Require PIN to switch users is off.
   const [leaving, setLeaving] = useState(false);
   const switchProfile = useCallback(async () => {
-    if (state?.profile?.kind === "child") {
+    if (state?.profile?.kind === "child" && state.profile.switch_needs_pin) {
       setLeaving(true);
       return;
     }

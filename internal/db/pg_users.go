@@ -14,12 +14,12 @@ import (
 )
 
 const userColumns = `id, kind, name, coalesce(email, ''), is_admin, pin_hash IS NOT NULL, disabled_at IS NOT NULL, created_at,
-	parent_id, expires_at`
+	parent_id, expires_at, switch_needs_pin`
 
 func scanUser(row pgx.Row, extra ...any) (catalog.User, error) {
 	var u catalog.User
 	err := row.Scan(append([]any{&u.ID, &u.Kind, &u.Name, &u.Email, &u.IsAdmin, &u.HasPIN, &u.Disabled, &u.CreatedAt,
-		&u.ParentID, &u.ExpiresAt}, extra...)...)
+		&u.ParentID, &u.ExpiresAt, &u.SwitchNeedsPIN}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return u, catalog.ErrNotFound
 	}
@@ -145,8 +145,9 @@ func (d *DB) UpdateUser(ctx context.Context, id int64, up catalog.UserUpdate) (c
 		UPDATE users SET name = coalesce($2, name), email = coalesce($3, email), is_admin = coalesce($4, is_admin),
 		       disabled_at = CASE WHEN $5::boolean IS NULL THEN disabled_at
 		                          WHEN $5 THEN coalesce(disabled_at, now()) ELSE NULL END,
-		       expires_at = CASE WHEN $7 THEN NULL ELSE coalesce($6, expires_at) END
-		WHERE id = $1 RETURNING `+userColumns, id, name, email, up.IsAdmin, up.Disabled, expires, clearExpiry))
+		       expires_at = CASE WHEN $7 THEN NULL ELSE coalesce($6, expires_at) END,
+		       switch_needs_pin = coalesce($8, switch_needs_pin)
+		WHERE id = $1 RETURNING `+userColumns, id, name, email, up.IsAdmin, up.Disabled, expires, clearExpiry, up.SwitchNeedsPIN))
 	if err != nil {
 		return u, conflict(err)
 	}

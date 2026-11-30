@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (migrations 0023 to 0026) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (migrations 0023 to 0027) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 
@@ -21,6 +21,7 @@ Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (mig
 | 13 | Existing installs? | **The owner keeps everything:** the first account made on an existing server is the owner, with its watch progress, Home layout and settings. Making it needs the one-time setup code the server prints in its log, so nobody else on the network can claim the server first. |
 | 14 | How is it built? | **In layers, each tested on the server:** (1) owner, household members, sign-in, "Who's watching?" with PINs, every API call checked; (2) library permissions and age limits; (3) children and guests; (4) each person's own progress and Home layout. |
 | 15 | Progress for a title on both servers? | **Each copy keeps its own place:** watching Bob's copy of a film doesn't move where my copy resumes, since the two can be different cuts or lengths. Finishing Bob's copy does mark mine watched (built with linked servers). |
+| 16 | Can a child leave their profile alone? | **Each child has a Require PIN to switch users switch, set by a grown-up, on by default.** On: leaving needs a grown-up's PIN. Off: the child can go back to Who's watching; any other profile still needs its own PIN. |
 
 ## 1. Goal
 
@@ -52,7 +53,7 @@ Every account has a name, an email and password (USR-12 rules; not a child, who 
 - **Titles with no rating** in the viewer's region are hidden from accounts with an age limit and from guests, unless that account's **Allow unrated items** switch is on (off by default). Once a title gets a rating, from TMDb, the cache or by hand, it's checked like any other and appears if it passes.
 - **Who sets Allow unrated items:** only someone above the account: the owner, a household admin, or a child's parent. An account with an age limit can't change it for itself. With it on, a parent accepts that unrated titles (home movies, say) bypass the child's age limit, so checking that they're suitable is on them.
 - **Ratings by hand:** Edit details on a title sets its rating for the server's region, saved and locked like other edited fields, so home movies and other titles no source rates can be shared.
-- Children also get: no Settings, no Edit, no changing their own PIN or signing the device out, and leaving the child's profile needs any household adult's PIN; optional time limits later.
+- Children also get: no Settings, no Edit, no changing their own PIN or signing the device out, and leaving the child's profile needs any household adult's PIN unless the child's **Require PIN to switch users** is off (decision 16); optional time limits later.
 
 ## 5. Linking servers
 
@@ -107,4 +108,4 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 ## 10. Open questions
 
-None. Decisions 7 to 15 settled the rest on 29 Nov 2026.
+None. Decisions 7 to 16 settled the rest on 29 Nov 2026.

@@ -556,7 +556,7 @@ func (s *Server) authProfile(w http.ResponseWriter, r *http.Request) {
 // needs a grown-up's PIN: any adult in the household (spec §4).
 func (s *Server) authSwitch(w http.ResponseWriter, r *http.Request) {
 	wh := requestWho(r)
-	if wh.profile != nil && wh.profile.Kind == catalog.UserChild {
+	if wh.profile != nil && wh.profile.Kind == catalog.UserChild && wh.profile.SwitchNeedsPIN {
 		var f accountForm
 		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&f)
 		ok, err := s.adultPIN(r, wh, f.PIN)
@@ -733,6 +733,9 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	case up.Disabled != nil && (u.Kind == catalog.UserOwner || u.ID == actor.ID):
 		writeError(w, http.StatusForbidden, "The owner, and your own account, can't be turned off.")
+		return
+	case up.SwitchNeedsPIN != nil && u.Kind != catalog.UserChild:
+		writeError(w, http.StatusBadRequest, "Only a child's profile has Require PIN to switch users.")
 		return
 	case up.Expires != nil && u.Kind != catalog.UserGuest:
 		writeError(w, http.StatusBadRequest, "Only a guest has an end date.")

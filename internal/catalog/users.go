@@ -26,6 +26,9 @@ type User struct {
 	// ParentID is a child's parent; ExpiresAt a guest's end date (nil: none).
 	ParentID  *int64     `json:"parent_id,omitempty"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// SwitchNeedsPIN is a child's "Require PIN to switch users": leaving
+	// their profile needs a grown-up's PIN.
+	SwitchNeedsPIN bool `json:"switch_needs_pin"`
 }
 
 // Expired reports whether a guest's end date has passed.
@@ -57,6 +60,8 @@ type UserUpdate struct {
 	Disabled *bool   `json:"disabled"`
 	// Expires is a guest's end date, "YYYY-MM-DD" ("" takes it away).
 	Expires *string `json:"expires"`
+	// SwitchNeedsPIN is a child's "Require PIN to switch users".
+	SwitchNeedsPIN *bool `json:"switch_needs_pin"`
 }
 
 // Session is a signed-in device, or a profile chosen on one.
