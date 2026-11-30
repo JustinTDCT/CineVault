@@ -15,23 +15,32 @@ import (
 )
 
 func TestPick(t *testing.T) {
-	m := Match{Score: 0.95, Recordings: []Recording{
-		{ID: "a", ReleaseGroups: []string{"rg-single"}},
-		{ID: "b", ReleaseGroups: []string{"rg-album", "rg-best-of"}},
-	}}
+	album := Recording{ID: "b", Title: "The Pledge (Intro)", Duration: 120, ReleaseGroups: []string{"rg-album", "rg-best-of"}}
+	single := Recording{ID: "a", Title: "The Pledge", Duration: 121, ReleaseGroups: []string{"rg-single"}}
+	other := Recording{ID: "c", Title: "Something Else", Duration: 300, ReleaseGroups: []string{"rg-x", "rg-y", "rg-z"}}
+	m := Match{Score: 0.95, Recordings: []Recording{single, album}}
 	for _, c := range []struct {
-		m            Match
-		title, group string
-		want         string
+		name      string
+		m         Match
+		j         Job
+		secs      float64
+		want      string
+		ambiguous bool
 	}{
-		{m, "a", "rg-album", "a"}, // the title's own recording first
-		{m, "", "rg-album", "b"},  // else the one on its album
-		{m, "", "rg-unknown", ""}, // two, neither on the album
-		{Match{Score: 0.95, Recordings: m.Recordings[:1]}, "", "", "a"},
-		{Match{Score: 0.5, Recordings: m.Recordings[:1]}, "", "", ""}, // weak
+		{"the title's own recording", m, Job{TitleRecording: "a", ReleaseGroup: "rg-album"}, 0, "a", false},
+		{"the one on its album", m, Job{ReleaseGroup: "rg-album"}, 0, "b", false},
+		{"the only one", Match{Score: 0.95, Recordings: []Recording{single}}, Job{}, 0, "a", false},
+		{"weak", Match{Score: 0.5, Recordings: []Recording{single}}, Job{}, 0, "", false},
+		// Not on a matched album: named like the song, then on most releases.
+		{"by name and releases", Match{Score: 0.95, Recordings: []Recording{other, single, album}}, Job{Song: "The Pledge (intro)"}, 120, "b", false},
+		{"by length", Match{Score: 0.95, Recordings: []Recording{{ID: "x", Title: "Song", Duration: 200, ReleaseGroups: []string{"1", "2"}},
+			{ID: "y", Title: "Song", Duration: 241}}}, Job{Song: "Song"}, 240, "y", false},
+		{"no name fits", Match{Score: 0.95, Recordings: []Recording{other, {ID: "d", Title: "Another"}}}, Job{Song: "The Pledge"}, 120, "", true},
+		{"no name to go by", Match{Score: 0.95, Recordings: []Recording{single, album}}, Job{}, 0, "b", false},
 	} {
-		if got := Pick(c.m, c.title, c.group); got != c.want {
-			t.Errorf("Pick(%v, %q, %q) = %q, want %q", c.m.Score, c.title, c.group, got, c.want)
+		got, amb := Pick(c.m, c.j, c.secs)
+		if got != c.want || amb != c.ambiguous {
+			t.Errorf("%s: %q %v, want %q %v", c.name, got, amb, c.want, c.ambiguous)
 		}
 	}
 }
@@ -138,7 +147,7 @@ func TestWorker(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		if r.Form.Get("fingerprint") == "known" {
-			fmt.Fprint(w, `{"status":"ok","results":[{"score":0.99,"recordings":[{"id":"rec-a","releasegroups":[{"id":"rg"}]},{"id":"rec-b"}]}]}`)
+			fmt.Fprint(w, `{"status":"ok","results":[{"score":0.99,"recordings":[{"id":"rec-a","title":"Known","releasegroups":[{"id":"rg"}]},{"id":"rec-b","title":"Known"}]}]}`)
 			return
 		}
 		fmt.Fprint(w, `{"status":"ok","results":[]}`)

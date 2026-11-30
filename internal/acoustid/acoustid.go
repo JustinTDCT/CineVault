@@ -17,13 +17,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Fingerprint is a file's Chromaprint fingerprint and its length.
@@ -106,6 +109,8 @@ func UserKeyRequired(now time.Time) bool {
 // Recording is one MusicBrainz recording a fingerprint matched.
 type Recording struct {
 	ID            string
+	Title         string
+	Duration      float64 // seconds; 0 unknown
 	ReleaseGroups []string
 }
 
@@ -170,7 +175,9 @@ func (c *Client) Lookup(ctx context.Context, fp Fingerprint) (m Match, ok bool, 
 		Results []struct {
 			Score      float64 `json:"score"`
 			Recordings []struct {
-				ID            string `json:"id"`
+				ID            string  `json:"id"`
+				Title         string  `json:"title"`
+				Duration      float64 `json:"duration"`
 				ReleaseGroups []struct {
 					ID string `json:"id"`
 				} `json:"releasegroups"`
@@ -196,7 +203,7 @@ func (c *Client) Lookup(ctx context.Context, fp Fingerprint) (m Match, ok bool, 
 		}
 		m = Match{Score: r.Score}
 		for _, rec := range r.Recordings {
-			x := Recording{ID: rec.ID}
+			x := Recording{ID: rec.ID, Title: rec.Title, Duration: rec.Duration}
 			for _, g := range rec.ReleaseGroups {
 				x.ReleaseGroups = append(x.ReleaseGroups, g.ID)
 			}
@@ -223,39 +230,94 @@ func (c *Client) wait(ctx context.Context) error {
 // MinScore is the lowest score a match is used at.
 const MinScore = 0.8
 
-// Pick chooses the recording for a file: the one the title is already
-// matched to (a music video's recording), else one on the title's album
-// (its release group), else the only one; "" when the match is weak or
-// several fit and none is the title's.
-func Pick(m Match, titleRecording, releaseGroup string) string {
-	if m.Score < MinScore {
-		return ""
+// Pick chooses the recording for a file (the same audio is often several
+// recordings in MusicBrainz: the album's, a single's, a compilation's):
+//  1. the one its title is already matched to (a music video's recording);
+//  2. the only one on its album (the title's release group);
+//  3. the only one there is;
+//  4. those named like the song, then those within 5 seconds of the
+//     file's length, and of them the one on the most releases (so every
+//     server picks the same).
+//
+// ambiguous is true when several fit and none is named like the song.
+// The match must score MinScore.
+func Pick(m Match, j Job, fileSeconds float64) (id string, ambiguous bool) {
+	if m.Score < MinScore || len(m.Recordings) == 0 {
+		return "", false
 	}
-	if titleRecording != "" {
+	if j.TitleRecording != "" {
 		for _, r := range m.Recordings {
-			if r.ID == titleRecording {
-				return r.ID
+			if r.ID == j.TitleRecording {
+				return r.ID, false
 			}
 		}
 	}
-	if releaseGroup != "" {
+	if j.ReleaseGroup != "" {
 		var on []string
 		for _, r := range m.Recordings {
-			for _, g := range r.ReleaseGroups {
-				if g == releaseGroup {
-					on = append(on, r.ID)
-					break
-				}
+			if slices.Contains(r.ReleaseGroups, j.ReleaseGroup) {
+				on = append(on, r.ID)
 			}
 		}
 		if len(on) == 1 {
-			return on[0]
+			return on[0], false
 		}
 	}
 	if len(m.Recordings) == 1 {
-		return m.Recordings[0].ID
+		return m.Recordings[0].ID, false
 	}
-	return ""
+	cands := m.Recordings
+	if song := songKey(j.Song); song != "" {
+		var named []Recording
+		for _, r := range cands {
+			if songKey(r.Title) == song {
+				named = append(named, r)
+			}
+		}
+		if len(named) == 0 {
+			return "", true
+		}
+		cands = named
+	}
+	if fileSeconds > 0 {
+		var near []Recording
+		for _, r := range cands {
+			if r.Duration > 0 && math.Abs(r.Duration-fileSeconds) <= 5 {
+				near = append(near, r)
+			}
+		}
+		if len(near) > 0 {
+			cands = near
+		}
+	}
+	best := cands[0]
+	for _, r := range cands[1:] {
+		if len(r.ReleaseGroups) > len(best.ReleaseGroups) || (len(r.ReleaseGroups) == len(best.ReleaseGroups) && r.ID < best.ID) {
+			best = r
+		}
+	}
+	return best.ID, false
+}
+
+// songKey compares song names: lower case, without bracketed parts
+// ("(Intro)", "[Clean]", "(feat. …)") or punctuation.
+func songKey(s string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r == '(' || r == '[':
+			depth++
+		case r == ')' || r == ']':
+			if depth > 0 {
+				depth--
+			}
+		case depth > 0:
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func firstLine(s string) string {

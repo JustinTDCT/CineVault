@@ -15,13 +15,17 @@ type Job struct {
 	Path           string
 	TitleRecording string // a music video title's MusicBrainz recording
 	ReleaseGroup   string // an album title's MusicBrainz release group
+	Song           string // the song's name (a track's, or a music video title's)
 }
 
 // Fingerprint states, as saved.
 const (
 	StateMatched  = "matched"
 	StateNotFound = "not_found"
-	StateFailed   = "failed"
+	// StateAmbiguous: AcoustID knows several recordings and none is named
+	// like the song; tried again after a week.
+	StateAmbiguous = "ambiguous"
+	StateFailed    = "failed"
 )
 
 // Store finds files to fingerprint and saves what was found.
@@ -124,8 +128,15 @@ func (w *Worker) RunOnce(ctx context.Context, limit int) (int, error) {
 				continue // AcoustID trouble: try this file next round
 			}
 			state = StateNotFound
-			if rec = Pick(m, j.TitleRecording, j.ReleaseGroup); found && rec != "" {
-				state = StateMatched
+			if found {
+				var ambiguous bool
+				rec, ambiguous = Pick(m, j, fp.Duration)
+				switch {
+				case rec != "":
+					state = StateMatched
+				case ambiguous:
+					state = StateAmbiguous
+				}
 			}
 		} else {
 			last = err

@@ -19,10 +19,13 @@ const sqlRecordingOf = `COALESCE(v.mb_recording_id, CASE WHEN t.media_type = 'mu
 // ago, oldest first.
 func (d *DB) FingerprintDue(ctx context.Context, limit int) ([]acoustid.Job, error) {
 	rows, err := d.Pool.Query(ctx, `
-		SELECT v.id, v.path, COALESCE(t.mb_recording_id, ''), COALESCE(t.mb_release_group_id, '')
+		SELECT v.id, v.path, COALESCE(t.mb_recording_id, ''), COALESCE(t.mb_release_group_id, ''), COALESCE(tr.name, t.name)
 		FROM versions v JOIN editions e ON e.id = v.edition_id JOIN titles t ON t.id = e.title_id
+		LEFT JOIN tracks tr ON tr.id = v.track_id
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL
-		  AND (v.fp_checked_at IS NULL OR (v.fp_state <> 'matched' AND v.fp_checked_at < now() - interval '30 days'))
+		  AND (v.fp_checked_at IS NULL
+		       OR (v.fp_state = 'ambiguous' AND v.fp_checked_at < now() - interval '7 days')
+		       OR (v.fp_state IN ('not_found', 'failed') AND v.fp_checked_at < now() - interval '30 days'))
 		ORDER BY v.fp_checked_at NULLS FIRST, v.id
 		LIMIT $1`, limit)
 	if err != nil {
@@ -30,7 +33,7 @@ func (d *DB) FingerprintDue(ctx context.Context, limit int) ([]acoustid.Job, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (acoustid.Job, error) {
 		var j acoustid.Job
-		err := r.Scan(&j.VersionID, &j.Path, &j.TitleRecording, &j.ReleaseGroup)
+		err := r.Scan(&j.VersionID, &j.Path, &j.TitleRecording, &j.ReleaseGroup, &j.Song)
 		return j, err
 	})
 }
@@ -69,7 +72,8 @@ func (d *DB) ApplySharedMarks(ctx context.Context, titleID int64) error {
 // FingerprintCounts are songs' and music videos' fingerprint states.
 type FingerprintCounts struct {
 	Matched  int `json:"matched"`
-	NotFound int `json:"not_found"`
+	NotFound  int `json:"not_found"`
+	Ambiguous int `json:"ambiguous"`
 	Failed   int `json:"failed"`
 	Waiting  int `json:"waiting"`
 }
@@ -79,9 +83,10 @@ func (d *DB) FingerprintCounts(ctx context.Context) (FingerprintCounts, error) {
 	var c FingerprintCounts
 	err := d.Pool.QueryRow(ctx, `
 		SELECT count(*) FILTER (WHERE v.fp_state = 'matched'), count(*) FILTER (WHERE v.fp_state = 'not_found'),
+		       count(*) FILTER (WHERE v.fp_state = 'ambiguous'),
 		       count(*) FILTER (WHERE v.fp_state = 'failed'), count(*) FILTER (WHERE v.fp_checked_at IS NULL)
 		FROM versions v JOIN editions e ON e.id = v.edition_id JOIN titles t ON t.id = e.title_id
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL`).
-		Scan(&c.Matched, &c.NotFound, &c.Failed, &c.Waiting)
+		Scan(&c.Matched, &c.NotFound, &c.Ambiguous, &c.Failed, &c.Waiting)
 	return c, err
 }
