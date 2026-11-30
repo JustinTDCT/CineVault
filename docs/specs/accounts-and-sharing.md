@@ -19,8 +19,8 @@ Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (mig
 | 11 | Signing in at home? | **Every device signs in once** with email and password and stays signed in (30 days). It then **always opens on "Who's watching?"**, Netflix style: picking a profile needs that profile's PIN, so nobody can carry on as the previous person. The chosen profile lasts until the browser closes or 2 hours without use; "Switch profile" goes back to the picker. |
 | 12 | Sign-in name? | **Email and password.** |
 | 13 | Existing installs? | **The owner keeps everything:** the first account made on an existing server is the owner, with its watch progress, Home layout and settings. Making it needs the one-time setup code the server prints in its log, so nobody else on the network can claim the server first. |
-| 15 | Progress for a title on both servers? | **Each copy keeps its own place:** watching Bob's copy of a film doesn't move where my copy resumes, since the two can be different cuts or lengths. Finishing Bob's copy does mark mine watched (built with linked servers). |
 | 14 | How is it built? | **In layers, each tested on the server:** (1) owner, household members, sign-in, "Who's watching?" with PINs, every API call checked; (2) library permissions and age limits; (3) children and guests; (4) each person's own progress and Home layout. |
+| 15 | Progress for a title on both servers? | **Each copy keeps its own place:** watching Bob's copy of a film doesn't move where my copy resumes, since the two can be different cuts or lengths. Finishing Bob's copy does mark mine watched (built with linked servers). |
 
 ## 1. Goal
 
