@@ -197,7 +197,7 @@ func (d *DB) KnownVersions(ctx context.Context, libraryID int64) (map[string]sca
 	for rows.Next() {
 		var k scan.KnownVersion
 		var path string
-		if err := rows.Scan(&k.ID, &path, &k.Size); err != nil {
+		if err := rows.Scan(&k.ID, &path, &k.Size, &k.ReadVersion); err != nil {
 			return nil, err
 		}
 		out[path] = k
@@ -238,7 +238,7 @@ func (d *DB) UpsertVersion(ctx context.Context, editionID int64, v scan.NewVersi
 	_, err := d.Pool.Exec(ctx, sqlUpsertVersion,
 		editionID, v.Path, v.SizeBytes, v.Fingerprint, i.Label(), i.Container,
 		i.VideoCodec, i.Width, i.Height, i.HDR, i.AudioCodec, i.AudioChannels,
-		i.DurationSeconds, i.Bitrate, v.EpisodeID, v.LastEpisode, v.TrackID, v.PageCount, v.Explicit, v.FileAge)
+		i.DurationSeconds, i.Bitrate, v.EpisodeID, v.LastEpisode, v.TrackID, v.PageCount, v.Explicit, v.FileAge, v.ReadVersion)
 	if err != nil {
 		return err
 	}

@@ -20,6 +20,7 @@ type fakeVersion struct {
 	episodeID, last     int64
 	missing             bool
 	info                mediainfo.Info
+	readVersion         int
 }
 
 type fakeStore struct {
@@ -103,7 +104,7 @@ func (f *fakeStore) FindOrCreateEpisode(_ context.Context, titleID int64, season
 func (f *fakeStore) KnownVersions(context.Context, int64) (map[string]KnownVersion, error) {
 	out := map[string]KnownVersion{}
 	for p, v := range f.versions {
-		out[p] = KnownVersion{ID: v.id, Size: v.size}
+		out[p] = KnownVersion{ID: v.id, Size: v.size, ReadVersion: v.readVersion}
 	}
 	return out, nil
 }
@@ -133,10 +134,11 @@ func (f *fakeStore) FindOrCreateEdition(_ context.Context, titleID int64, ed str
 func (f *fakeStore) UpsertVersion(_ context.Context, editionID int64, v NewVersion) error {
 	if old, ok := f.versions[v.Path]; ok {
 		old.editionID, old.size, old.missing, old.info = editionID, v.SizeBytes, false, v.Info
-		old.episodeID, old.last = v.EpisodeID, int64(v.LastEpisode)
+		old.episodeID, old.last, old.readVersion = v.EpisodeID, int64(v.LastEpisode), v.ReadVersion
 		return nil
 	}
-	f.versions[v.Path] = &fakeVersion{id: f.id(), editionID: editionID, size: v.SizeBytes, info: v.Info, episodeID: v.EpisodeID, last: int64(v.LastEpisode)}
+	f.versions[v.Path] = &fakeVersion{id: f.id(), editionID: editionID, size: v.SizeBytes, info: v.Info, episodeID: v.EpisodeID,
+		last: int64(v.LastEpisode), readVersion: v.ReadVersion}
 	return nil
 }
 
@@ -508,5 +510,34 @@ func TestScanComics(t *testing.T) {
 	id := store.titles["aliens - book one|0"]
 	if store.tracks[fmt.Sprintf("%d|1|1000|issue 10", id)] == 0 {
 		t.Errorf("issue 10 = %v", store.tracks)
+	}
+}
+
+// A file read before the scanner learned to read more from its kind is
+// read once more though unchanged; after that it's skipped again. Other
+// kinds aren't re-read.
+func TestReadVersionRereadsOnce(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "Band", "Loud"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "Band", "Loud", "01 Swear (Explicit).mp3"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := newFakeStore()
+	s := Scanner{Store: store, Prober: &fakeProber{}}
+	lib := catalog.Library{ID: 1, MediaType: "music", Paths: []string{root}}
+	if _, err := s.Scan(context.Background(), lib); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range store.versions {
+		v.readVersion = 0 // as read before migration 0028
+	}
+	res, err := s.Scan(context.Background(), lib)
+	if err != nil || res.Unchanged != 0 || res.Updated != 1 {
+		t.Fatalf("old read version: %+v %v", res, err)
+	}
+	if res, _ := s.Scan(context.Background(), lib); res.Unchanged != 1 {
+		t.Fatalf("after re-reading: %+v", res)
 	}
 }

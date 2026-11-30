@@ -20,7 +20,7 @@ const (
 		WHERE id = $1`
 
 	sqlKnownVersions = `
-		SELECT v.id, v.path, v.size_bytes
+		SELECT v.id, v.path, v.size_bytes, v.read_version
 		FROM versions v
 		JOIN editions e ON e.id = v.edition_id
 		JOIN titles t ON t.id = e.title_id
@@ -175,13 +175,14 @@ const (
 	sqlUpsertVersion = `
 		INSERT INTO versions (edition_id, path, size_bytes, fingerprint, label, container,
 		                      video_codec, width, height, hdr, audio_codec, audio_channels,
-		                      duration_seconds, bitrate, episode_id, last_episode, track_id, page_count, explicit, file_age)
+		                      duration_seconds, bitrate, episode_id, last_episode, track_id, page_count, explicit, file_age,
+		                      read_version)
 		VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''),
 		        NULLIF($7, ''), NULLIF($8::integer, 0), NULLIF($9::integer, 0), NULLIF($10, ''),
 		        NULLIF($11, ''), NULLIF($12::integer, 0),
 		        NULLIF($13::float8, 0)::numeric(10,3), NULLIF($14::bigint, 0),
 		        NULLIF($15::bigint, 0), NULLIF($16::integer, 0), NULLIF($17::bigint, 0), NULLIF($18::integer, 0),
-		        $19::boolean, $20::smallint)
+		        $19::boolean, $20::smallint, $21::smallint)
 		ON CONFLICT (path) DO UPDATE SET
 		    edition_id       = CASE WHEN versions.edition_locked THEN versions.edition_id ELSE EXCLUDED.edition_id END,
 		    size_bytes       = EXCLUDED.size_bytes,
@@ -202,6 +203,7 @@ const (
 		    page_count       = EXCLUDED.page_count,
 		    explicit         = CASE WHEN versions.edition_locked THEN versions.explicit ELSE EXCLUDED.explicit END,
 		    file_age         = EXCLUDED.file_age,
+		    read_version     = EXCLUDED.read_version,
 		    missing_since    = NULL`
 
 	sqlSetMissing = `

@@ -24,7 +24,16 @@ import (
 type KnownVersion struct {
 	ID   int64
 	Size int64
+	// ReadVersion is the ReadVersions entry the file was last read with.
+	ReadVersion int
 }
+
+// ReadVersions is, by media type, what the scanner reads from a file. A
+// file read with an older version is read again even when it hasn't
+// changed. Bump a type's number when the scanner learns to read more from
+// it. 1: explicit and clean marks (music, music videos), ComicInfo ages
+// (comics), migration 0028.
+var ReadVersions = map[string]int{"music": 1, "musicvideo": 1, "comic": 1}
 
 // NewVersion is everything recorded about one scanned file.
 type NewVersion struct {
@@ -44,6 +53,8 @@ type NewVersion struct {
 	// FileAge: the age rating inside the file (ComicInfo.xml), nil none.
 	Explicit *bool
 	FileAge  *int
+	// ReadVersion is the scanner's ReadVersions entry for the file's kind.
+	ReadVersion int
 }
 
 // Store is what the scanner needs from the database.
@@ -101,7 +112,15 @@ type Scanner struct {
 	// Comics reads comic archives; nil means a default reader.
 	Comics *comic.Reader
 
-	hints *hintFiles // .plexmatch and .nfo files read during one scan
+	hints       *hintFiles // .plexmatch and .nfo files read during one scan
+	readVersion int        // ReadVersions for the library being scanned
+}
+
+// upsert saves a file read during this scan, with the scanner's read
+// version for its kind.
+func (s Scanner) upsert(ctx context.Context, editionID int64, v NewVersion) error {
+	v.ReadVersion = s.readVersion
+	return s.Store.UpsertVersion(ctx, editionID, v)
 }
 
 // VideoExtensions are the file types scanned in movie and TV libraries.
@@ -198,6 +217,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		}
 	}
 
+	s.readVersion = ReadVersions[lib.MediaType]
 	add := s.addFile
 	switch lib.MediaType {
 	case "tv":
@@ -223,7 +243,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		seen[f.path] = true
 		res.FilesSeen++
 		k, existed := known[f.path]
-		if existed && k.Size == f.size {
+		if existed && k.Size == f.size && k.ReadVersion >= s.readVersion {
 			unchanged = append(unchanged, k.ID)
 			res.Unchanged++
 			continue
@@ -281,7 +301,7 @@ func (s Scanner) addFile(ctx context.Context, lib catalog.Library, root string, 
 	if err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info}); err != nil {
+	if err := s.upsert(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
@@ -310,7 +330,7 @@ func (s Scanner) addMusicVideoFile(ctx context.Context, lib catalog.Library, roo
 	if err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info,
+	if err := s.upsert(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info,
 		Explicit: ExplicitMark(p.EditionTypeID, info, path)}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
@@ -354,7 +374,7 @@ func (s Scanner) addTrackFile(ctx context.Context, lib catalog.Library, root str
 	if err != nil {
 		return fmt.Errorf("save track: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: trackID,
+	if err := s.upsert(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: trackID,
 		Explicit: ExplicitMark(t.Album.EditionTypeID, info, path)}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
@@ -404,7 +424,7 @@ func (s Scanner) addBookFile(ctx context.Context, lib catalog.Library, root stri
 	if err != nil {
 		return fmt.Errorf("save part: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: partID}); err != nil {
+	if err := s.upsert(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: partID}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	if err := s.Store.SaveChapters(ctx, path, info.Chapters); err != nil {
@@ -443,7 +463,7 @@ func (s Scanner) addEbookFile(ctx context.Context, lib catalog.Library, root str
 		return fmt.Errorf("save edition: %w", err)
 	}
 	info := mediainfo.Info{Container: meta.Format}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info}); err != nil {
+	if err := s.upsert(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
@@ -496,7 +516,7 @@ func (s Scanner) addComicFile(ctx context.Context, lib catalog.Library, root str
 	if info != nil {
 		v.FileAge = ComicAge(info.AgeRating)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, v); err != nil {
+	if err := s.upsert(ctx, editionID, v); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
@@ -542,7 +562,7 @@ func (s Scanner) addEpisodeFile(ctx context.Context, lib catalog.Library, root s
 		return fmt.Errorf("save episode: %w", err)
 	}
 	v := NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, EpisodeID: episodeID, LastEpisode: p.Last}
-	if err := s.Store.UpsertVersion(ctx, editionID, v); err != nil {
+	if err := s.upsert(ctx, editionID, v); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
