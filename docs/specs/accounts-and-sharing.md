@@ -35,13 +35,13 @@ One server owner, their household, people they share with, and other CineVault o
 | **Guest** | My server | Owner | Someone without their own server. Hidden from the household (§3). |
 | **Linked server** | Their server | Them, after accepting my invite | Another CineVault owner (Bob). I set what the link allows; Bob's server passes it to Bob's household (§5). |
 
-Every account has a name, email, password (USR-12 rules), a 4–8 digit PIN for "Who's watching?" (USR-02; required for every adult, optional only for a child), avatar (USR-14) and its own profile settings: overlays, playback defaults, autoplay per media type (see the earlier notes), and the Home layout, which is server-wide until accounts exist (Customize Home, `GET /api/settings/home`).
+Every account has a name, an email and password (USR-12 rules; not a child, who never signs a device in), a 4–8 digit PIN for "Who's watching?" (USR-02; required for every adult, optional for a child or a guest), avatar (USR-14) and its own profile settings: overlays, playback defaults, autoplay per media type (see the earlier notes), and the Home layout, which is server-wide until accounts exist (Customize Home, `GET /api/settings/home`).
 
 ## 3. Guests are invisible to the household
 
 - Not listed in "Who's watching?", fast user switching, or any app's profile picker. A guest signs in with email and password on their own device.
 - Their plays don't show in household rows (Continue, Recently watched) or household activity. The owner sees them under **Sharing → Guests**, and in reports (§7) as their own source.
-- A guest has library permissions like anyone else (None, View; never Edit) and an optional age limit, stream limit and expiry date.
+- A guest has library permissions like anyone else (None, View; never Edit), starting with no library until one is shared, and an optional age limit and last day (after it, signed out and refused). A stream limit comes with play tracking (§7).
 - A guest can't create accounts or invite anyone.
 
 ## 4. Library permissions and age limits
@@ -51,7 +51,7 @@ Every account has a name, email, password (USR-12 rules), a 4–8 digit PIN for 
 - **Titles with no rating** in the viewer's region are hidden from accounts with an age limit and from guests, unless that account's **Allow unrated items** switch is on (off by default). Once a title gets a rating, from TMDb, the cache or by hand, it's checked like any other and appears if it passes.
 - **Who sets Allow unrated items:** only someone above the account: the owner, a household admin, or a child's parent. An account with an age limit can't change it for itself. With it on, a parent accepts that unrated titles (home movies, say) bypass the child's age limit, so checking that they're suitable is on them.
 - **Ratings by hand:** Edit details on a title sets its rating for the server's region, saved and locked like other edited fields, so home movies and other titles no source rates can be shared.
-- Children also get: no Settings, no Edit, a PIN to leave the child profile, and optional time limits later.
+- Children also get: no Settings, no Edit, no changing their own PIN or signing the device out, and leaving the child's profile needs any household adult's PIN; optional time limits later.
 
 ## 5. Linking servers
 
