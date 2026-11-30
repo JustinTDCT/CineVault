@@ -1366,6 +1366,35 @@ img {
   gap: 8px;
 }
 
+/* A library's name opens its settings. */
+.settings-lib-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.settings-lib-open:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+/* A library's settings popup. */
+.library-editor .cv-input { width: min(22rem, 60vw); }
+.library-editor__folders .cv-setting__text { flex: 1; }
+.library-editor__paths { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.library-editor__paths li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}
+.library-editor__paths code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.library-editor__heading { margin: 22px 0 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); }
+.library-editor__lead { margin: 4px 0 0; }
+.library-editor__delete { margin-right: auto; }
+
 /* The share checkbox on Setup. */
 .settings-toggle {
   display: grid;
@@ -2060,3 +2089,7 @@ img {
   border-radius: 3px; background: var(--ink-2); color: var(--surface);
   font-size: 0.65rem; font-weight: 800; vertical-align: 0.1em;
 }
+
+/* Several folders on Add a library. */
+.folder-field + .folder-field { margin-top: 8px; }
+.form .setup-add-folder { justify-self: start; align-self: flex-start; margin-top: 8px; }

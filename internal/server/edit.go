@@ -3,12 +3,13 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/overlay"
 )
@@ -129,8 +130,11 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		PreferLocalMetadata *bool `json:"prefer_local_metadata"`
-		RetryNotFoundDays   *int  `json:"retry_not_found_days"`
+		// Name and Paths rename the library and change its folders.
+		Name                *string  `json:"name"`
+		Paths               []string `json:"paths"`
+		PreferLocalMetadata *bool    `json:"prefer_local_metadata"`
+		RetryNotFoundDays   *int     `json:"retry_not_found_days"`
 		// UnratedMinAge: null hides unrated titles from accounts with an
 		// age limit; 0 to 21 counts them as that age.
 		UnratedMinAge json.RawMessage `json:"unrated_min_age"`
@@ -139,8 +143,8 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		Analysis map[string]*bool `json:"analysis"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0) {
-		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0) {
+		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
 	for id, v := range body.Analysis {
@@ -165,8 +169,37 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	name, paths := lib.Name, lib.Paths
+	if body.Name != nil {
+		if name = strings.TrimSpace(*body.Name); name == "" {
+			writeError(w, http.StatusBadRequest, "A library needs a name")
+			return
+		}
+	}
+	if body.Paths != nil {
+		var msg string
+		var err error
+		if paths, msg, err = s.checkFolders(r.Context(), lib.ID, body.Paths, lib.Paths); err != nil {
+			s.internalError(w, "check folders", err)
+			return
+		} else if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	out := lib
 	var err error
+	if name != lib.Name || !slices.Equal(paths, lib.Paths) {
+		out, err = s.opt.Libraries.SetLibraryFolders(r.Context(), lib.ID, name, paths)
+		if errors.Is(err, catalog.ErrConflict) {
+			writeError(w, http.StatusConflict, "There's already a library named "+strconv.Quote(name))
+			return
+		}
+		if err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
 	if body.PreferLocalMetadata != nil {
 		if out, err = s.opt.Libraries.SetPreferLocalMetadata(r.Context(), lib.ID, *body.PreferLocalMetadata); err != nil {
 			s.internalError(w, "save the library", err)

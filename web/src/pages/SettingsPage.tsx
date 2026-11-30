@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
-import { formatDate, itemNoun, timeAgo, canRematch, matchSource } from "../format";
+import { formatDate, itemNoun, timeAgo } from "../format";
 import { Icon } from "../components/Icon";
 import { linkTo, type SettingsSection } from "../router";
 import { rematchSummary, scanSummary } from "./LibraryPage";
@@ -14,10 +14,10 @@ import type { Kept, MetadataKey, MetadataSources } from "../api";
 import { MyAccountSection, UsersSection } from "../components/AccountSettings";
 import { useOptionalProfile } from "./AuthGate";
 import { RATING_REGIONS } from "../regions";
-import { AGE_BANDS } from "../components/RateTitles";
-import { LibraryAnalysis } from "../components/LibraryAnalysis";
+import { Row, Switch } from "../components/SettingRow";
+import { LibraryEditor } from "../components/LibraryEditor";
 import type { AnalysisSettings } from "../api";
-import { TASK_TEXT, fingerprintCounts, librarySummary, overrideNote, taskLabel, tasksFor } from "../analysis";
+import { TASK_TEXT, fingerprintCounts, overrideNote, taskLabel } from "../analysis";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
@@ -145,28 +145,6 @@ function AboutSection() {
         ))}
       </div>
     </>
-  );
-}
-
-/** A setting: name and explanation on the left, its control on the right. */
-function Row({ label, note, children, problem }: { label: ReactNode; note?: ReactNode; children?: ReactNode; problem?: boolean }) {
-  return (
-    <div className="cv-setting">
-      <div className="cv-setting__text">
-        <div className="cv-setting__label">{label}</div>
-        {note ? <div className={`cv-setting__note${problem ? " is-problem" : ""}`}>{note}</div> : null}
-      </div>
-      {children ? <div className="cv-setting__control">{children}</div> : null}
-    </div>
-  );
-}
-
-/** An on/off switch. */
-function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className="cv-switch" disabled={disabled} onClick={() => onChange(!on)}>
-      <span className="cv-switch__thumb" />
-    </button>
   );
 }
 
@@ -331,13 +309,7 @@ function MetadataKeysSection() {
 }
 
 /** How often "not found" titles are looked up again: days, and how it reads. */
-export const RETRY_CHOICES: [number, string][] = [
-  [1, "Every day"],
-  [7, "Every week"],
-  [14, "Every two weeks"],
-  [30, "Every month"],
-  [0, "Never"],
-];
+export { RETRY_CHOICES } from "../retry";
 
 export { RATING_REGIONS } from "../regions";
 
@@ -550,34 +522,11 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const [designing, setDesigning] = useState<Library | null>(null);
   const { jobs, start } = useJobs();
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
-  const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
-  const [retryDays, setRetryDays] = useState<Record<number, number>>({});
-  const [unrated, setUnrated] = useState<Record<number, number | null>>({});
   const [analysisTasks, setAnalysisTasks] = useState<AnalysisSettings["tasks"]>([]);
-  const [choosing, setChoosing] = useState<Library | null>(null);
+  const [editing, setEditing] = useState<Library | null>(null);
   useEffect(() => {
     api.analysis().then((a) => setAnalysisTasks(a.tasks), () => setAnalysisTasks([]));
   }, []);
-  async function setUnratedAge(lib: Library, age: number | null) {
-    setUnrated((x) => ({ ...x, [lib.id]: age }));
-    try {
-      await api.updateLibrary(lib.id, { unrated_min_age: age });
-      onChanged?.();
-    } catch (e) {
-      setUnrated((x) => ({ ...x, [lib.id]: lib.unrated_min_age ?? null }));
-      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
-    }
-  }
-  async function setRetry(lib: Library, days: number) {
-    setRetryDays((x) => ({ ...x, [lib.id]: days }));
-    try {
-      await api.updateLibrary(lib.id, { retry_not_found_days: days });
-      onChanged?.();
-    } catch (e) {
-      setRetryDays((x) => ({ ...x, [lib.id]: lib.retry_not_found_days ?? 7 }));
-      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
-    }
-  }
   const [deleting, setDeleting] = useState<Library | null>(null);
   const [notice, setNotice] = useState("");
   const [kept, setKept] = useState<Kept | null>(null);
@@ -597,17 +546,6 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
     }
     setForgetting(false);
     loadKept();
-  }
-
-  async function setPrefer(lib: Library, on: boolean) {
-    setPreferLocal((x) => ({ ...x, [lib.id]: on }));
-    try {
-      const saved = await api.updateLibrary(lib.id, { prefer_local_metadata: on });
-      setPreferLocal((x) => ({ ...x, [lib.id]: saved.prefer_local_metadata }));
-    } catch (e) {
-      setPreferLocal((x) => ({ ...x, [lib.id]: !on }));
-      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
-    }
   }
 
   // Scans and matches run in the background; each row shows its progress,
@@ -643,17 +581,17 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         const res = results[lib.id] ?? lastResult(lib);
         const job = jobFor(jobs, lib.id);
         const busy = !!job && isActive(job);
-        return [
+        return (
           <Row
             key={lib.id}
             label={
-              <span className="settings-lib-name">
+              <button className="settings-lib-name settings-lib-open" onClick={() => setEditing(lib)} title={`${lib.name}'s settings`}>
                 <Icon name={lib.media_type} /> {lib.name}
-              </span>
+              </button>
             }
             note={
               <>
-                {kind?.label ?? itemNoun(lib.media_type, 2)} · {lib.paths.join(", ")}
+                {kind?.label ?? itemNoun(lib.media_type, 2)} · {lib.paths.length === 1 ? lib.paths[0] : `${lib.paths.length} folders: ${lib.paths.join(", ")}`}
                 {busy && job ? <JobProgress job={job} compact /> : res ? <span className={`settings-result${res.problem ? " is-problem" : ""}`}>{res.text}</span> : null}
               </>
             }
@@ -661,118 +599,42 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
             <a className="cv-btn cv-btn--small" {...linkTo(`/libraries/${lib.id}`)}>
               Open
             </a>
-            {canRematch(lib.media_type) ? (
-              <button
-                className="cv-btn cv-btn--small"
-                onClick={() => run(lib, "rematch")}
-                disabled={busy}
-                title={`Look every title up on ${matchSource(lib.media_type)} again (locked titles are left alone)`}
-              >
-                {busy && job?.kind === "rematch" ? "Matching…" : "Match again"}
-              </button>
-            ) : null}
             <button className="cv-btn cv-btn--small" onClick={() => run(lib, "scan")} disabled={busy}>
-              {busy && job?.kind === "scan" ? "Scanning…" : "Scan now"}
+              {busy && job?.kind === "scan" ? "Scanning…" : busy && job?.kind === "rematch" ? "Matching…" : "Scan now"}
             </button>
-            <button className="cv-btn cv-btn--small cv-btn--danger-quiet" onClick={() => setDeleting(lib)} disabled={busy && job?.state === "running"}>
-              Delete…
+            <button className="cv-btn cv-btn--small" onClick={() => setEditing(lib)}>
+              Settings…
             </button>
-          </Row>,
-          <div key={`${lib.id}-local`} className="cv-setting settings-sub">
-            <div className="cv-setting__text">
-              <div className="cv-setting__label">Prefer what the files say</div>
-              <div className="cv-setting__note">
-                {(preferLocal[lib.id] ?? lib.prefer_local_metadata)
-                  ? `Tags, embedded details and file names win${matchSource(lib.media_type) ? `; ${matchSource(lib.media_type)} only fills in what's missing` : ""}.`
-                  : `${matchSource(lib.media_type) || "Looked-up details"} win${matchSource(lib.media_type) ? "s" : ""} over the files. Fields you edit by hand are always kept.`}
-              </div>
-            </div>
-            <div className="cv-setting__control">
-              <Switch
-                on={preferLocal[lib.id] ?? lib.prefer_local_metadata}
-                label={`Prefer what the files say in ${lib.name}`}
-                onChange={(v) => setPrefer(lib, v)}
-              />
-            </div>
-          </div>,
-          matchSource(lib.media_type) ? (
-            <div key={`${lib.id}-retry`} className="cv-setting settings-sub">
-              <div className="cv-setting__text">
-                <div className="cv-setting__label">Look up titles not found again</div>
-                <div className="cv-setting__note">
-                  {matchSource(lib.media_type)} adds titles all the time, so titles it didn't have are looked up again on this schedule.
-                </div>
-              </div>
-              <div className="cv-setting__control">
-                <select
-                  className="cv-select"
-                  aria-label={`How often ${lib.name} looks up titles not found again`}
-                  value={retryDays[lib.id] ?? lib.retry_not_found_days ?? 7}
-                  onChange={(e) => setRetry(lib, Number(e.target.value))}
-                >
-                  {RETRY_CHOICES.map(([days, label]) => (
-                    <option key={days} value={days}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ) : null,
-          <div key={`${lib.id}-unrated`} className="cv-setting settings-sub">
-            <div className="cv-setting__text">
-              <div className="cv-setting__label">Titles with no rating count as</div>
-              <div className="cv-setting__note">
-                For accounts with an age limit. Titles rated by hand, by their files or by a source keep their own rating; this is for the rest.
-                "Hidden" keeps them from anyone with a limit until they're rated.
-              </div>
-            </div>
-            <div className="cv-setting__control">
-              <select
-                className="cv-select"
-                aria-label={`What ${lib.name}'s titles with no rating count as`}
-                value={String((lib.id in unrated ? unrated[lib.id] : lib.unrated_min_age) ?? "")}
-                onChange={(e) => setUnratedAge(lib, e.target.value === "" ? null : Number(e.target.value))}
-              >
-                <option value="">Hidden</option>
-                {AGE_BANDS.map((b) => (
-                  <option key={b.age} value={b.age}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>,
-          tasksFor(analysisTasks, lib.media_type).length > 0 ? (
-            <div key={`${lib.id}-analysis`} className="cv-setting settings-sub">
-              <div className="cv-setting__text">
-                <div className="cv-setting__label">Analysis</div>
-                <div className="cv-setting__note">{librarySummary(analysisTasks, lib)}</div>
-              </div>
-              <div className="cv-setting__control">
-                <button className="cv-btn cv-btn--small" onClick={() => setChoosing(lib)}>
-                  Choose…
-                </button>
-              </div>
-            </div>
-          ) : null,
-          <div key={`${lib.id}-overlays`} className="cv-setting settings-sub">
-            <div className="cv-setting__text">
-              <div className="cv-setting__label">Poster overlays</div>
-              <div className="cv-setting__note">
-                {lib.poster_overlays ? "Your own layout." : "The default layout."} What the posters show in each corner and down the sides: quality, edition, ratings and more.
-              </div>
-            </div>
-            <div className="cv-setting__control">
-              <button className="cv-btn cv-btn--small" onClick={() => setDesigning(lib)}>
-                Design…
-              </button>
-            </div>
-          </div>,
-        ];
+          </Row>
+        );
       })}
-      {choosing ? (
-        <LibraryAnalysis library={choosing} tasks={analysisTasks} onClose={() => setChoosing(null)} onSaved={() => onChanged?.()} />
+      {editing ? (
+        <LibraryEditor
+          library={editing}
+          tasks={analysisTasks}
+          busy={(() => {
+            const j = jobFor(jobs, editing.id);
+            return !!j && isActive(j);
+          })()}
+          onClose={() => setEditing(null)}
+          onSaved={(lib, foldersChanged) => {
+            setEditing(null);
+            onChanged?.();
+            if (foldersChanged) run(lib, "scan");
+          }}
+          onDesign={() => {
+            setDesigning(editing);
+            setEditing(null);
+          }}
+          onRematch={() => {
+            run(editing, "rematch");
+            setEditing(null);
+          }}
+          onDelete={() => {
+            setDeleting(editing);
+            setEditing(null);
+          }}
+        />
       ) : null}
       {designing ? <OverlayDesigner library={designing} onClose={() => setDesigning(null)} onSaved={() => onChanged?.()} /> : null}
       {deleting ? (

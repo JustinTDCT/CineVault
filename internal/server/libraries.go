@@ -65,18 +65,14 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "paths needs at least one folder")
 		return
 	}
-	paths := make([]string, 0, len(req.Paths))
-	for _, p := range req.Paths {
-		if !filepath.IsAbs(p) {
-			writeError(w, http.StatusBadRequest, "folder paths must be absolute: "+p)
-			return
-		}
-		p = filepath.Clean(p)
-		if !s.opt.IsDir(p) {
-			writeError(w, http.StatusBadRequest, "folder not found on the server: "+p)
-			return
-		}
-		paths = append(paths, p)
+	paths, msg, err := s.checkFolders(r.Context(), 0, req.Paths, nil)
+	if err != nil {
+		s.internalError(w, "check folders", err)
+		return
+	}
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
 	}
 
 	lib, err := s.opt.Libraries.CreateLibrary(r.Context(), catalog.Library{Name: req.Name, MediaType: req.MediaType, Paths: paths, PreferLocalMetadata: req.PreferLocalMetadata})
@@ -89,6 +85,73 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, lib)
+}
+
+// checkFolders cleans a library's folders and says what's wrong with them,
+// if anything: each must be an absolute path, listed once and not inside
+// another of them; a folder new to the library (not in had) must be on the
+// server and not in, around or the same as another library's folder, so no
+// file is in two libraries. libraryID is the library being changed (0 for
+// a new one).
+func (s *Server) checkFolders(ctx context.Context, libraryID int64, in, had []string) ([]string, string, error) {
+	if len(in) == 0 {
+		return nil, "A library needs at least one folder", nil
+	}
+	paths := make([]string, 0, len(in))
+	for _, p := range in {
+		p = strings.TrimSpace(p)
+		if !filepath.IsAbs(p) {
+			return nil, "Folders must be full paths, starting with /: " + p, nil
+		}
+		p = filepath.Clean(p)
+		if slices.Contains(paths, p) {
+			continue
+		}
+		if !slices.Contains(had, p) && !s.opt.IsDir(p) {
+			return nil, "Folder not found on the server: " + p, nil
+		}
+		paths = append(paths, p)
+	}
+	for _, a := range paths {
+		for _, b := range paths {
+			if a != b && inFolder(a, b) {
+				return nil, fmt.Sprintf("%s is inside %s, which already covers it", a, b), nil
+			}
+		}
+	}
+	libs, err := s.opt.Libraries.Libraries(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, p := range paths {
+		if slices.Contains(had, p) {
+			continue
+		}
+		for _, l := range libs {
+			if l.ID == libraryID {
+				continue
+			}
+			for _, q := range l.Paths {
+				switch {
+				case p == q:
+					return nil, fmt.Sprintf("%s is already a folder of %s", p, l.Name), nil
+				case inFolder(p, q):
+					return nil, fmt.Sprintf("%s is inside %s, a folder of %s", p, q, l.Name), nil
+				case inFolder(q, p):
+					return nil, fmt.Sprintf("%s holds %s, a folder of %s", p, q, l.Name), nil
+				}
+			}
+		}
+	}
+	return paths, "", nil
+}
+
+// inFolder says whether path is inside dir (not dir itself).
+func inFolder(path, dir string) bool {
+	if dir == "/" {
+		return path != "/"
+	}
+	return strings.HasPrefix(path, dir+"/")
 }
 
 // library loads the {id} in the path, writing the error response if it fails.

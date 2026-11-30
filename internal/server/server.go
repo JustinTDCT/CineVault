@@ -145,6 +145,9 @@ type LibraryStore interface {
 	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
 	// SetUnratedMinAge sets what a library's unrated titles count as.
 	SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error)
+	// SetLibraryFolders renames a library and sets its folders
+	// (catalog.ErrConflict: the name is taken).
+	SetLibraryFolders(ctx context.Context, libraryID int64, name string, paths []string) (catalog.Library, error)
 	// SetLibraryAnalysis turns analysis tasks on or off for a library
 	// (nil: follow the server).
 	SetLibraryAnalysis(ctx context.Context, libraryID int64, set map[string]*bool) (catalog.Library, error)

@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -86,6 +87,17 @@ func TestIntegrationLocksAndPreferLocal(t *testing.T) {
 	}
 	if _, err := d.SetPreferLocalMetadata(ctx, lib.ID, true); err != nil {
 		t.Fatal(err)
+	}
+	// Renamed, with a second folder; a name another library has is refused.
+	if l, err := d.SetLibraryFolders(ctx, lib.ID, "Films", append(lib.Paths, "/mnt/more")); err != nil || l.Name != "Films" || len(l.Paths) != len(lib.Paths)+1 {
+		t.Fatalf("folders %+v %v", l, err)
+	}
+	other, err := d.CreateLibrary(ctx, catalog.Library{Name: "Other", MediaType: "movie", Paths: []string{"/mnt/other"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SetLibraryFolders(ctx, other.ID, "Films", other.Paths); !errors.Is(err, catalog.ErrConflict) {
+		t.Fatalf("taken name: %v", err)
 	}
 	if err := d.SaveMatch(ctx, id, movie("Alien", "Changed again", "In space no one can hear you scream.")); err != nil {
 		t.Fatal(err)

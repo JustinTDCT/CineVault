@@ -825,6 +825,9 @@ export const api = {
   updateLibrary: (
     libraryId: number,
     s: {
+      name?: string;
+      /** Its folders, all of them: ones left out are taken away. */
+      paths?: string[];
       prefer_local_metadata?: boolean;
       retry_not_found_days?: number;
       unrated_min_age?: number | null;

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/scan"
@@ -168,6 +169,23 @@ func (d *DB) SetTitleLocks(ctx context.Context, id int64, l catalog.TitleLocks) 
 	}
 	fields, locked := splitLocks(stored)
 	return catalog.TitleLocks{Locked: locked, Fields: fields}, nil
+}
+
+// SetLibraryFolders renames a library and sets its folders. A name another
+// library has returns catalog.ErrConflict.
+func (d *DB) SetLibraryFolders(ctx context.Context, libraryID int64, name string, paths []string) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET name = $2, paths = $3 WHERE id = $1`, libraryID, name, paths)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+		return catalog.Library{}, catalog.ErrConflict
+	}
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
 }
 
 // SetPreferLocalMetadata sets a library's choice of its files' metadata over

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisTask, Library } from "./api";
-import { TASK_TEXT, effective, fingerprintCounts, librarySummary, overrideNote, tasksFor } from "./analysis";
+import { TASK_TEXT, effective, fingerprintCounts, overrideNote, tasksFor } from "./analysis";
 import { parseRoute } from "./router";
 
 const fp: AnalysisTask = { id: "fingerprint", media_types: ["music", "musicvideo"], default: true, built: true, on: false };
@@ -30,13 +30,6 @@ describe("analysis settings", () => {
     expect(effective(fp, lib(2, "Kids Music", "music", { fingerprint: true }))).toBe(true);
     expect(tasksFor([fp, phash], "music")).toEqual([fp]);
     expect(tasksFor([fp, phash], "book")).toEqual([]);
-  });
-
-  it("sums up a library's own choices", () => {
-    expect(librarySummary([fp, phash], lib(1, "Music", "music"))).toBe("Follows the server's settings.");
-    expect(librarySummary([fp, phash], lib(1, "Music", "music", { fingerprint: true }))).toBe(
-      "Identify songs by their sound: on. The rest follow the server.",
-    );
   });
 
   it("names the libraries that differ from the server", () => {

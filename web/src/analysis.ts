@@ -54,13 +54,6 @@ export function effective(task: AnalysisTask, lib: Library): boolean {
   return own ?? task.on;
 }
 
-/** One line for a library: "Follows the server", or what it chooses itself. */
-export function librarySummary(tasks: AnalysisTask[], lib: Library): string {
-  const own = tasksFor(tasks, lib.media_type).filter((t) => lib.analysis?.[t.id] !== undefined);
-  if (own.length === 0) return "Follows the server's settings.";
-  return own.map((t) => `${taskLabel(t.id)}: ${lib.analysis![t.id] ? "on" : "off"}`).join(" · ") + ". The rest follow the server.";
-}
-
 /** The libraries that choose differently from the server for a task, for
  *  the Analysis page ("Off in Kids Music"). */
 export function overrideNote(task: AnalysisTask, libraries: Library[]): string {

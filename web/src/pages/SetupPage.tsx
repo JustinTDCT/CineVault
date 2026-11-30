@@ -16,13 +16,15 @@ export const KINDS: { type: MediaType; label: string; name: string; folder: stri
 export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; onCreated: (lib: Library) => void }) {
   const [kind, setKind] = useState<MediaType>("movie");
   const [name, setName] = useState("");
-  const [folder, setFolder] = useState("");
+  // One or more folders; the first is required.
+  const [folders, setFolders] = useState<string[]>([""]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // The first library is when to mention sharing with the CineVault Cache.
   const [cache, setCache] = useState<CacheSettings | null>(null);
   const [share, setShare] = useState(true);
-  const [browsing, setBrowsing] = useState(false);
+  // Which folder field the folder picker fills, or null.
+  const [browsing, setBrowsing] = useState<number | null>(null);
 
   useEffect(() => {
     if (hasLibraries) return;
@@ -43,7 +45,7 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
     setError("");
     try {
       if (cache && share !== cache.share) await api.saveCacheSettings({ ...cache, share });
-      onCreated(await api.createLibrary(name.trim(), kind, [folder.trim()]));
+      onCreated(await api.createLibrary(name.trim(), kind, folders.map((f) => f.trim()).filter(Boolean)));
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -69,35 +71,46 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
         </fieldset>
         <label htmlFor="lib-name">Library name</label>
         <input id="lib-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={current.name} required autoComplete="off" />
-        <label htmlFor="lib-folder">Folder on the server</label>
-        <div className="folder-field">
-          <input
-            id="lib-folder"
-            value={folder}
-            onChange={(e) => setFolder(e.target.value)}
-            placeholder={current.folder}
-            required
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button type="button" className="cv-btn" onClick={() => setBrowsing(true)}>
-            <Icon name="folders" /> Browse…
-          </button>
-        </div>
-        {browsing ? (
+        <label htmlFor="lib-folder-0">{folders.length > 1 ? "Folders on the server" : "Folder on the server"}</label>
+        {folders.map((folder, i) => (
+          <div key={i} className="folder-field">
+            <input
+              id={`lib-folder-${i}`}
+              aria-label={i ? `Folder ${i + 1}` : undefined}
+              value={folder}
+              onChange={(e) => setFolders((x) => x.map((f, j) => (j === i ? e.target.value : f)))}
+              placeholder={i ? "/media/more" : current.folder}
+              required={i === 0}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="button" className="cv-btn" onClick={() => setBrowsing(i)}>
+              <Icon name="folders" /> Browse…
+            </button>
+            {i > 0 ? (
+              <button type="button" className="cv-btn" aria-label={`Take away folder ${i + 1}`} onClick={() => setFolders((x) => x.filter((_, j) => j !== i))}>
+                <Icon name="close" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+        <button type="button" className="cv-btn cv-btn--small setup-add-folder" onClick={() => setFolders((x) => [...x, ""])}>
+          <Icon name="plus" /> Add another folder
+        </button>
+        {browsing !== null ? (
           <FolderPicker
-            start={folder}
-            onClose={() => setBrowsing(false)}
+            start={folders[browsing]}
+            onClose={() => setBrowsing(null)}
             onPick={(p) => {
-              setFolder(p);
-              // An empty name takes the folder's.
-              if (!name.trim() && p !== "/") setName(p.split("/").pop() ?? "");
-              setBrowsing(false);
+              setFolders((x) => x.map((f, j) => (j === browsing ? p : f)));
+              // An empty name takes the first folder's.
+              if (browsing === 0 && !name.trim() && p !== "/") setName(p.split("/").pop() ?? "");
+              setBrowsing(null);
             }}
           />
         ) : null}
         <p className="cv-hint">
-          Type the full path, starting with /, or browse to it. Files named like <code>{current.naming}</code> work best.
+          Type the full path, starting with /, or browse to it. A library can have several folders, on different drives or shares. Files named like <code>{current.naming}</code> work best.
         </p>
         {cache && (kind === "movie" || kind === "tv") ? (
           <label className="settings-toggle setup-share">

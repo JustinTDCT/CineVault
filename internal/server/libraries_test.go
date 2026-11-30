@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/match"
 	"github.com/JustinTDCT/CineVault/internal/progress"
@@ -170,7 +171,7 @@ func libServer(scanFn func(context.Context, catalog.Library) (scan.Result, error
 	return New(Options{
 		Libraries: store,
 		Scan:      scanFn,
-		IsDir:     func(p string) bool { return p == "/home/jdube/movies" },
+		IsDir:     func(p string) bool { return strings.HasPrefix(p, "/home/jdube/") },
 		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}), store
 }
@@ -180,6 +181,46 @@ func send(t *testing.T, s *Server, method, target, body string) (int, string) {
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest(method, target, strings.NewReader(body)))
 	return rec.Code, rec.Body.String()
+}
+
+func TestEditLibraryFolders(t *testing.T) {
+	store := &fakeLibraries{libs: []catalog.Library{
+		{ID: 1, Name: "Movies", MediaType: "movie", Paths: []string{"/mnt/a/movies"}},
+		{ID: 2, Name: "Shows", MediaType: "tv", Paths: []string{"/mnt/a/tv"}},
+	}}
+	dirs := map[string]bool{"/mnt/b/movies": true, "/mnt/a": true, "/mnt/a/tv/kids": true, "/mnt/c": true, "/mnt/c/x": true, "/mnt/a/tv": true}
+	s := New(Options{Libraries: store, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), IsDir: func(p string) bool { return dirs[p] }})
+
+	// A second folder, a new name; the first folder is kept though it
+	// isn't reachable right now.
+	code, body := send(t, s, "PATCH", "/api/libraries/1", `{"name": " Films ", "paths": ["/mnt/a/movies", "/mnt/b/movies/", "/mnt/b/movies"]}`)
+	if code != 200 || store.libs[0].Name != "Films" || !slices.Equal(store.libs[0].Paths, []string{"/mnt/a/movies", "/mnt/b/movies"}) {
+		t.Fatalf("edit: %d %s %+v", code, body, store.libs[0])
+	}
+	// Taking a folder away.
+	if code, body := send(t, s, "PATCH", "/api/libraries/1", `{"paths": ["/mnt/b/movies"]}`); code != 200 || len(store.libs[0].Paths) != 1 {
+		t.Fatalf("remove: %d %s", code, body)
+	}
+	bad := map[string]string{
+		`{"paths": []}`:                     "at least one folder",
+		`{"paths": ["movies"]}`:             "full paths",
+		`{"paths": ["/mnt/gone"]}`:          "not found",
+		`{"paths": ["/mnt/a/tv"]}`:          "already a folder of Shows",
+		`{"paths": ["/mnt/a/tv/kids"]}`:     "inside /mnt/a/tv, a folder of Shows",
+		`{"paths": ["/mnt/a"]}`:             "holds /mnt/a/tv, a folder of Shows",
+		`{"paths": ["/mnt/c", "/mnt/c/x"]}`: "/mnt/c/x is inside /mnt/c",
+		`{"name": "  "}`:                    "needs a name",
+		`{"name": "Shows"}`:                 "already a library named",
+	}
+	for req, want := range bad {
+		code, body := send(t, s, "PATCH", "/api/libraries/1", req)
+		if code < 400 || !strings.Contains(body, want) {
+			t.Errorf("%s: %d %s (want %q)", req, code, body, want)
+		}
+	}
+	if store.libs[0].Name != "Films" || !slices.Equal(store.libs[0].Paths, []string{"/mnt/b/movies"}) {
+		t.Errorf("a refused change was saved: %+v", store.libs[0])
+	}
 }
 
 func TestCreateLibrary(t *testing.T) {
@@ -193,12 +234,12 @@ func TestCreateLibrary(t *testing.T) {
 	}
 
 	bad := map[string]string{
-		`{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`:  "already exists",
+		`{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`:  "already a folder of Movies",
 		`{"name":"","media_type":"movie","paths":["/home/jdube/movies"]}`:        "name is required",
 		`{"name":"X","media_type":"podcast","paths":["/home/jdube/movies"]}`:     "media_type",
 		`{"name":"X","media_type":"movie","paths":[]}`:                           "at least one folder",
-		`{"name":"X","media_type":"movie","paths":["movies"]}`:                   "absolute",
-		`{"name":"X","media_type":"movie","paths":["/nope"]}`:                    "folder not found",
+		`{"name":"X","media_type":"movie","paths":["movies"]}`:                   "full paths",
+		`{"name":"X","media_type":"movie","paths":["/nope"]}`:                    "Folder not found",
 		`{"name":"X","media_type":"movie","paths":["/home/jdube/movies"],"x":1}`: "must be JSON",
 		`not json`: "must be JSON",
 	}
@@ -340,8 +381,8 @@ func TestJobsQueue(t *testing.T) {
 		return scan.Result{Added: 1}, nil
 	})
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
-	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/movies"]}`)
-	send(t, s, "POST", "/api/libraries", `{"name":"Kids","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/tv"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"Kids","media_type":"movie","paths":["/home/jdube/kids"]}`)
 
 	jobOf := func(body string) Job {
 		var j Job
@@ -498,6 +539,21 @@ func (f *fakeLibraries) SetUnratedMinAge(_ context.Context, id int64, age *int) 
 	return catalog.Library{}, catalog.ErrNotFound
 }
 
+func (f *fakeLibraries) SetLibraryFolders(_ context.Context, id int64, name string, paths []string) (catalog.Library, error) {
+	for _, l := range f.libs {
+		if l.ID != id && l.Name == name {
+			return catalog.Library{}, catalog.ErrConflict
+		}
+	}
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs[i].Name, f.libs[i].Paths = name, paths
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
 func (f *fakeLibraries) SetLibraryAnalysis(_ context.Context, id int64, set map[string]*bool) (catalog.Library, error) {
 	for i := range f.libs {
 		if f.libs[i].ID == id {
@@ -584,7 +640,7 @@ func (f *fakeLibraries) ForgetKept(context.Context) error {
 func TestDeleteLibrary(t *testing.T) {
 	s, store := libServer(nil)
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
-	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"TV","media_type":"tv","paths":["/home/jdube/tv"]}`)
 
 	// No body: nothing kept.
 	if code, body := send(t, s, "DELETE", "/api/libraries/2", ""); code != 200 || !strings.Contains(body, `"titles": 3`) || store.lastKeep.Any() {
@@ -624,7 +680,7 @@ func TestRetryNotFound(t *testing.T) {
 		return match.Result{Matched: 2, Messages: []string{}}, nil
 	}
 	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
-	send(t, s, "POST", "/api/libraries", `{"name":"Books","media_type":"book","paths":["/home/jdube/movies"]}`)
+	send(t, s, "POST", "/api/libraries", `{"name":"Books","media_type":"book","paths":["/home/jdube/books"]}`)
 
 	for _, bad := range []string{`{"retry_not_found_days":-1}`, `{"retry_not_found_days":400}`, `{}`} {
 		if code, _ := send(t, s, "PATCH", "/api/libraries/1", bad); code != http.StatusBadRequest {

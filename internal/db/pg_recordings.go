@@ -2,9 +2,9 @@ package db
 
 import (
 	"context"
-	"github.com/JustinTDCT/CineVault/internal/analysis"
 
 	"github.com/JustinTDCT/CineVault/internal/acoustid"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/jackc/pgx/v5"
 )
 

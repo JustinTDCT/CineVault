@@ -5,9 +5,10 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
+	"time"
+
 	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
-	"time"
 )
 
 // MediaTypes are the kinds of library CineVault supports.
