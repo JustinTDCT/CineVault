@@ -14,6 +14,7 @@ const paths: Record<string, string> = {
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
   plus: "M12 5v14M5 12h14",
   analysis: "M3 12h3l3-7 4 14 3-10 2 3h3",
+  collection: "M4 6h12a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zM7 3h12a2 2 0 012 2v11",
   about: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 11v6M12 7.5v.5",
   close: "M6 6l12 12M18 6L6 18",
   up: "M12 19V5M5 12l7-7 7 7",

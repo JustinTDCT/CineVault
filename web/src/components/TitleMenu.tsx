@@ -7,6 +7,7 @@ import { navigate } from "../router";
 import { portalRoot } from "./Dialog";
 import { FixMatchDialog } from "./FixMatch";
 import { EditTitleDialog } from "./EditTitle";
+import { AddToCollectionDialog } from "./CollectionDialogs";
 import { toast } from "./Toast";
 import { canEditLibrary, useOptionalProfile } from "../pages/AuthGate";
 
@@ -34,8 +35,9 @@ export function titleMenuItems(
     lock: () => void;
     report: () => void;
     episodeOrder?: () => void;
+    addToCollection?: () => void;
   },
-  opts: { onTitlePage?: boolean; canEdit?: boolean } = {},
+  opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean } = {},
 ): MenuItem[] {
   // Changing a title is for admins and people with Edit on its library.
   const canEdit = opts.canEdit ?? true;
@@ -46,6 +48,9 @@ export function titleMenuItems(
 
   if (!opts.onTitlePage) items.push(item("play", t.media_type === "movie" ? "Play" : "Open", t.media_type === "movie" ? act.play : act.open));
   items.push(soon("watchlist", "Add to watchlist"), soon("play-next", "Play next"), soon("queue", "Add to queue"));
+  if (opts.admin && act.addToCollection && (t.media_type === "movie" || t.media_type === "tv")) {
+    items.push(item("collection", "Add to collection…", act.addToCollection));
+  }
   if (t.media_type === "movie" || t.media_type === "tv") items.push(soon("trailer", "Play trailer"));
   items.push(soon("share", "Share…"));
 
@@ -79,7 +84,7 @@ export function titleMenuItems(
  */
 export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
-  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | null>(null);
+  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | null>(null);
   const href = `/libraries/${title.library_id}/titles/${title.id}`;
 
   const reload = async () => {
@@ -96,6 +101,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     report: () => navigate(href),
     fixMatch: () => setDialog("fix"),
     episodeOrder: () => setDialog("order"),
+    addToCollection: () => setDialog("collection"),
     edit: () => setDialog("edit"),
     refresh: async () => {
       toast(`Matching ${title.name} with ${matchSource(title.media_type)}…`);
@@ -121,7 +127,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
   };
 
   const who = useOptionalProfile();
-  const items = titleMenuItems(title, act, { ...opts, canEdit: canEditLibrary(who, title.library_id) });
+  const items = titleMenuItems(title, act, { ...opts, canEdit: canEditLibrary(who, title.library_id), admin: !who || who.profile.is_admin });
 
   return {
     onContextMenu: (e: ReactMouseEvent) => {
@@ -140,6 +146,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
         {dialog === "fix" ? <FixMatchDialog title={title} onClose={() => setDialog(null)} onMatched={reload} /> : null}
         {dialog === "edit" ? <EditTitleDialog title={title} onClose={() => setDialog(null)} onSaved={reload} /> : null}
         {dialog === "order" ? <EpisodeOrderDialog title={title} onClose={() => setDialog(null)} onChanged={reload} /> : null}
+        {dialog === "collection" ? <AddToCollectionDialog title={title} onClose={() => setDialog(null)} /> : null}
       </>
     ),
   };

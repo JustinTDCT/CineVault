@@ -187,6 +187,18 @@ Users can add further shows anywhere, as whole shows or split by season or episo
   - nested collections, for example Star Wars → Skywalker Saga
   - community-shared viewing orders
 
+## 13a. As built
+
+**Phase 1 (30 Nov 2026, migration 0035):**
+- Collections are server-wide and span libraries; entries are movies and whole shows. An entry is a TMDb ID (owned when any library has a title with it, so a copy in each of two libraries is one entry), or a title with no TMDb ID.
+- Auto-creation from TMDb (§10) at start, hourly and after each match, with TMDb's other films as placeholders (§9), read again every 30 days. On by default; the switch is on the Collections page. A deleted TMDb collection isn't made again.
+- Orders: release, name and date added worked out when read; custom orders with sections stored. Entries a custom order doesn't place follow at the end in release order. The default order per collection; each person's last choice is remembered (§11).
+- Pages: Collections (cards with a count badge), and each collection (order switcher, sections as headings, placeholders greyed "Not in library"). Admins: New collection, Add to collection… on a movie's or show's menu, Edit collection (name, description, display, default order, delete), New order (a copy of the order shown), Edit order (drag or arrows, sections, take out).
+- Visibility (§11): entries a person can't see are left out, and so are sections left empty; a collection with nothing for them answers 404. Placeholders are hidden from accounts with an age limit, since their ratings aren't known.
+- Duplicate entries in one order are refused for now (§5 allows keeping them on purpose; that comes with episodes as entries).
+
+**Phase 2:** library grid display (§6), "Part of" with previous and next (§6), Play, Continue and Up Next in order (§7), progress on the card (§6, §8). **Phase 3:** seasons, episode ranges and episodes as entries; pinned editions; placeholders from an online search and the "Missing from this collection" view; merge and TV suggestions; personal "Show missing titles".
+
 ## 14. Open questions
 
 None. All decisions are recorded in the log above.

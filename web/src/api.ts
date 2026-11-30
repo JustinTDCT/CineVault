@@ -25,6 +25,78 @@ export interface Library {
   scanned_at?: string;
 }
 
+/** A collection's counts for the person asking. */
+export interface CollectionCounts {
+  movies: number;
+  shows: number;
+  owned: number;
+  missing: number;
+}
+
+/** A collection in the list (GET /api/collections). */
+export interface CollectionCard {
+  id: number;
+  name: string;
+  description?: string;
+  tmdb_collection_id?: number;
+  display: "both" | "card" | "members";
+  poster_url?: string;
+  counts: CollectionCounts;
+}
+
+export interface CollectionOrderItem {
+  entry_id?: number;
+  section?: string;
+}
+
+export interface CollectionOrder {
+  id: number;
+  name: string;
+  items: CollectionOrderItem[];
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  description: string;
+  tmdb_collection_id?: number;
+  display: "both" | "card" | "members";
+  default_order: string;
+  poster_url?: string;
+  backdrop_url?: string;
+  orders: CollectionOrder[];
+}
+
+/** One thing in a collection: owned (a title) or "Not in library". */
+export interface CollectionEntry {
+  id: number;
+  kind: "movie" | "tv";
+  tmdb_id?: number;
+  title_id?: number;
+  name: string;
+  year?: number;
+  release_date?: string;
+  poster_url?: string;
+  overview?: string;
+}
+
+export interface CollectionItem {
+  section?: string;
+  entry?: CollectionEntry;
+  /** The title that owns the entry; missing: not in any library. */
+  title?: Title;
+}
+
+/** GET /api/collections/{id}. */
+export interface CollectionPage {
+  collection: Collection;
+  orders: { id: string; name: string }[];
+  order: string;
+  items: CollectionItem[];
+  counts: CollectionCounts;
+  can_edit: boolean;
+}
+
 /** A library's space as of its last scan (GET /api/libraries/usage). */
 export interface LibrarySpace {
   library_id: number;
@@ -779,6 +851,24 @@ export const api = {
   setHomeLayout: (l: HomeLayout) =>
     request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
   spaceUsed: () => request<SpaceUsed>("GET", "/api/libraries/usage"),
+  collections: () => request<CollectionCard[]>("GET", "/api/collections"),
+  collection: (id: number, order?: string) =>
+    request<CollectionPage>("GET", `/api/collections/${id}${order ? `?order=${encodeURIComponent(order)}` : ""}`),
+  createCollection: (name: string, description: string, titleIds: number[]) =>
+    request<CollectionPage>("POST", "/api/collections", { name, description, title_ids: titleIds }),
+  editCollection: (id: number, e: { name?: string; description?: string; display?: string; default_order?: string }) =>
+    request<CollectionPage>("PATCH", `/api/collections/${id}`, e),
+  deleteCollection: (id: number) => request<void>("DELETE", `/api/collections/${id}`),
+  addToCollection: (id: number, titleIds: number[]) => request<CollectionPage>("POST", `/api/collections/${id}/entries`, { title_ids: titleIds }),
+  removeFromCollection: (id: number, entryId: number) => request<CollectionPage>("DELETE", `/api/collections/${id}/entries/${entryId}`),
+  /** A new custom order, starting as a copy of `from`. */
+  newCollectionOrder: (id: number, name: string, from: string) => request<CollectionPage>("POST", `/api/collections/${id}/orders`, { name, from }),
+  saveCollectionOrder: (id: number, orderId: number, name: string, items: CollectionOrderItem[]) =>
+    request<CollectionPage>("PUT", `/api/collections/${id}/orders/${orderId}`, { name, items }),
+  deleteCollectionOrder: (id: number, orderId: number) => request<CollectionPage>("DELETE", `/api/collections/${id}/orders/${orderId}`),
+  chooseCollectionOrder: (id: number, order: string) => request<CollectionPage>("PUT", `/api/collections/${id}/choice`, { order }),
+  collectionSettings: () => request<{ auto: boolean }>("GET", "/api/settings/collections"),
+  setCollectionSettings: (auto: boolean) => request<{ auto: boolean }>("PUT", "/api/settings/collections", { auto }),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),

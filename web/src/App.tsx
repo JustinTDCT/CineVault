@@ -6,6 +6,7 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { TitlePage } from "./pages/TitlePage";
 import { SetupPage } from "./pages/SetupPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { CollectionPage, CollectionsPage } from "./pages/CollectionsPage";
 import { AudioProvider } from "./components/AudioPlayer";
 import { Icon } from "./components/Icon";
 import { Toaster } from "./components/Toast";
@@ -55,6 +56,10 @@ export function App() {
           <a {...linkTo("/")} {...current(route.page === "home")}>
             <Icon name="home" />
             Home
+          </a>
+          <a {...linkTo("/collections")} {...current(route.page === "collections" || route.page === "collection")}>
+            <Icon name="collection" />
+            Collections
           </a>
           {libraries?.length ? <div className="cv-nav-label">Libraries</div> : null}
           {libraries?.map((l) => (
@@ -129,6 +134,14 @@ export function App() {
                 libraryId={route.libraryId}
                 onLibraryChanged={loadLibraries}
               />
+            </div>
+          ) : route.page === "collections" ? (
+            <div className="cv-page">
+              <CollectionsPage />
+            </div>
+          ) : route.page === "collection" ? (
+            <div className="cv-page">
+              <CollectionPage key={route.collectionId} collectionId={route.collectionId} />
             </div>
           ) : route.page === "title" ? (
             <TitlePage key={route.titleId} libraryId={route.libraryId} titleId={route.titleId} />
