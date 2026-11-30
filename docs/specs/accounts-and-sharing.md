@@ -46,7 +46,7 @@ Every account has a name, email, password (USR-12 rules), a 4–8 digit PIN for 
 
 ## 4. Library permissions and age limits
 
-- Per library and per account: **None** (hidden entirely), **View**, or **Edit** (change titles and the library; household only).
+- Per library and per account: **None** (hidden entirely), **View**, or **Edit** (fix matches and change its titles' details; scanning and library settings stay with admins; household only). The owner and admins see and edit everything.
 - **Age limit** per account: the highest rating allowed in the account's rating region, for example PG-13 (US) or 12 (GB). Titles above it are hidden everywhere: libraries, Home, search, collections, Continue. Ratings come from `titles.content_ratings` (migration 0022), which hold every country's rating, so each viewer is checked in their own region.
 - **Titles with no rating** in the viewer's region are hidden from accounts with an age limit and from guests, unless that account's **Allow unrated items** switch is on (off by default). Once a title gets a rating, from TMDb, the cache or by hand, it's checked like any other and appears if it passes.
 - **Who sets Allow unrated items:** only someone above the account: the owner, a household admin, or a child's parent. An account with an age limit can't change it for itself. With it on, a parent accepts that unrated titles (home movies, say) bypass the child's age limit, so checking that they're suitable is on them.
