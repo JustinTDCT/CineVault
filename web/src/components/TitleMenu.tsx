@@ -8,6 +8,7 @@ import { portalRoot } from "./Dialog";
 import { FixMatchDialog } from "./FixMatch";
 import { EditTitleDialog } from "./EditTitle";
 import { toast } from "./Toast";
+import { canEditLibrary, useOptionalProfile } from "../pages/AuthGate";
 
 /** One line of a title's menu. Items marked soon are shown, dimmed, for
  *  features that aren't built yet. */
@@ -34,8 +35,10 @@ export function titleMenuItems(
     report: () => void;
     episodeOrder?: () => void;
   },
-  opts: { onTitlePage?: boolean } = {},
+  opts: { onTitlePage?: boolean; canEdit?: boolean } = {},
 ): MenuItem[] {
+  // Changing a title is for admins and people with Edit on its library.
+  const canEdit = opts.canEdit ?? true;
   const video = ["movie", "tv", "musicvideo"].includes(t.media_type);
   const source = matchSource(t.media_type);
   const items: MenuItem[] = [];
@@ -48,14 +51,16 @@ export function titleMenuItems(
 
   items.push({ kind: "divider", id: "d1" });
   items.push(soon("watched", video ? "Mark as watched" : "Mark as finished"));
-  if (source) {
+  if (source && canEdit) {
     items.push(item("refresh", t.match_status === "matched" ? "Match again" : "Match", act.refresh));
     items.push(item("fix", "Fix match…", act.fixMatch));
     if (t.media_type === "tv" && t.match_status === "matched" && act.episodeOrder) items.push(item("order", "Episode order…", act.episodeOrder));
     items.push(soon("unmatch", "Unmatch"));
   }
-  items.push(item("edit", "Edit…", act.edit));
-  items.push(item("lock", t.locked ? "Unlock" : "Lock", act.lock));
+  if (canEdit) {
+    items.push(item("edit", "Edit…", act.edit));
+    items.push(item("lock", t.locked ? "Unlock" : "Lock", act.lock));
+  }
   if (video) items.push(soon("analyze", "Analyze"), soon("optimize", "Optimize…"));
   items.push(soon("download", "Download file"));
   items.push({ kind: "item", id: "delete", label: "Delete…", soon: true, danger: true });
@@ -115,7 +120,8 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     },
   };
 
-  const items = titleMenuItems(title, act, opts);
+  const who = useOptionalProfile();
+  const items = titleMenuItems(title, act, { ...opts, canEdit: canEditLibrary(who, title.library_id) });
 
   return {
     onContextMenu: (e: ReactMouseEvent) => {

@@ -104,6 +104,19 @@ func (d *DB) EditTitle(ctx context.Context, id int64, e catalog.TitleEdit) error
 	if e.Publisher != nil {
 		add(catalog.FieldPublisher, "publisher = NULLIF(?, '')", strings.TrimSpace(*e.Publisher))
 	}
+	if e.ContentRating != nil && e.ContentRatingRegion != "" {
+		// Replaces the region's rating in the list (or takes it away), and
+		// locks it: lookups and the cache leave it alone from now on.
+		rating, region := strings.TrimSpace(*e.ContentRating), strings.ToUpper(strings.TrimSpace(e.ContentRatingRegion))
+		args = append(args, region, rating)
+		r, rt := "$"+itoa(len(args)), "$"+itoa(len(args)+1)
+		sets = append(sets, `content_ratings = COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements(COALESCE(content_ratings, '[]'::jsonb)) x
+			WHERE upper(x->>'country') <> `+r+`::text), '[]'::jsonb) ||
+			CASE WHEN `+rt+`::text <> '' THEN jsonb_build_array(jsonb_build_object('country', `+r+`::text, 'rating', `+rt+`::text)) ELSE '[]'::jsonb END`)
+		if !slices.Contains(locks, catalog.FieldContentRating) {
+			locks = append(locks, catalog.FieldContentRating)
+		}
+	}
 	if len(sets) == 0 {
 		return d.titleExists(ctx, id)
 	}

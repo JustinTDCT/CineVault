@@ -1,12 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, AUTH_EVENT, type AuthState, type ProfileCard, type User } from "../api";
+import { api, AUTH_EVENT, type AuthState, type MyAccess, type ProfileCard, type User } from "../api";
 
 /** Who's watching, for the rest of the app: the chosen profile, and how to
  *  switch or sign out. */
 export interface ProfileContextValue {
   profile: User;
+  /** What the profile may see; null while it loads. */
+  access: MyAccess | null;
   switchProfile: () => void;
   signOut: () => void;
+}
+
+/** Whether the profile may change titles in a library: admins anywhere,
+ *  others with Edit on it (Settings → Users → Access). */
+export function canEditLibrary(who: ProfileContextValue | null, libraryId: number): boolean {
+  if (!who) return true; // accounts off
+  if (who.profile.is_admin || who.access?.all) return true;
+  return who.access?.libraries[String(libraryId)] === "edit";
 }
 
 export const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -37,7 +47,13 @@ export function gateView(s: AuthState | null): "loading" | "setup" | "signin" | 
  *  until the browser closes), so nobody carries on as the last person. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null);
+  const [access, setAccess] = useState<MyAccess | null>(null);
   const [error, setError] = useState("");
+  const profileId = state?.profile?.id;
+  useEffect(() => {
+    setAccess(null);
+    if (profileId) api.myAccess().then(setAccess, () => setAccess(null));
+  }, [profileId]);
 
   const refresh = useCallback(async () => {
     try {
@@ -89,7 +105,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return <WhoIsWatching onChosen={setState} onSignOut={signOut} />;
   }
   return (
-    <ProfileContext.Provider value={{ profile: state!.profile!, switchProfile, signOut }}>
+    <ProfileContext.Provider value={{ profile: state!.profile!, access, switchProfile, signOut }}>
       {/* A new profile starts the app afresh. */}
       <div key={state!.profile!.id} style={{ display: "contents" }}>
         {children}

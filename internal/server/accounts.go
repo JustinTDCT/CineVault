@@ -46,6 +46,12 @@ type AccountStore interface {
 	TouchSessions(ctx context.Context, deviceSum, profileSum []byte, deviceExpires, profileExpires time.Time) error
 	DeleteProfileSession(ctx context.Context, sum []byte) error
 	DeleteDeviceSession(ctx context.Context, sum []byte) error
+	// Phase 2: what each account may see.
+	UserAccess(ctx context.Context, userID int64) (catalog.UserAccess, error)
+	SetUserAccess(ctx context.Context, userID int64, a catalog.UserAccess) error
+	RatingsInUse(ctx context.Context, region string, subscribed bool) ([]string, error)
+	TitleGate(ctx context.Context, titleID int64, region string, subscribed bool) (int64, string, error)
+	VersionTitle(ctx context.Context, versionID int64) (int64, error)
 }
 
 // Accounts turns accounts on. SetupCode returns the one-time code printed
@@ -75,6 +81,7 @@ type who struct {
 	deviceUser catalog.User
 	profile    *catalog.User
 	profileSum []byte
+	viewer     *catalog.Viewer // what the profile may see (phase 2)
 }
 
 type whoKey struct{}
@@ -154,6 +161,14 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				}
 			}
 		}
+		if wh.profile != nil {
+			v, err := s.viewerFor(ctx, *wh.profile)
+			if err != nil {
+				s.internalError(w, "read access", err)
+				return
+			}
+			wh.viewer = &v
+		}
 		r = r.WithContext(context.WithValue(ctx, whoKey{}, wh))
 		switch {
 		case apiPublic[r.URL.Path]:
@@ -164,9 +179,17 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		case wh.profile == nil:
 			writeAuthError(w, "profile_required", "Choose who's watching first.")
 			return
-		case !wh.profile.IsAdmin && !memberAllowed(r):
-			writeError(w, http.StatusForbidden, "Only an admin can do that.")
-			return
+		default:
+			// Hidden libraries and titles answer 404; Edit on a library
+			// lets a member change its titles.
+			ok, editAllowed := s.gate(w, r, *wh.viewer)
+			if !ok {
+				return
+			}
+			if !wh.profile.IsAdmin && !memberAllowed(r) && !editAllowed {
+				writeError(w, http.StatusForbidden, "Only an admin can do that.")
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -726,6 +749,9 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/users/{id}", s.deleteUser)
 	mux.HandleFunc("PUT /api/users/{id}/password", s.setUserSecret(false))
 	mux.HandleFunc("PUT /api/users/{id}/pin", s.setUserSecret(true))
+	mux.HandleFunc("GET /api/users/{id}/access", s.getUserAccess)
+	mux.HandleFunc("PUT /api/users/{id}/access", s.putUserAccess)
+	mux.HandleFunc("GET /api/me/access", s.getMyAccess)
 	mux.HandleFunc("GET /api/me", s.getMe)
 	mux.HandleFunc("PUT /api/me/password", s.putMySecret(false))
 	mux.HandleFunc("PUT /api/me/pin", s.putMySecret(true))

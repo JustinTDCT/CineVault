@@ -24,6 +24,9 @@ type memAccounts struct {
 	secrets  map[int64][2]string // password, PIN hashes
 	devices  map[string]catalog.Session
 	profiles map[string]catalog.Session
+	access   map[int64]catalog.UserAccess
+	gates    map[int64]gate  // title → library and rating
+	versions map[int64]int64 // version → title
 }
 
 func newMemAccounts() *memAccounts {
@@ -197,6 +200,54 @@ func (m *memAccounts) DeleteDeviceSession(_ context.Context, sum []byte) error {
 	defer m.mu.Unlock()
 	delete(m.devices, string(sum))
 	return nil
+}
+
+// Phase 2: access, kept in the fake as a map; titles and versions come
+// from gates set by the test.
+func (m *memAccounts) UserAccess(_ context.Context, id int64) (catalog.UserAccess, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a := m.access[id]
+	if a.Levels == nil {
+		a.Levels = map[int64]string{}
+	}
+	return a, nil
+}
+
+func (m *memAccounts) SetUserAccess(_ context.Context, id int64, a catalog.UserAccess) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.access == nil {
+		m.access = map[int64]catalog.UserAccess{}
+	}
+	m.access[id] = a
+	return nil
+}
+
+func (m *memAccounts) RatingsInUse(context.Context, string, bool) ([]string, error) {
+	return []string{"G", "PG", "PG-13", "R"}, nil
+}
+
+func (m *memAccounts) TitleGate(_ context.Context, id int64, _ string, _ bool) (int64, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	g, ok := m.gates[id]
+	if !ok {
+		return 0, "", catalog.ErrNotFound
+	}
+	return g.lib, g.rating, nil
+}
+
+func (m *memAccounts) VersionTitle(_ context.Context, id int64) (int64, error) {
+	if t, ok := m.versions[id]; ok {
+		return t, nil
+	}
+	return 0, catalog.ErrNotFound
+}
+
+type gate struct {
+	lib    int64
+	rating string
 }
 
 // client is a browser with its own cookies.
@@ -447,5 +498,87 @@ func TestMemberAllowed(t *testing.T) {
 		if got := memberAllowed(r); got != want {
 			t.Errorf("%s: %v", c, got)
 		}
+	}
+}
+
+// Phase 2: a member's libraries and age limit, enforced on lists, title and
+// file addresses and playback, and Edit on a library letting them change
+// its titles.
+func TestAccessLimits(t *testing.T) {
+	srv, store := accountsServer(t)
+	owner := newClient(t, srv)
+	owner.do("POST", "/api/auth/setup", map[string]any{"code": "K7QM-2XRP", "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"})
+	owner.do("POST", "/api/users", map[string]any{"name": "Kid", "email": "kid@example.com", "password": "a long enough password", "pin": "2468"})
+	store.gates = map[int64]gate{1: {lib: 1, rating: "PG"}}
+	store.versions = map[int64]int64{5: 1}
+
+	kid := newClient(t, srv)
+	kid.do("POST", "/api/auth/login", map[string]any{"email": "kid@example.com", "password": "a long enough password"})
+	kid.do("POST", "/api/auth/profile", map[string]any{"user_id": 2, "pin": "2468"})
+
+	// No limits yet: everything shows.
+	if code, body := kid.do("GET", "/api/libraries", nil); code != 200 || !strings.Contains(body, "Movies") {
+		t.Fatalf("libraries: %d %s", code, body)
+	}
+	// The owner sets a PG-13 limit and hides the library.
+	if code, body := owner.do("PUT", "/api/users/2/access", map[string]any{"libraries": map[string]string{"1": "none"}, "age_limit": "PG-13"}); code != 200 ||
+		!strings.Contains(body, `"applies": true`) || !strings.Contains(body, `"PG-13"`) {
+		t.Fatalf("set access: %d %s", code, body)
+	}
+	if code, body := kid.do("GET", "/api/libraries", nil); code != 200 || strings.Contains(body, "Movies") {
+		t.Fatalf("hidden library listed: %d %s", code, body)
+	}
+	for _, p := range []string{"/api/libraries/1/browse", "/api/libraries/1/titles", "/api/titles/1", "/api/versions/5/file"} {
+		if code, _ := kid.do("GET", p, nil); code != 404 {
+			t.Errorf("%s with the library hidden: %d", p, code)
+		}
+	}
+	// Library visible again; the title's rating decides.
+	owner.do("PUT", "/api/users/2/access", map[string]any{"age_limit": "PG-13"})
+	if code, _ := kid.do("GET", "/api/titles/1", nil); code != 200 {
+		t.Fatalf("PG title under a PG-13 limit: %d", code)
+	}
+	store.gates[1] = gate{lib: 1, rating: "R"}
+	if code, _ := kid.do("GET", "/api/titles/1", nil); code != 404 {
+		t.Fatalf("R title under a PG-13 limit: %d", code)
+	}
+	if code, _ := kid.do("POST", "/api/playback", map[string]any{"version_id": 5, "caps": map[string]any{}}); code != 404 {
+		t.Fatalf("playing an R file: %d", code)
+	}
+	// Unrated: hidden unless allowed.
+	store.gates[1] = gate{lib: 1, rating: ""}
+	if code, _ := kid.do("GET", "/api/titles/1", nil); code != 404 {
+		t.Fatalf("unrated, not allowed: %d", code)
+	}
+	owner.do("PUT", "/api/users/2/access", map[string]any{"age_limit": "PG-13", "allow_unrated": true})
+	if code, _ := kid.do("GET", "/api/titles/1", nil); code != 200 {
+		t.Fatalf("unrated, allowed: %d", code)
+	}
+
+	// Edit on the library lets them change its titles; View doesn't.
+	if code, _ := kid.do("PATCH", "/api/titles/1", map[string]any{"name": "Alien"}); code != 403 {
+		t.Fatalf("edit with view: %d", code)
+	}
+	owner.do("PUT", "/api/users/2/access", map[string]any{"libraries": map[string]string{"1": "edit"}, "age_limit": "PG-13", "allow_unrated": true})
+	if code, body := kid.do("PATCH", "/api/titles/1", map[string]any{"name": "Alien"}); code == 403 || code == 404 {
+		t.Fatalf("edit with edit: %d %s", code, body)
+	}
+	// Still no library settings, and no changing their own limits.
+	if code, _ := kid.do("POST", "/api/libraries/1/scan", nil); code != 403 {
+		t.Fatalf("scan with edit: %d", code)
+	}
+	if code, _ := kid.do("PUT", "/api/users/2/access", map[string]any{}); code != 403 {
+		t.Fatalf("own access: %d", code)
+	}
+	if code, body := kid.do("GET", "/api/me/access", nil); code != 200 || !strings.Contains(body, `"age_limit": "PG-13"`) {
+		t.Fatalf("me/access: %d %s", code, body)
+	}
+	// A limit CineVault can't read is refused; the owner can't be limited.
+	if code, _ := owner.do("PUT", "/api/users/2/access", map[string]any{"age_limit": "Banana"}); code != 400 {
+		t.Fatalf("unknown limit: %d", code)
+	}
+	if code, body := owner.do("GET", "/api/users/1/access", nil); code != 200 || !strings.Contains(body, `"applies": false`) {
+		t.Fatalf("owner's access: %d %s", code, body)
 	}
 }

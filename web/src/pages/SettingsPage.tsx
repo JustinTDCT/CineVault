@@ -13,6 +13,7 @@ import { Dialog } from "../components/Dialog";
 import type { Kept, MetadataKey, MetadataSources } from "../api";
 import { MyAccountSection, UsersSection } from "../components/AccountSettings";
 import { useOptionalProfile } from "./AuthGate";
+import { RATING_REGIONS } from "../regions";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
@@ -323,15 +324,7 @@ export const RETRY_CHOICES: [number, string][] = [
   [0, "Never"],
 ];
 
-/** Countries offered for age ratings; TMDb has ratings for many more, which
- *  the "Other" box takes as a two-letter code. */
-export const RATING_REGIONS: [string, string][] = [
-  ["US", "United States"], ["CA", "Canada"], ["GB", "United Kingdom"], ["IE", "Ireland"], ["AU", "Australia"], ["NZ", "New Zealand"],
-  ["DE", "Germany"], ["AT", "Austria"], ["CH", "Switzerland"], ["FR", "France"], ["BE", "Belgium"], ["NL", "Netherlands"],
-  ["ES", "Spain"], ["PT", "Portugal"], ["IT", "Italy"], ["SE", "Sweden"], ["NO", "Norway"], ["DK", "Denmark"], ["FI", "Finland"],
-  ["PL", "Poland"], ["BR", "Brazil"], ["MX", "Mexico"], ["AR", "Argentina"], ["JP", "Japan"], ["KR", "South Korea"], ["IN", "India"],
-  ["SG", "Singapore"], ["ZA", "South Africa"],
-];
+export { RATING_REGIONS } from "../regions";
 
 /** The country whose age ratings (R, 15, FSK 16) are shown and filtered. */
 function RatingRegionRow() {

@@ -120,7 +120,7 @@ type LibraryStore interface {
 	// library's titles can be filtered by.
 	BrowseTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.Title, bool, error)
 	LibraryLetters(ctx context.Context, libraryID int64, q catalog.BrowseQuery) ([]catalog.LetterCount, error)
-	LibraryFacets(ctx context.Context, libraryID int64, region string, subscribed bool) (catalog.Facets, error)
+	LibraryFacets(ctx context.Context, libraryID int64, q catalog.BrowseQuery) (catalog.Facets, error)
 	// Title returns one title, or catalog.ErrNotFound.
 	Title(ctx context.Context, id int64) (catalog.Title, error)
 	// TitleEpisodes returns a show's seasons and episodes, or catalog.ErrNotFound.

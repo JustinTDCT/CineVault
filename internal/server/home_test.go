@@ -16,19 +16,19 @@ type fakeHome struct {
 	limits []int
 }
 
-func (f *fakeHome) ContinueTitles(_ context.Context, n int) ([]catalog.Title, error) {
+func (f *fakeHome) ContinueTitles(_ context.Context, n int, _ catalog.TitleFilter) ([]catalog.Title, error) {
 	f.limits = append(f.limits, n)
 	return []catalog.Title{{ID: 10, Name: "Half-watched", Editions: []catalog.Edition{}, Genres: []string{}}}, nil
 }
-func (f *fakeHome) RecentTitles(_ context.Context, n int) ([]catalog.Title, error) {
+func (f *fakeHome) RecentTitles(_ context.Context, n int, _ catalog.TitleFilter) ([]catalog.Title, error) {
 	f.limits = append(f.limits, n)
 	return []catalog.Title{{ID: 11, Name: "New", Editions: []catalog.Edition{}, Genres: []string{}}}, nil
 }
-func (f *fakeHome) SpotlightTitles(_ context.Context, _ time.Time, n int) ([]catalog.Title, error) {
+func (f *fakeHome) SpotlightTitles(_ context.Context, _ time.Time, n int, _ catalog.TitleFilter) ([]catalog.Title, error) {
 	f.limits = append(f.limits, n)
 	return nil, nil
 }
-func (f *fakeHome) LibraryCounts(context.Context) (map[int64]catalog.LibraryCount, error) {
+func (f *fakeHome) LibraryCounts(context.Context, catalog.TitleFilter) (map[int64]catalog.LibraryCount, error) {
 	return map[int64]catalog.LibraryCount{1: {Titles: 3, MultiEdition: 1}}, nil
 }
 

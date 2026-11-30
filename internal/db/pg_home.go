@@ -48,11 +48,26 @@ func (d *DB) ids(ctx context.Context, sql string, args ...any) ([]int64, error) 
 	return ids, rows.Err()
 }
 
+// filtered appends the viewer's access filter to a query whose titles are t,
+// with args already holding the query's own arguments.
+func filtered(f catalog.TitleFilter, args *[]any) string {
+	a := accessWhere(f, func(v any) string {
+		*args = append(*args, v)
+		return "$" + itoa(len(*args))
+	})
+	if a == "" {
+		return "true"
+	}
+	return a
+}
+
 // ContinueTitles returns titles started and not finished, most recently
 // played first.
-func (d *DB) ContinueTitles(ctx context.Context, limit int) ([]catalog.Title, error) {
+func (d *DB) ContinueTitles(ctx context.Context, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
 	// More than needed, since some turn out finished.
-	ids, err := d.ids(ctx, `SELECT title_id FROM playback_progress ORDER BY updated_at DESC, title_id DESC LIMIT $1`, limit*6)
+	args := []any{limit * 6}
+	ids, err := d.ids(ctx, `SELECT pp.title_id FROM playback_progress pp JOIN titles t ON t.id = pp.title_id
+		WHERE `+filtered(f, &args)+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -70,12 +85,14 @@ func (d *DB) ContinueTitles(ctx context.Context, limit int) ([]catalog.Title, er
 }
 
 // RecentTitles returns the titles whose newest file arrived most recently.
-func (d *DB) RecentTitles(ctx context.Context, limit int) ([]catalog.Title, error) {
+func (d *DB) RecentTitles(ctx context.Context, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
+	args := []any{limit}
 	ids, err := d.ids(ctx, `
 		SELECT t.id FROM titles t
 		JOIN LATERAL (SELECT max(v.added_at) AS added FROM versions v JOIN editions e ON e.id = v.edition_id
 		              WHERE e.title_id = t.id AND v.missing_since IS NULL) a ON a.added IS NOT NULL
-		ORDER BY a.added DESC, t.id DESC LIMIT $1`, limit)
+		WHERE `+filtered(f, &args)+`
+		ORDER BY a.added DESC, t.id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +101,9 @@ func (d *DB) RecentTitles(ctx context.Context, limit int) ([]catalog.Title, erro
 
 // SpotlightTitles returns the movies and shows with a backdrop that score
 // best today (catalog.SpotlightScore).
-func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int) ([]catalog.Title, error) {
+func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int, f catalog.TitleFilter) ([]catalog.Title, error) {
+	var args []any
+	where := filtered(f, &args)
 	rows, err := d.Pool.Query(ctx, `
 		SELECT t.id,
 		       (SELECT count(*) FROM editions e WHERE e.title_id = t.id
@@ -97,8 +116,8 @@ func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int) ([]c
 		FROM titles t
 		LEFT JOIN playback_progress pp ON pp.title_id = t.id
 		LEFT JOIN versions pv ON pv.id = pp.version_id
-		WHERE t.media_type IN ('movie', 'tv')
-		  AND COALESCE(NULLIF(t.backdrop_override, ''), NULLIF(t.backdrop_path, '')) IS NOT NULL`)
+		WHERE t.media_type IN ('movie', 'tv') AND `+where+`
+		  AND COALESCE(NULLIF(t.backdrop_override, ''), NULLIF(t.backdrop_path, '')) IS NOT NULL`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -127,12 +146,14 @@ func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int) ([]c
 
 // LibraryCounts returns each library's number of titles and of titles with
 // more than one edition on disk, for Home's library tiles.
-func (d *DB) LibraryCounts(ctx context.Context) (map[int64]catalog.LibraryCount, error) {
+func (d *DB) LibraryCounts(ctx context.Context, f catalog.TitleFilter) (map[int64]catalog.LibraryCount, error) {
+	var args []any
+	where := filtered(f, &args)
 	rows, err := d.Pool.Query(ctx, `
 		SELECT t.library_id, count(*),
 		       count(*) FILTER (WHERE (SELECT count(DISTINCT e.id) FROM editions e JOIN versions v ON v.edition_id = e.id
 		                               WHERE e.title_id = t.id AND v.missing_since IS NULL) > 1)
-		FROM titles t GROUP BY t.library_id`)
+		FROM titles t WHERE `+where+` GROUP BY t.library_id`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -41,17 +41,7 @@ func (s *Server) ratingRegion() string {
 // contentRating sets a title's age rating for the region: the cache's for a
 // subscriber (its CacheExtra is only kept while subscribed), else TMDb's.
 func contentRating(t *catalog.Title, region string) {
-	list := t.ContentRatings
-	if t.CacheExtra != nil && len(t.CacheExtra.ContentRatings) > 0 {
-		list = t.CacheExtra.ContentRatings
-	}
-	t.ContentRating = ""
-	for _, r := range list {
-		if strings.EqualFold(r.Country, region) {
-			t.ContentRating = r.Rating
-			return
-		}
-	}
+	t.ContentRating = ratingIn(*t, region)
 }
 
 // getDisplay is GET /api/settings/display.

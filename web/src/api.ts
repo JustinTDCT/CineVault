@@ -321,6 +321,8 @@ export interface TitleEdit {
   original_title?: string;
   tagline?: string;
   directors?: string[];
+  /** The age rating for the server's rating region; "" takes it away. */
+  content_rating?: string;
 }
 
 export interface TitleLocks {
@@ -547,6 +549,33 @@ export interface ProfileCard {
   has_pin: boolean;
 }
 
+/** What an account may see (Settings → Users → Access). */
+export interface UserAccess {
+  /** By library ID; a library not listed is "view". */
+  libraries: Record<string, "none" | "view" | "edit">;
+  age_limit: string;
+  /** "" uses the server's rating region. */
+  rating_region: string;
+  allow_unrated: boolean;
+}
+
+/** GET/PUT /api/users/{id}/access. */
+export interface AccessView extends UserAccess {
+  server_region: string;
+  /** The region's ratings, mildest first. */
+  scale: { rating: string; age: number }[];
+  /** False for the owner and admins, who see everything. */
+  applies: boolean;
+}
+
+/** GET /api/me/access: what the current profile may see. */
+export interface MyAccess {
+  all: boolean;
+  libraries: Record<string, "none" | "view" | "edit">;
+  age_limit: string;
+  rating_region: string;
+}
+
 /** Making an account (or the owner, with the setup code). */
 export interface AccountForm {
   code?: string;
@@ -652,6 +681,10 @@ export const api = {
   resetPassword: (id: number, password: string) => request<null>("PUT", `/api/users/${id}/password`, { password }),
   resetPIN: (id: number, pin: string) => request<null>("PUT", `/api/users/${id}/pin`, { pin }),
   me: () => request<User>("GET", "/api/me"),
+  myAccess: () => request<MyAccess>("GET", "/api/me/access"),
+  userAccess: (id: number, region = "") =>
+    request<AccessView>("GET", `/api/users/${id}/access${region ? `?region=${encodeURIComponent(region)}` : ""}`),
+  setUserAccess: (id: number, a: UserAccess) => request<AccessView>("PUT", `/api/users/${id}/access`, a),
   changeMyPassword: (current: string, password: string) => request<null>("PUT", "/api/me/password", { current, password }),
   changeMyPIN: (current: string, pin: string) => request<null>("PUT", "/api/me/pin", { current, pin }),
   home: () => request<HomeData>("GET", "/api/home"),

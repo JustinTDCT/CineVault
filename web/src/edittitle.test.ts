@@ -11,11 +11,17 @@ const movie = (over: Partial<Title> = {}) =>
 
 describe("the Edit dialog", () => {
   it("offers the fields each kind has", () => {
-    expect(generalFields("movie")).toEqual(["name", "sort_name", "original_title", "year", "tagline", "overview"]);
+    expect(generalFields("movie")).toEqual(["name", "sort_name", "original_title", "year", "content_rating", "tagline", "overview"]);
+    expect(generalFields("book")).toContain("content_rating"); // home videos and books can be rated by hand too
     expect(generalFields("audiobook")).toContain("narrator");
     expect(generalFields("comic")).toContain("publisher");
     expect(tagFields("movie")).toEqual(["genres", "directors"]);
     expect(tagFields("book")).toEqual(["genres"]);
+  });
+
+  it("sends an age rating typed by hand", () => {
+    const t = movie();
+    expect(editFromDraft(t, { ...draftOf(t), content_rating: " PG " })).toEqual({ content_rating: "PG" });
   });
 
   it("sends only what changed, lists as lists", () => {

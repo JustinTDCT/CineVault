@@ -235,6 +235,8 @@ export function fieldLabel(field: string, mediaType: string): string {
       return "Sort title";
     case "original_title":
       return "Original title";
+    case "content_rating":
+      return "Age rating";
   }
   return field.charAt(0).toUpperCase() + field.slice(1).replace(/_/g, " ");
 }

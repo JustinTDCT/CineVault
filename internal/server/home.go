@@ -11,10 +11,10 @@ import (
 
 // HomeStore reads what Home's rows show, each row only as long as it's shown.
 type HomeStore interface {
-	ContinueTitles(ctx context.Context, limit int) ([]catalog.Title, error)
-	RecentTitles(ctx context.Context, limit int) ([]catalog.Title, error)
-	SpotlightTitles(ctx context.Context, now time.Time, count int) ([]catalog.Title, error)
-	LibraryCounts(ctx context.Context) (map[int64]catalog.LibraryCount, error)
+	ContinueTitles(ctx context.Context, limit int, f catalog.TitleFilter) ([]catalog.Title, error)
+	RecentTitles(ctx context.Context, limit int, f catalog.TitleFilter) ([]catalog.Title, error)
+	SpotlightTitles(ctx context.Context, now time.Time, count int, f catalog.TitleFilter) ([]catalog.Title, error)
+	LibraryCounts(ctx context.Context, f catalog.TitleFilter) (map[int64]catalog.LibraryCount, error)
 }
 
 // HomeSettings keeps the Home layout. It's server-wide until accounts exist.
@@ -79,7 +79,13 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 	for _, l := range libs {
 		byID[l.ID] = l
 	}
-	counts, err := s.opt.Home.LibraryCounts(ctx)
+	access, err := s.titleFilter(ctx, r)
+	if err != nil {
+		s.internalError(w, "read access", err)
+		return
+	}
+	viewer := requestViewer(r)
+	counts, err := s.opt.Home.LibraryCounts(ctx, access)
 	if err != nil {
 		s.internalError(w, "count library titles", err)
 		return
@@ -94,11 +100,11 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		var err error
 		switch row.ID {
 		case catalog.HomeSpotlight:
-			v.Titles, err = s.opt.Home.SpotlightTitles(ctx, time.Now(), catalog.SpotlightCount)
+			v.Titles, err = s.opt.Home.SpotlightTitles(ctx, time.Now(), catalog.SpotlightCount, access)
 		case catalog.HomeContinue:
-			v.Titles, err = s.opt.Home.ContinueTitles(ctx, catalog.HomeRowLength)
+			v.Titles, err = s.opt.Home.ContinueTitles(ctx, catalog.HomeRowLength, access)
 		case catalog.HomeRecent:
-			v.Titles, err = s.opt.Home.RecentTitles(ctx, catalog.HomeRowLength)
+			v.Titles, err = s.opt.Home.RecentTitles(ctx, catalog.HomeRowLength, access)
 		case catalog.HomeLibraries:
 		default:
 			id, _ := catalog.LibraryRowLibrary(row.ID)
@@ -108,11 +114,11 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 				n = 4
 			}
 			v.LibraryID, v.Total = id, counts[id].Titles
-			if v.Total == 0 {
+			if v.Total == 0 || viewer.Level(id) == catalog.AccessNone {
 				continue
 			}
 			v.Titles, _, err = s.opt.Libraries.BrowseTitles(ctx, id, catalog.BrowseQuery{
-				Limit: n, ByArtist: catalog.GroupedByArtist(lib.MediaType), Region: s.ratingRegion(), Subscribed: subscribed})
+				Limit: n, ByArtist: catalog.GroupedByArtist(lib.MediaType), Region: s.ratingRegion(), Subscribed: subscribed, Access: access})
 		}
 		if err != nil {
 			s.internalError(w, "home row "+row.ID, err)

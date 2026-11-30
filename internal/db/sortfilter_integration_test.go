@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,7 +115,7 @@ func TestIntegrationSortAndFilter(t *testing.T) {
 		t.Errorf("free server sees the cache's rating: %q", got)
 	}
 
-	f, err := d.LibraryFacets(ctx, lib.ID, "US", false)
+	f, err := d.LibraryFacets(ctx, lib.ID, catalog.BrowseQuery{Region: "US"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,5 +146,59 @@ func TestIntegrationSortAndFilter(t *testing.T) {
 	}
 	if need, _ := d.TitlesNeedingRatings(ctx, lib.ID); len(need) != 0 {
 		t.Errorf("still needing ratings: %+v", need)
+	}
+
+	// Accounts phase 2: a viewer limited to PG-13 in the US. Alien's ratings
+	// were emptied above, so it's unrated now, like Unrated Thing.
+	inUse, err := d.RatingsInUse(ctx, "US", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kid := catalog.Viewer{AgeLimit: "PG-13", Region: "US"}
+	limited := catalog.TitleFilter{Limited: true, Region: "US", Allowed: kid.AllowedRatings(inUse)}
+	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: limited}); got != "Toy Story" {
+		t.Errorf("PG-13 viewer sees %q", got)
+	}
+	limited.AllowUnrated = true
+	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: limited}); got != "Alien, Toy Story, Unrated Thing" {
+		t.Errorf("PG-13 viewer allowed unrated sees %q", got)
+	}
+	if f, err := d.LibraryFacets(ctx, lib.ID, catalog.BrowseQuery{Region: "US", Access: limited}); err != nil || len(f.Ratings) != 1 || f.Ratings[0].Value != "G" {
+		t.Errorf("limited facets %+v %v", f, err)
+	}
+	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: catalog.TitleFilter{Hidden: []int64{lib.ID}}}); got != "" {
+		t.Errorf("hidden library shows %q", got)
+	}
+	// A rating set by hand wins over the cache's, and lets a title through.
+	pg := "PG"
+	if err := d.EditTitle(ctx, ids["Aliens"], catalog.TitleEdit{ContentRating: &pg, ContentRatingRegion: "us"}); err != nil {
+		t.Fatal(err)
+	}
+	limited.AllowUnrated = false
+	inUse, _ = d.RatingsInUse(ctx, "US", true)
+	limited.Allowed, limited.Subscribed = kid.AllowedRatings(inUse), true
+	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: limited, Region: "US", Subscribed: true}); got != "Aliens, Toy Story" {
+		t.Errorf("after rating Aliens PG by hand: %q", got)
+	}
+	lib2, rating, err := d.TitleGate(ctx, ids["Aliens"], "US", true)
+	if err != nil || lib2 != lib.ID || rating != "PG" {
+		t.Errorf("gate %d %q %v", lib2, rating, err)
+	}
+	if ti, _ := d.Title(ctx, ids["Aliens"]); !slices.Contains(ti.LockedFields, catalog.FieldContentRating) || len(ti.ContentRatings) != 2 {
+		t.Errorf("hand rating: locks %v ratings %+v", ti.LockedFields, ti.ContentRatings)
+	}
+
+	// Access settings round-trip; levels for unknown libraries are dropped.
+	u, err := d.CreateUser(ctx, catalog.NewUser{Kind: catalog.UserMember, Name: "Kid", Email: "kid@example.com", PasswordHash: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetUserAccess(ctx, u.ID, catalog.UserAccess{Levels: map[int64]string{lib.ID: catalog.AccessEdit, 9999: catalog.AccessNone},
+		AgeLimit: "PG-13", Region: "gb", AllowUnrated: true}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := d.UserAccess(ctx, u.ID)
+	if err != nil || a.Levels[lib.ID] != catalog.AccessEdit || len(a.Levels) != 1 || a.AgeLimit != "PG-13" || a.Region != "GB" || !a.AllowUnrated {
+		t.Errorf("access %+v %v", a, err)
 	}
 }

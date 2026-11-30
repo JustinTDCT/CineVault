@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type User } from "../api";
+import { api, type AccessView, type Library, type User, type UserAccess } from "../api";
+import { RATING_REGIONS } from "../regions";
 import { Avatar, useOptionalProfile } from "../pages/AuthGate";
 import { Dialog } from "./Dialog";
 import { toast } from "./Toast";
@@ -15,6 +16,7 @@ export function UsersSection() {
   const [problem, setProblem] = useState("");
   const [adding, setAdding] = useState(false);
   const [reset, setReset] = useState<{ user: User; what: "password" | "pin" } | null>(null);
+  const [accessFor, setAccessFor] = useState<User | null>(null);
 
   const load = useCallback(() => {
     api.users().then(
@@ -73,6 +75,11 @@ export function UsersSection() {
               </div>
               {canManage(u) ? (
                 <div className="user-row__actions">
+                  {!u.is_admin && u.kind !== "owner" && u.id !== me?.id ? (
+                    <button className="cv-btn cv-btn--small" onClick={() => setAccessFor(u)}>
+                      Access…
+                    </button>
+                  ) : null}
                   {owner && u.kind !== "owner" ? (
                     <button
                       className="cv-btn cv-btn--small"
@@ -130,6 +137,7 @@ export function UsersSection() {
         />
       ) : null}
       {reset ? <ResetSecret user={reset.user} what={reset.what} onClose={() => setReset(null)} /> : null}
+      {accessFor ? <AccessDialog user={accessFor} onClose={() => setAccessFor(null)} /> : null}
     </div>
   );
 }
@@ -249,6 +257,148 @@ function ResetSecret({ user, what, onClose }: { user: User; what: "password" | "
           </div>
         ) : null}
       </form>
+    </Dialog>
+  );
+}
+
+/** What one person may see: each library's access, an age limit in their
+ *  region, and whether unrated titles get past it (accounts phase 2). */
+function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
+  const [view, setView] = useState<AccessView | null>(null);
+  const [draft, setDraft] = useState<UserAccess | null>(null);
+  const [libraries, setLibraries] = useState<Library[]>([]);
+  const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    Promise.all([api.userAccess(user.id), api.libraries()]).then(
+      ([v, libs]) => {
+        setView(v);
+        setDraft({ libraries: v.libraries ?? {}, age_limit: v.age_limit, rating_region: v.rating_region, allow_unrated: v.allow_unrated });
+        setLibraries(libs);
+      },
+      (e: Error) => setProblem(e.message),
+    );
+  }, [user.id]);
+  // Another region has its own ratings: fetch its list, and drop a limit
+  // that isn't one of them.
+  const region = draft?.rating_region || view?.server_region || "US";
+  useEffect(() => {
+    if (!draft) return;
+    api.userAccess(user.id, region).then(
+      (v) => {
+        setView((cur) => (cur ? { ...cur, scale: v.scale } : v));
+        setDraft((d) => (d && d.age_limit && !v.scale.some((r) => r.rating === d.age_limit) ? { ...d, age_limit: "" } : d));
+      },
+      () => {},
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region, user.id]);
+
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    setProblem("");
+    try {
+      await api.setUserAccess(user.id, draft);
+      toast(`${user.name}'s access saved`);
+      onClose();
+    } catch (e) {
+      setProblem((e as Error).message);
+      setSaving(false);
+    }
+  }
+  const level = (id: number) => draft?.libraries[String(id)] ?? "view";
+  const setLevel = (id: number, l: "none" | "view" | "edit") =>
+    setDraft((d) => d && { ...d, libraries: { ...d.libraries, [String(id)]: l } });
+  return (
+    <Dialog
+      title={`What ${user.name} can see`}
+      subtitle="Hidden libraries and titles over the age limit don't show anywhere: not in lists, Home, Continue or filters, and they can't be opened by their address or played."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="cv-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="cv-btn cv-btn--primary" onClick={save} disabled={!draft || saving}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      {problem ? (
+        <div className="cv-notice cv-notice--error" role="alert">
+          <p>{problem}</p>
+        </div>
+      ) : null}
+      {!draft || !view ? (
+        <p className="cv-caption">Loading…</p>
+      ) : (
+        <div className="access-form">
+          <fieldset>
+            <legend className="cv-settings-subhead">Libraries</legend>
+            {libraries.length === 0 ? <p className="cv-caption">No libraries yet.</p> : null}
+            {libraries.map((l) => (
+              <div key={l.id} className="access-row">
+                <span>{l.name}</span>
+                <div className="access-levels" role="radiogroup" aria-label={`${l.name}: access`}>
+                  {(["none", "view", "edit"] as const).map((x) => (
+                    <label key={x} className={`access-level${level(l.id) === x ? " is-on" : ""}`}>
+                      <input type="radio" name={`lib-${l.id}`} checked={level(l.id) === x} onChange={() => setLevel(l.id, x)} />
+                      {x === "none" ? "Hidden" : x === "view" ? "View" : "Edit"}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <p className="cv-caption">Edit lets them fix matches and change titles' details in that library. Scanning and library settings stay with admins.</p>
+          </fieldset>
+          <fieldset>
+            <legend className="cv-settings-subhead">Age limit</legend>
+            <div className="access-pair">
+              <label>
+                Ratings of
+                <select
+                  className="cv-select"
+                  value={draft.rating_region}
+                  onChange={(e) => setDraft({ ...draft, rating_region: e.target.value })}
+                >
+                  <option value="">This server's region ({view.server_region})</option>
+                  {RATING_REGIONS.map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Up to
+                <select className="cv-select" value={draft.age_limit} onChange={(e) => setDraft({ ...draft, age_limit: e.target.value })}>
+                  <option value="">No limit</option>
+                  {view.scale.map((r) => (
+                    <option key={r.rating} value={r.rating}>
+                      {r.rating}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="account-form__check">
+              <input
+                type="checkbox"
+                checked={draft.allow_unrated}
+                disabled={!draft.age_limit}
+                onChange={(e) => setDraft({ ...draft, allow_unrated: e.target.checked })}
+              />
+              Allow unrated items
+            </label>
+            <p className="cv-caption">
+              With a limit, titles with no rating (home videos, many music videos) are hidden unless this is on. Turning it on means you've checked
+              those are fine for {user.name}. You can rate a title by hand in its Edit details.
+            </p>
+          </fieldset>
+        </div>
+      )}
     </Dialog>
   );
 }

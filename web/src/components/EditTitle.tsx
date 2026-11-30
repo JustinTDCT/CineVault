@@ -30,6 +30,7 @@ export function draftOf(t: Title): Draft {
     series_index: t.series_index ? String(t.series_index) : "",
     narrator: t.narrator ?? "",
     publisher: t.publisher ?? "",
+    content_rating: t.content_rating ?? "",
   };
 }
 
@@ -45,19 +46,19 @@ export function generalFields(mediaType: string): string[] {
   switch (mediaType) {
     case "movie":
     case "tv":
-      return ["name", "sort_name", "original_title", "year", "tagline", "overview"];
+      return ["name", "sort_name", "original_title", "year", "content_rating", "tagline", "overview"];
     case "music":
-      return ["name", "sort_name", "artist", "year", "overview"];
+      return ["name", "sort_name", "artist", "year", "content_rating", "overview"];
     case "musicvideo":
-      return ["name", "sort_name", "artist", "year"];
+      return ["name", "sort_name", "artist", "year", "content_rating"];
     case "book":
-      return ["name", "sort_name", "artist", "series", "series_index", "year", "overview"];
+      return ["name", "sort_name", "artist", "series", "series_index", "year", "content_rating", "overview"];
     case "audiobook":
-      return ["name", "sort_name", "artist", "narrator", "series", "series_index", "year", "overview"];
+      return ["name", "sort_name", "artist", "narrator", "series", "series_index", "year", "content_rating", "overview"];
     case "comic":
-      return ["name", "sort_name", "publisher", "year", "overview"];
+      return ["name", "sort_name", "publisher", "year", "content_rating", "overview"];
   }
-  return ["name", "sort_name", "year", "overview"];
+  return ["name", "sort_name", "year", "content_rating", "overview"];
 }
 
 /** The Tags section's lists. */
@@ -240,7 +241,7 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
                       id={`edit-${f}`}
                       value={draft[f]}
                       inputMode={f === "year" || f === "series_index" ? "decimal" : undefined}
-                      placeholder={f === "sort_name" ? "Sorts by the title" : undefined}
+                      placeholder={f === "sort_name" ? "Sorts by the title" : f === "content_rating" ? "PG-13, 12A, 16… for this server's region" : undefined}
                       onChange={(e) => set(f, e.target.value)}
                     />
                   )}

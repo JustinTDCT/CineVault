@@ -48,6 +48,7 @@ func (s *Server) editTitle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Too many names; the most is 50")
 		return
 	}
+	e.ContentRatingRegion = s.ratingRegion()
 	if err := s.opt.Libraries.EditTitle(r.Context(), id, e); err != nil {
 		if errors.Is(err, catalog.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "No such title")

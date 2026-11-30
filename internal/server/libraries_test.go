@@ -74,7 +74,7 @@ func (f *fakeLibraries) LibraryLetters(_ context.Context, id int64, q catalog.Br
 	return []catalog.LetterCount{{Letter: "#", Count: 2}, {Letter: "A", Count: 40}}, nil
 }
 
-func (f *fakeLibraries) LibraryFacets(_ context.Context, id int64, region string, subscribed bool) (catalog.Facets, error) {
+func (f *fakeLibraries) LibraryFacets(_ context.Context, id int64, _ catalog.BrowseQuery) (catalog.Facets, error) {
 	return catalog.Facets{Genres: []catalog.FacetCount{{Value: "Horror", Count: 3}}, Ratings: []catalog.FacetCount{{Value: "R", Count: 2}},
 		YearMin: 1979, YearMax: 1986}, nil
 }

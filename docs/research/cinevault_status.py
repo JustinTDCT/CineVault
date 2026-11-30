@@ -40,7 +40,7 @@ STATUS = {
     "MET-03": ("P", "The CineVault Cache acts as one combined provider for subscribers.", "A way to add other providers (plugins)."),
     "MET-04": ("N", "", "AniDB or AniList for anime, with absolute episode numbers."),
     "MET-05": ("P", "TMDb's collection name shows above a movie's title.", "Build the collections-and-viewing-orders spec: automatic and manual collections, their pages, viewing orders."),
-    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match.", "Tags (none yet); setting a title's age rating by hand, so unrated titles can be shared (accounts-and-sharing spec §4)."),
+    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match; an age rating set by hand (29 Nov).", "Tags (none yet)."),
     "MET-07": ("N", "", "Select many titles (the new filters help) and edit or lock them together."),
     "MET-08": ("D", "Art by URL, upload or choice from the sources.", ""),
     "MET-09": ("N", "", "A setting to show original-language titles."),
@@ -103,7 +103,7 @@ STATUS = {
     "MUS-09": ("X", "", "Comes with mobile apps (APP-03)."),
     "MUS-10": ("N", "", "A music-only app or view."),
     # Accounts & security
-    "USR-01": ("P", "Phase 1 (29 Nov, tested on .60): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account.", "Phase 2: library permissions and age limits; phase 3: children and guests; phase 4: each person's own progress and Home. Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access."),
+    "USR-01": ("P", "Phase 1 (29 Nov, tested on .60): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account. Phase 2 (29 Nov): libraries Hidden/View/Edit per person, age limits per region, Allow unrated items, ratings set by hand.", "Phase 3: children and guests; phase 4: each person's own progress and Home. Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access."),
     "USR-02": ("D", "Who's watching? on every device, a PIN for each profile, Switch profile in the side bar (29 Nov).", "Avatars (USR-14)."),
     "USR-03": ("N", "", "User groups."),
     "USR-04": ("N", "", "OIDC sign-in."),

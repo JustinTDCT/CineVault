@@ -32,6 +32,15 @@ func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list libraries", err)
 		return
 	}
+	if v := requestViewer(r); !v.All {
+		shown := libs[:0]
+		for _, l := range libs {
+			if v.Level(l.ID) != catalog.AccessNone {
+				shown = append(shown, l)
+			}
+		}
+		libs = shown
+	}
 	writeJSON(w, http.StatusOK, libs)
 }
 
@@ -111,6 +120,7 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list titles", err)
 		return
 	}
+	titles = visibleTitles(requestViewer(r), titles)
 	// The music video overlay is for subscribers: credits are sent only while
 	// the cache is on and a token is set.
 	if s.opt.Cache == nil || !s.opt.Cache.Subscribed() {
@@ -175,6 +185,12 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 	q.ByArtist = catalog.GroupedByArtist(lib.MediaType)
 	q.Region = s.ratingRegion()
 	q.Subscribed = s.opt.Cache != nil && s.opt.Cache.Subscribed()
+	access, err := s.titleFilter(r.Context(), r)
+	if err != nil {
+		s.internalError(w, "read access", err)
+		return
+	}
+	q.Access = access
 	titles, more, err := s.opt.Libraries.BrowseTitles(r.Context(), lib.ID, q)
 	if err != nil {
 		s.internalError(w, "browse titles", err)
@@ -198,7 +214,7 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 		if q.Sort == catalog.SortTitle {
 			page.Letters = letters // the A–Z picker only means something sorted by title
 		}
-		f, err := s.opt.Libraries.LibraryFacets(r.Context(), lib.ID, q.Region, q.Subscribed)
+		f, err := s.opt.Libraries.LibraryFacets(r.Context(), lib.ID, q)
 		if err != nil {
 			s.internalError(w, "list filters", err)
 			return

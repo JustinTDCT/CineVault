@@ -66,14 +66,22 @@ type playResponse struct {
 // startPlayback decides how to play a file and, if it needs converting, opens
 // an HLS session. Body: {"version_id": 2, "caps": {"containers": [...], "video": [...], "audio": [...]}}.
 func (s *Server) startPlayback(w http.ResponseWriter, r *http.Request) {
-	pb := s.opt.Playback
-	if pb == nil {
-		writeError(w, http.StatusServiceUnavailable, "playback isn't set up on this server")
-		return
-	}
 	var req playRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil || req.VersionID <= 0 {
 		writeError(w, http.StatusBadRequest, "request body must be JSON with version_id and caps")
+		return
+	}
+	// A file the viewer may not see doesn't exist for them.
+	if ok, err := s.versionVisible(r, req.VersionID); err != nil {
+		s.internalError(w, "check file", err)
+		return
+	} else if !ok {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	pb := s.opt.Playback
+	if pb == nil {
+		writeError(w, http.StatusServiceUnavailable, "playback isn't set up on this server")
 		return
 	}
 	v, err := pb.Versions.Version(r.Context(), req.VersionID)

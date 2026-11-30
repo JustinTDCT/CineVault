@@ -29,14 +29,36 @@ func browseLetter(key string) string {
 	return `(CASE WHEN upper(left(` + key + `, 1)) COLLATE "C" BETWEEN 'A' AND 'Z' THEN upper(left(` + key + `, 1)) ELSE '#' END) COLLATE "C"`
 }
 
-// ratingExpr is a title's age rating in the region ($region): the cache's
-// list for a subscriber ($sub), else TMDb's; ” for none.
+// ratingExpr is a title's age rating in the region ($region): one set by
+// hand first, then the cache's list for a subscriber ($sub), else TMDb's;
+// ” for none.
 func ratingExpr(region, sub string) string {
 	return `COALESCE((SELECT r->>'rating' FROM jsonb_array_elements(
-		CASE WHEN ` + sub + ` AND jsonb_typeof(t.cache_extra->'content_ratings') = 'array'
+		CASE WHEN ` + sub + ` AND NOT ('content_rating' = ANY(t.locked_fields))
+		          AND jsonb_typeof(t.cache_extra->'content_ratings') = 'array'
 		          AND jsonb_array_length(t.cache_extra->'content_ratings') > 0
 		     THEN t.cache_extra->'content_ratings' ELSE COALESCE(t.content_ratings, '[]'::jsonb) END) r
 		WHERE upper(r->>'country') = ` + region + ` LIMIT 1), '')`
+}
+
+// accessWhere is the condition that leaves out what a viewer may not see:
+// hidden libraries, and with an age limit, titles rated above it or unrated
+// (unless allowed). It appends its arguments with arg; "" when nothing is
+// left out.
+func accessWhere(f catalog.TitleFilter, arg func(any) string) string {
+	var where []string
+	if len(f.Hidden) > 0 {
+		where = append(where, `NOT (t.library_id = ANY(`+arg(f.Hidden)+`::bigint[]))`)
+	}
+	if f.Limited {
+		allowed := f.Allowed
+		if allowed == nil {
+			allowed = []string{}
+		}
+		r := ratingExpr(arg(strings.ToUpper(f.Region))+"::text", arg(f.Subscribed)+"::boolean")
+		where = append(where, `(`+r+` = ANY(`+arg(allowed)+`::text[]) OR (`+r+` = '' AND `+arg(f.AllowUnrated)+`::boolean))`)
+	}
+	return strings.Join(where, " AND ")
 }
 
 // addedExpr is when a title's newest file was added (as the title list says).
@@ -80,6 +102,9 @@ func browseWhere(q catalog.BrowseQuery, args *[]any) string {
 	}
 	if q.YearTo > 0 {
 		where = append(where, `t.year <= `+arg(q.YearTo)+`::integer`)
+	}
+	if a := accessWhere(q.Access, arg); a != "" {
+		where = append(where, a)
 	}
 	return strings.Join(where, " AND ")
 }
@@ -213,9 +238,20 @@ func (d *DB) LibraryLetters(ctx context.Context, libraryID int64, q catalog.Brow
 // LibraryFacets lists what a library's titles can be filtered by: genres
 // and age ratings (in the region) by how many titles have them, and the
 // range of years. Filters don't narrow it, so a choice never disappears.
-func (d *DB) LibraryFacets(ctx context.Context, libraryID int64, region string, subscribed bool) (catalog.Facets, error) {
+func (d *DB) LibraryFacets(ctx context.Context, libraryID int64, q catalog.BrowseQuery) (catalog.Facets, error) {
 	f := catalog.Facets{Genres: []catalog.FacetCount{}, Ratings: []catalog.FacetCount{}}
-	const has = `t.library_id = $1 AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)`
+	region, subscribed := q.Region, q.Subscribed
+	// What the viewer can see ($2 and $3 are the region and subscribed in
+	// every query below; the access filter's arguments follow).
+	base := []any{libraryID, strings.ToUpper(region), subscribed}
+	has := `t.library_id = $1 AND EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id)`
+	if a := accessWhere(q.Access, func(v any) string {
+		base = append(base, v)
+		return fmt.Sprintf("$%d", len(base))
+	}); a != "" {
+		has += " AND " + a
+	}
+	has += " AND $2::text IS NOT NULL AND $3::boolean IS NOT NULL"
 	count := func(sql string, args ...any) ([]catalog.FacetCount, error) {
 		rows, err := d.Pool.Query(ctx, sql, args...)
 		if err != nil {
@@ -235,15 +271,15 @@ func (d *DB) LibraryFacets(ctx context.Context, libraryID int64, region string, 
 	var err error
 	if f.Genres, err = count(`
 		SELECT g, count(*) FROM titles t, unnest(t.genres) g WHERE `+has+` AND g <> ''
-		GROUP BY g ORDER BY count(*) DESC, g LIMIT 100`, libraryID); err != nil {
+		GROUP BY g ORDER BY count(*) DESC, g LIMIT 100`, base...); err != nil {
 		return f, err
 	}
 	if f.Ratings, err = count(`
 		SELECT r, count(*) FROM (SELECT `+ratingExpr("$2::text", "$3::boolean")+` AS r FROM titles t WHERE `+has+`) x
-		WHERE r <> '' GROUP BY r ORDER BY count(*) DESC, r`, libraryID, strings.ToUpper(region), subscribed); err != nil {
+		WHERE r <> '' GROUP BY r ORDER BY count(*) DESC, r`, base...); err != nil {
 		return f, err
 	}
 	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(min(t.year), 0), COALESCE(max(t.year), 0) FROM titles t WHERE `+has,
-		libraryID).Scan(&f.YearMin, &f.YearMax)
+		base...).Scan(&f.YearMin, &f.YearMax)
 	return f, err
 }

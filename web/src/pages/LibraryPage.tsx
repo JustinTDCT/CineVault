@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filtering, viewFromSearch, viewParams, type BrowseView } from "../browse";
 import { LibraryToolbar } from "../components/LibraryToolbar";
+import { useOptionalProfile } from "./AuthGate";
 import { api, type BrowsePage, type Facets, type Job, type Library, type ScanResult, type Title, type MatchResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
@@ -60,6 +61,9 @@ export function letterFromSearch(search: string): string {
 
 export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?: Library; libraryId: number; onLibraryChanged?: () => void }) {
   const [designing, setDesigning] = useState(false);
+  // Scanning and poster overlays are for admins.
+  const who = useOptionalProfile();
+  const admin = !who || who.profile.is_admin;
   // The page holds the titles loaded so far, from the chosen letter on, and
   // fetches the next batch when the end comes into view (as Jellyfin does),
   // so a library of thousands never loads at once.
@@ -214,7 +218,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           {total !== null ? (
             <p className="cv-sub">
               {total} {itemNoun(library?.media_type, total)}
-              {filtering(view) ? " matching the filters" : library ? <> in {library.paths.join(", ")}</> : null}
+              {filtering(view) ? " matching the filters" : library && admin ? <> in {library.paths.join(", ")}</> : null}
               {from ? (
                 <>
                   {" · "}from {from}{" "}
@@ -226,16 +230,18 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
             </p>
           ) : null}
         </div>
-        <div className="cv-actions">
-          {library ? (
-            <button className="cv-btn" onClick={() => setDesigning(true)}>
-              Poster overlays…
+        {admin ? (
+          <div className="cv-actions">
+            {library ? (
+              <button className="cv-btn" onClick={() => setDesigning(true)}>
+                Poster overlays…
+              </button>
+            ) : null}
+            <button className="cv-btn cv-btn--primary" onClick={scan} disabled={busy}>
+              {busy ? (job?.kind === "scan" ? "Scanning…" : "Matching…") : "Scan library"}
             </button>
-          ) : null}
-          <button className="cv-btn cv-btn--primary" onClick={scan} disabled={busy}>
-            {busy ? (job?.kind === "scan" ? "Scanning…" : "Matching…") : "Scan library"}
-          </button>
-        </div>
+          </div>
+        ) : null}
       </div>
       {designing && library ? <OverlayDesigner library={library} onClose={() => setDesigning(false)} onSaved={() => onLibraryChanged?.()} /> : null}
 
@@ -289,7 +295,9 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
               <p>
                 {busy
                   ? `No ${itemNoun(library?.media_type, 2)} found yet. They show up here as the scan finds them.`
-                  : `No ${itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.`}
+                  : admin
+                    ? `No ${itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.`
+                    : `No ${itemNoun(library?.media_type, 2)} here for you yet.`}
               </p>
             </div>
           ) : grouped ? (

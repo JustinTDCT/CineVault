@@ -2034,3 +2034,16 @@ img {
 .account-form label { display: grid; gap: 6px; }
 .account-form .account-form__check { display: flex; align-items: center; gap: 8px; }
 .account-form--inline { max-width: 26rem; margin-top: var(--space-4); }
+
+/* Settings → Users → Access. */
+.access-form { display: grid; gap: var(--space-4); min-width: 0; max-width: 100%; }
+.access-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.access-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.access-levels { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-md); overflow: hidden; }
+.access-level { padding: 6px 12px; cursor: pointer; color: var(--ink-3); font-size: 14px; }
+.access-level input { position: absolute; opacity: 0; pointer-events: none; }
+.access-level.is-on { background: var(--selected, var(--raised)); color: var(--ink); font-weight: 600; }
+.access-level:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.access-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3); }
+.access-pair .cv-select { width: 100%; }
+.access-pair label { display: grid; gap: 6px; }

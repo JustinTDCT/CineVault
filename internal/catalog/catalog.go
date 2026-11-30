@@ -378,6 +378,9 @@ const (
 	FieldOriginalTitle = "original_title"
 	FieldTagline       = "tagline"
 	FieldDirectors     = "directors"
+	// FieldContentRating is the age rating for the server's region, set by
+	// hand; it wins over TMDb's and the cache's.
+	FieldContentRating = "content_rating"
 	FieldBackdrop      = "backdrop"
 )
 
@@ -398,6 +401,10 @@ type TitleEdit struct {
 	OriginalTitle *string   `json:"original_title"`
 	Tagline       *string   `json:"tagline"`
 	Directors     *[]string `json:"directors"`
+	// ContentRating sets the age rating for ContentRatingRegion ("" takes
+	// it away). The region is the server's, set by the handler.
+	ContentRating       *string `json:"content_rating"`
+	ContentRatingRegion string  `json:"-"`
 }
 
 // TitleLocks is a title's lock state: the whole title, and the fields kept
@@ -485,6 +492,8 @@ type BrowseQuery struct {
 	YearTo     int
 	Region     string
 	Subscribed bool
+	// Access hides what the viewer may not see (phase 2 of accounts).
+	Access TitleFilter
 }
 
 // Facets are what a library's titles can be filtered by, with how many

@@ -94,19 +94,19 @@ func TestIntegrationHome(t *testing.T) {
 		}
 	}
 
-	recent, err := d.RecentTitles(ctx, 3)
+	recent, err := d.RecentTitles(ctx, 3, catalog.TitleFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	same("recent", names(recent), []string{"Aliens", "Toy Story", "Heat"})
 
-	cont, err := d.ContinueTitles(ctx, 7)
+	cont, err := d.ContinueTitles(ctx, 7, catalog.TitleFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	same("continue", names(cont), []string{"Alien"}) // Aliens is finished, Heat barely started
 
-	spot, err := d.SpotlightTitles(ctx, time.Now(), 5)
+	spot, err := d.SpotlightTitles(ctx, time.Now(), 5, catalog.TitleFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,11 +115,23 @@ func TestIntegrationHome(t *testing.T) {
 		t.Errorf("spotlight %v", names(spot))
 	}
 
-	counts, err := d.LibraryCounts(ctx)
+	counts, err := d.LibraryCounts(ctx, catalog.TitleFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c := counts[lib.ID]; c.Titles != 5 || c.MultiEdition != 1 {
 		t.Errorf("counts %+v", c)
+	}
+	// A file leads back to its title (for checking who may play it).
+	if id, err := d.VersionTitle(ctx, versions["Heat"]); err != nil || id != ids["Heat"] {
+		t.Errorf("version title %d %v", id, err)
+	}
+	// A hidden library leaves Home's rows and counts.
+	hidden := catalog.TitleFilter{Hidden: []int64{lib.ID}}
+	if r, _ := d.RecentTitles(ctx, 3, hidden); len(r) != 0 {
+		t.Errorf("recent with the library hidden: %v", names(r))
+	}
+	if c, _ := d.LibraryCounts(ctx, hidden); c[lib.ID].Titles != 0 {
+		t.Errorf("counts with the library hidden: %+v", c)
 	}
 }
