@@ -71,7 +71,7 @@ func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 
 // LibraryTitles returns every title in the library with its editions and versions.
 func (d *DB) LibraryTitles(ctx context.Context, libraryID int64) ([]catalog.Title, error) {
-	return d.queryTitles(ctx, sqlLibraryTitles, libraryID)
+	return d.queryTitles(ctx, sqlLibraryTitles, libraryID, catalog.Person(ctx))
 }
 
 func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalog.Title, error) {
@@ -486,7 +486,7 @@ func (d *DB) SaveChapters(ctx context.Context, path string, chapters []mediainfo
 // hasn't been played.
 func (d *DB) Progress(ctx context.Context, titleID int64) (catalog.Progress, bool, error) {
 	var p catalog.Progress
-	err := d.Pool.QueryRow(ctx, sqlGetProgress, titleID).Scan(&p.VersionID, &p.PositionSeconds, &p.Locator, &p.UpdatedAt)
+	err := d.Pool.QueryRow(ctx, sqlGetProgress, titleID, catalog.Person(ctx)).Scan(&p.VersionID, &p.PositionSeconds, &p.Locator, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, false, nil
 	}
@@ -496,9 +496,13 @@ func (d *DB) Progress(ctx context.Context, titleID int64) (catalog.Progress, boo
 // SaveProgress records where playback of a title stopped. It returns
 // catalog.ErrNotFound when the file isn't one of the title's.
 func (d *DB) SaveProgress(ctx context.Context, titleID int64, p catalog.Progress) (catalog.Progress, error) {
-	err := d.Pool.QueryRow(ctx, sqlSaveProgress, titleID, p.VersionID, p.PositionSeconds, p.Locator).Scan(&p.UpdatedAt)
+	who := catalog.Person(ctx)
+	err := d.Pool.QueryRow(ctx, sqlSaveProgress, titleID, p.VersionID, p.PositionSeconds, p.Locator, who).Scan(&p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, catalog.ErrNotFound
+	}
+	if err == nil && who != nil {
+		_, err = d.Pool.Exec(ctx, sqlRecordPlay, *who, titleID, p.VersionID)
 	}
 	return p, err
 }

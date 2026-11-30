@@ -103,7 +103,7 @@ STATUS = {
     "MUS-09": ("X", "", "Comes with mobile apps (APP-03)."),
     "MUS-10": ("N", "", "A music-only app or view."),
     # Accounts & security
-    "USR-01": ("P", "Phase 1 (29 Nov, tested on .60): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account. Phase 2 (29 Nov): libraries Hidden/View/Edit per person, age limits per region, Allow unrated items, ratings set by hand. Phase 3 (29 Nov): children (no sign-in, a grown-up's PIN to leave) and guests (own devices, hidden from the household, only what's shared, an optional last day).", "Phase 4: each person's own progress and Home layout, so guests' and children's plays stay out of others' Continue. Spec: docs/specs/accounts-and-sharing.md."),
+    "USR-01": ("D", "Phase 1 (29 Nov, tested on .60): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account. Phase 2 (29 Nov): libraries Hidden/View/Edit per person, age limits per region, Allow unrated items, ratings set by hand. Phase 3 (29 Nov): children (no sign-in, a grown-up's PIN to leave) and guests (own devices, hidden from the household, only what's shared, an optional last day). Phase 4 (29 Nov): each person's own progress, Continue and Home layout; plays recorded per person.", "Remote access, linked servers and play reports are their own rows (REM-01, spec §5, §7). Spec: docs/specs/accounts-and-sharing.md."),
     "USR-02": ("D", "Who's watching? on every device, a PIN for each profile, Switch profile in the side bar (29 Nov).", "Avatars (USR-14)."),
     "USR-03": ("N", "", "User groups."),
     "USR-04": ("N", "", "OIDC sign-in."),

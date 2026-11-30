@@ -119,7 +119,7 @@ func memberAllowed(r *http.Request) bool {
 	case http.MethodPut:
 		return strings.HasPrefix(p, "/api/me/") || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/progress"))
 	case http.MethodDelete:
-		return strings.HasPrefix(p, "/api/playback/")
+		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home"
 	}
 	return false
 }
@@ -169,7 +169,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			}
 			wh.viewer = &v
 		}
-		r = r.WithContext(context.WithValue(ctx, whoKey{}, wh))
+		ctx = context.WithValue(ctx, whoKey{}, wh)
+		if wh.profile != nil {
+			ctx = catalog.WithPerson(ctx, wh.profile.ID)
+		}
+		r = r.WithContext(ctx)
 		switch {
 		case apiPublic[r.URL.Path]:
 		case wh.deviceSum == nil:

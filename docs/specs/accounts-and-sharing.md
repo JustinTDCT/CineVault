@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 3 built (migrations 0023 to 0025) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (migrations 0023 to 0026) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 
@@ -19,6 +19,7 @@ Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 3 built (mig
 | 11 | Signing in at home? | **Every device signs in once** with email and password and stays signed in (30 days). It then **always opens on "Who's watching?"**, Netflix style: picking a profile needs that profile's PIN, so nobody can carry on as the previous person. The chosen profile lasts until the browser closes or 2 hours without use; "Switch profile" goes back to the picker. |
 | 12 | Sign-in name? | **Email and password.** |
 | 13 | Existing installs? | **The owner keeps everything:** the first account made on an existing server is the owner, with its watch progress, Home layout and settings. Making it needs the one-time setup code the server prints in its log, so nobody else on the network can claim the server first. |
+| 15 | Progress for a title on both servers? | **Each copy keeps its own place:** watching Bob's copy of a film doesn't move where my copy resumes, since the two can be different cuts or lengths. Finishing Bob's copy does mark mine watched (built with linked servers). |
 | 14 | How is it built? | **In layers, each tested on the server:** (1) owner, household members, sign-in, "Who's watching?" with PINs, every API call checked; (2) library permissions and age limits; (3) children and guests; (4) each person's own progress and Home layout. |
 
 ## 1. Goal
@@ -93,8 +94,8 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 - `library_access`: user, library, level (none, view, edit).
 - `server_links`: name, direction (I share / shared with me), key, status (invited, active, paused, removed), ceiling rating and region, download, max streams, max bitrate, expires; plus the libraries shared, each with allow unrated titles.
 - `link_viewers`: link, anonymous viewer ID, first and last seen (for resume points).
-- `plays`: title, version, source kind and ID, viewer (user or link viewer), started, seconds.
-- Progress (resume points) moves from per server to per viewer.
+- `plays` (built, 0026): title (and its name, kept if the title goes), version, user (and their name, kept if they're removed), source (household, guest; link later), started, last saved, seconds. One row per sitting: saves under 30 minutes apart, at most a minute counted per save.
+- Progress (resume points) is per person (0026); link viewers come with linked servers. Each person's own Home layout is `users.home_layout` (none: the server's default).
 
 ## 9. Build order
 
@@ -106,4 +107,4 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 ## 10. Open questions
 
-None. Decisions 7 to 14 settled the rest on 29 Nov 2026.
+None. Decisions 7 to 15 settled the rest on 29 Nov 2026.

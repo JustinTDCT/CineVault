@@ -662,3 +662,70 @@ func TestChildrenAndGuests(t *testing.T) {
 		t.Fatalf("expired guest signs in: %d %s", code, body)
 	}
 }
+
+// Phase 4: everyone but a child keeps their own Home layout, starting from
+// the server's default; requests carry the profile as their person.
+func TestOwnHomeLayout(t *testing.T) {
+	store := newMemAccounts()
+	code := "K7QM-2XRP"
+	def := catalog.HomeLayout{Rows: []catalog.HomeRow{{ID: catalog.HomeRecent, On: true}}}
+	own := map[int64]*catalog.HomeLayout{}
+	s := New(Options{
+		Libraries: &fakeLibraries{libs: []catalog.Library{{ID: 1, Name: "Movies", MediaType: "movie"}}},
+		Accounts:  &Accounts{Store: store, SetupCode: func() string { return code }, SetupDone: func() { code = "" }},
+		HomeLayout: &HomeSettings{
+			Get: func(context.Context) (catalog.HomeLayout, error) { return def, nil },
+			Set: func(_ context.Context, l catalog.HomeLayout) error { def = l; return nil },
+			GetFor: func(ctx context.Context, id int64) (*catalog.HomeLayout, error) {
+				if p := catalog.Person(ctx); p == nil || *p != id {
+					t.Errorf("layout for %d read as %v", id, p)
+				}
+				return own[id], nil
+			},
+			SetFor: func(_ context.Context, id int64, l *catalog.HomeLayout) error { own[id] = l; return nil },
+		},
+		IsDir: func(string) bool { return true },
+		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+
+	owner := newClient(t, srv)
+	owner.do("POST", "/api/auth/setup", map[string]any{"code": "K7QM-2XRP", "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"})
+	owner.do("POST", "/api/users", map[string]any{"name": "Sam", "email": "sam@example.com", "password": "a long enough password", "pin": "2468"})
+	owner.do("POST", "/api/users", map[string]any{"kind": "child", "name": "Mia"})
+
+	if code, body := owner.do("GET", "/api/me/home", nil); code != 200 || !strings.Contains(body, `"own": false`) {
+		t.Fatalf("owner's home: %d %s", code, body)
+	}
+	if code, body := owner.do("PUT", "/api/me/home", map[string]any{"rows": []map[string]any{{"id": "continue", "on": true}}}); code != 200 || !strings.Contains(body, `"own": true`) {
+		t.Fatalf("save own: %d %s", code, body)
+	}
+	if own[1] == nil || def.Rows[0].ID != catalog.HomeRecent {
+		t.Fatalf("saved to the wrong place: own %v default %v", own[1], def)
+	}
+
+	// Sam, a member, starts on the default and can save and reset his own.
+	owner.do("POST", "/api/auth/switch", nil)
+	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 2, "pin": "2468"})
+	if _, body := owner.do("GET", "/api/me/home", nil); !strings.Contains(body, `"own": false`) || !strings.Contains(body, `"recent"`) {
+		t.Fatalf("sam's home: %s", body)
+	}
+	if code, _ := owner.do("PUT", "/api/me/home", map[string]any{"rows": []map[string]any{{"id": "spotlight", "on": true}}}); code != 200 || own[2] == nil {
+		t.Fatalf("sam saves: %d", code)
+	}
+	if code, body := owner.do("DELETE", "/api/me/home", nil); code != 200 || own[2] != nil || !strings.Contains(body, `"own": false`) {
+		t.Fatalf("sam resets: %d %s", code, body)
+	}
+	if code, _ := owner.do("PUT", "/api/settings/home", map[string]any{"rows": []map[string]any{{"id": "spotlight", "on": true}}}); code != 403 {
+		t.Fatalf("member changes the default: %d", code)
+	}
+
+	// The child's Home is a grown-up's to change.
+	owner.do("POST", "/api/auth/switch", map[string]any{"pin": "2468"})
+	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 3})
+	if code, _ := owner.do("PUT", "/api/me/home", map[string]any{"rows": []map[string]any{{"id": "continue", "on": true}}}); code != 403 {
+		t.Fatalf("child saves a layout: %d", code)
+	}
+}

@@ -2050,3 +2050,5 @@ img {
 .access-pair label { display: grid; gap: 6px; }
 
 .home-empty { margin: var(--space-6) var(--space-6) 0; }
+.home-rows__reset { margin-right: auto; }
+.home-rows__default { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-4); }

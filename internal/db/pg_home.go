@@ -14,7 +14,7 @@ func (d *DB) titlesInOrder(ctx context.Context, ids []int64) ([]catalog.Title, e
 	if len(ids) == 0 {
 		return []catalog.Title{}, nil
 	}
-	titles, err := d.queryTitles(ctx, sqlTitlesByID, ids)
+	titles, err := d.queryTitles(ctx, sqlTitlesByID, ids, catalog.Person(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +65,9 @@ func filtered(f catalog.TitleFilter, args *[]any) string {
 // played first.
 func (d *DB) ContinueTitles(ctx context.Context, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
 	// More than needed, since some turn out finished.
-	args := []any{limit * 6}
+	args := []any{limit * 6, catalog.Person(ctx)}
 	ids, err := d.ids(ctx, `SELECT pp.title_id FROM playback_progress pp JOIN titles t ON t.id = pp.title_id
-		WHERE `+filtered(f, &args)+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
+		WHERE pp.user_id IS NOT DISTINCT FROM $2::bigint AND `+filtered(f, &args)+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (d *DB) RecentTitles(ctx context.Context, limit int, f catalog.TitleFilter)
 // SpotlightTitles returns the movies and shows with a backdrop that score
 // best today (catalog.SpotlightScore).
 func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int, f catalog.TitleFilter) ([]catalog.Title, error) {
-	var args []any
+	args := []any{catalog.Person(ctx)}
 	where := filtered(f, &args)
 	rows, err := d.Pool.Query(ctx, `
 		SELECT t.id,
@@ -114,7 +114,7 @@ func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int, f ca
 		                  WHERE e.title_id = t.id AND v.missing_since IS NULL), t.created_at),
 		       COALESCE(pp.position_seconds::float8 / NULLIF(pv.duration_seconds, 0)::float8 BETWEEN 0.02 AND 0.95, false)
 		FROM titles t
-		LEFT JOIN playback_progress pp ON pp.title_id = t.id
+		LEFT JOIN playback_progress pp ON pp.title_id = t.id AND pp.user_id IS NOT DISTINCT FROM $1::bigint
 		LEFT JOIN versions pv ON pv.id = pp.version_id
 		WHERE t.media_type IN ('movie', 'tv') AND `+where+`
 		  AND COALESCE(NULLIF(t.backdrop_override, ''), NULLIF(t.backdrop_path, '')) IS NOT NULL`, args...)

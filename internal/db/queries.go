@@ -128,18 +128,34 @@ const (
 		FROM chapters WHERE version_id = ANY($1) ORDER BY version_id, idx`
 
 	sqlGetProgress = `
-		SELECT version_id, position_seconds::float8, COALESCE(locator, ''), updated_at FROM playback_progress WHERE title_id = $1`
+		SELECT version_id, position_seconds::float8, COALESCE(locator, ''), updated_at FROM playback_progress
+		WHERE title_id = $1 AND user_id IS NOT DISTINCT FROM $2::bigint`
 
 	// Saved only when the file belongs to the title.
 	sqlSaveProgress = `
-		INSERT INTO playback_progress (title_id, version_id, position_seconds, locator, updated_at)
-		SELECT $1, $2, $3, NULLIF($4, ''), now()
+		INSERT INTO playback_progress (title_id, version_id, position_seconds, locator, updated_at, user_id)
+		SELECT $1, $2, $3, NULLIF($4, ''), now(), $5::bigint
 		WHERE EXISTS (SELECT 1 FROM versions v JOIN editions e ON e.id = v.edition_id
 		              WHERE v.id = $2 AND e.title_id = $1)
-		ON CONFLICT (title_id) DO UPDATE
+		ON CONFLICT ((COALESCE(user_id, 0)), title_id) DO UPDATE
 		   SET version_id = EXCLUDED.version_id, position_seconds = EXCLUDED.position_seconds,
 		       locator = EXCLUDED.locator, updated_at = now()
 		RETURNING updated_at`
+
+	// A play: the person's sitting on this title goes on when their last
+	// save was under 30 minutes ago (at most a minute counted per save,
+	// so pauses don't count), or a new one starts.
+	sqlRecordPlay = `
+		WITH cur AS (
+		    UPDATE plays SET seconds = seconds + LEAST(EXTRACT(EPOCH FROM now() - last_at), 60)::numeric,
+		                     last_at = now(), version_id = $3
+		    WHERE id = (SELECT id FROM plays WHERE user_id = $1 AND title_id = $2
+		                  AND last_at > now() - interval '30 minutes'
+		                ORDER BY last_at DESC LIMIT 1)
+		    RETURNING id)
+		INSERT INTO plays (title_id, title_name, version_id, user_id, viewer_name, source)
+		SELECT $2, t.name, $3, u.id, u.name, CASE WHEN u.kind = 'guest' THEN 'guest' ELSE 'household' END
+		FROM users u, titles t WHERE u.id = $1 AND t.id = $2 AND NOT EXISTS (SELECT 1 FROM cur)`
 
 	sqlSetGenres = `UPDATE titles SET genres = $2 WHERE id = $1 AND cardinality(genres) = 0`
 
@@ -345,7 +361,7 @@ const (
 		JOIN editions e ON e.title_id = t.id
 		JOIN edition_types et ON et.id = e.edition_type_id
 		LEFT JOIN versions v ON v.edition_id = e.id AND v.episode_id IS NULL AND v.track_id IS NULL
-		LEFT JOIN playback_progress pp ON pp.title_id = t.id
+		LEFT JOIN playback_progress pp ON pp.title_id = t.id AND pp.user_id IS NOT DISTINCT FROM $2::bigint
 		LEFT JOIN versions pv ON pv.id = pp.version_id
 		LEFT JOIN episodes pe ON pe.id = pv.episode_id
 `

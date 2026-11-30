@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -54,9 +55,16 @@ func (d *DB) CreateUser(ctx context.Context, n catalog.NewUser) (catalog.User, e
 	if n.PasswordHash != "" {
 		pw = &n.PasswordHash
 	}
+	// The owner takes the progress saved before accounts (decision 13).
 	u, err := scanUser(d.Pool.QueryRow(ctx, `
-		INSERT INTO users (kind, name, email, password_hash, pin_hash, is_admin, parent_id, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+userColumns,
+		WITH u AS (
+		    INSERT INTO users (kind, name, email, password_hash, pin_hash, is_admin, parent_id, expires_at)
+		    VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *),
+		p AS (UPDATE playback_progress SET user_id = (SELECT id FROM u)
+		      WHERE user_id IS NULL AND (SELECT kind FROM u) = 'owner'),
+		k AS (UPDATE kept_progress SET user_id = (SELECT id FROM u)
+		      WHERE user_id IS NULL AND (SELECT kind FROM u) = 'owner')
+		SELECT `+userColumns+` FROM u`,
 		n.Kind, strings.TrimSpace(n.Name), email, pw, pin, n.IsAdmin || n.Kind == catalog.UserOwner, n.ParentID, n.ExpiresAt))
 	return u, conflict(err)
 }
@@ -286,4 +294,39 @@ func (d *DB) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return a.RowsAffected() + b.RowsAffected(), nil
+}
+
+// UserHomeLayout returns a person's own Home layout, or nil when they use
+// the server's default.
+func (d *DB) UserHomeLayout(ctx context.Context, id int64) (*catalog.HomeLayout, error) {
+	var raw []byte
+	err := d.Pool.QueryRow(ctx, `SELECT home_layout FROM users WHERE id = $1`, id).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, catalog.ErrNotFound
+	}
+	if err != nil || raw == nil {
+		return nil, err
+	}
+	var l catalog.HomeLayout
+	if err := json.Unmarshal(raw, &l); err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
+// SetUserHomeLayout saves a person's own Home layout; nil goes back to the
+// server's default.
+func (d *DB) SetUserHomeLayout(ctx context.Context, id int64, l *catalog.HomeLayout) error {
+	var raw []byte
+	if l != nil {
+		var err error
+		if raw, err = json.Marshal(l); err != nil {
+			return err
+		}
+	}
+	tag, err := d.Pool.Exec(ctx, `UPDATE users SET home_layout = $2::jsonb WHERE id = $1`, id, raw)
+	if err == nil && tag.RowsAffected() == 0 {
+		return catalog.ErrNotFound
+	}
+	return err
 }

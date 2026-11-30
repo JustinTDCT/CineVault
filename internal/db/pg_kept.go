@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -46,22 +45,26 @@ const sqlKeepTitles = `
 	                        AND j.key NOT LIKE 'cache\_%' AND j.key NOT LIKE 'file\_%') END AS details,
 	           CASE WHEN $3 THEN t.poster_override END AS poster,
 	           CASE WHEN $3 THEN t.backdrop_override END AS backdrop,
-	           CASE WHEN $4 THEN NULLIF(pv.fingerprint, '') END AS pfp,
-	           p.position_seconds, p.locator, p.updated_at
+	           $4 AND EXISTS (SELECT 1 FROM playback_progress p JOIN versions pv ON pv.id = p.version_id
+	                          WHERE p.title_id = t.id AND COALESCE(pv.fingerprint, '') <> '') AS progress
 	    FROM titles t
-	    LEFT JOIN playback_progress p ON p.title_id = t.id
-	    LEFT JOIN versions pv ON pv.id = p.version_id
 	    WHERE t.library_id = $1
 	)
-	INSERT INTO kept_titles (media_type, fingerprints, details, poster_override, backdrop_override,
-	                         progress_fingerprint, progress_seconds, progress_locator, progress_updated_at, old_title_id)
-	SELECT media_type, fps, details, poster, backdrop,
-	       pfp, CASE WHEN pfp IS NOT NULL THEN position_seconds END,
-	       CASE WHEN pfp IS NOT NULL THEN locator END, CASE WHEN pfp IS NOT NULL THEN updated_at END, id
+	INSERT INTO kept_titles (media_type, fingerprints, details, poster_override, backdrop_override, old_title_id)
+	SELECT media_type, fps, details, poster, backdrop, id
 	FROM src
 	WHERE cardinality(fps) > 0
-	  AND (details IS NOT NULL OR poster IS NOT NULL OR backdrop IS NOT NULL OR pfp IS NOT NULL)
+	  AND (details IS NOT NULL OR poster IS NOT NULL OR backdrop IS NOT NULL OR progress)
 	RETURNING id`
+
+// Each person's progress on the kept titles, with the file it was on.
+const sqlKeepProgress = `
+	INSERT INTO kept_progress (kept_id, user_id, fingerprint, position_seconds, locator, updated_at)
+	SELECT k.id, p.user_id, pv.fingerprint, p.position_seconds, p.locator, p.updated_at
+	FROM kept_titles k
+	JOIN playback_progress p ON p.title_id = k.old_title_id
+	JOIN versions pv ON pv.id = p.version_id
+	WHERE k.id = ANY($1::bigint[]) AND COALESCE(pv.fingerprint, '') <> ''`
 
 // Uploads the kept overrides point at.
 const sqlKeepArt = `
@@ -106,6 +109,11 @@ func (d *DB) DeleteLibrary(ctx context.Context, id int64, keep catalog.Keep) (ca
 			return out, err
 		}
 		out.Kept = len(ids)
+		if keep.Progress && len(ids) > 0 {
+			if _, err := tx.Exec(ctx, sqlKeepProgress, ids); err != nil {
+				return out, err
+			}
+		}
 		if keep.Art && len(ids) > 0 {
 			if _, err := tx.Exec(ctx, sqlKeepArt, ids); err != nil {
 				return out, err
@@ -179,10 +187,6 @@ type keptTitle struct {
 	details          []byte
 	poster, backdrop *string
 	restored         bool
-	progressHere     bool
-	seconds          *float64
-	locator          *string
-	progressAt       *time.Time
 }
 
 // restoreKept gives a new file's title what a deleted library kept for the
@@ -200,9 +204,7 @@ func (d *DB) restoreKept(ctx context.Context, editionID int64, path, fingerprint
 
 	var k keptTitle
 	err = tx.QueryRow(ctx, `
-		SELECT k.id, e.title_id, k.details, k.poster_override, k.backdrop_override, k.restored,
-		       COALESCE(k.progress_fingerprint = $2, false), k.progress_seconds::float8,
-		       k.progress_locator, k.progress_updated_at
+		SELECT k.id, e.title_id, k.details, k.poster_override, k.backdrop_override, k.restored
 		FROM editions e
 		JOIN titles t ON t.id = e.title_id
 		JOIN kept_titles k ON k.fingerprints @> ARRAY[$2]::text[] AND k.media_type = t.media_type
@@ -210,8 +212,7 @@ func (d *DB) restoreKept(ctx context.Context, editionID int64, path, fingerprint
 		ORDER BY k.kept_at DESC, k.id DESC
 		LIMIT 1
 		FOR UPDATE OF k`, editionID, fingerprint).Scan(
-		&k.id, &k.titleID, &k.details, &k.poster, &k.backdrop, &k.restored,
-		&k.progressHere, &k.seconds, &k.locator, &k.progressAt)
+		&k.id, &k.titleID, &k.details, &k.poster, &k.backdrop, &k.restored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -230,18 +231,17 @@ func (d *DB) restoreKept(ctx context.Context, editionID int64, path, fingerprint
 			return err
 		}
 	}
-	if k.progressHere && k.seconds != nil {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO playback_progress (title_id, version_id, position_seconds, locator, updated_at)
-			SELECT $1, v.id, $3, $4, COALESCE($5, now()) FROM versions v WHERE v.path = $2
-			ON CONFLICT (title_id) DO NOTHING`, k.titleID, path, *k.seconds, k.locator, k.progressAt); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `UPDATE kept_titles SET progress_fingerprint = NULL WHERE id = $1`, k.id); err != nil {
-			return err
-		}
+	// Everyone's progress that was on this file.
+	if _, err := tx.Exec(ctx, `
+		WITH kp AS (DELETE FROM kept_progress WHERE kept_id = $3 AND fingerprint = $4 RETURNING *)
+		INSERT INTO playback_progress (title_id, version_id, position_seconds, locator, updated_at, user_id)
+		SELECT $1, v.id, kp.position_seconds, kp.locator, COALESCE(kp.updated_at, now()), kp.user_id
+		FROM kp JOIN versions v ON v.path = $2
+		ON CONFLICT ((COALESCE(user_id, 0)), title_id) DO NOTHING`, k.titleID, path, k.id, fingerprint); err != nil {
+		return err
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM kept_titles WHERE id = $1 AND restored AND progress_fingerprint IS NULL`, k.id); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM kept_titles k WHERE id = $1 AND restored
+		AND NOT EXISTS (SELECT 1 FROM kept_progress p WHERE p.kept_id = k.id)`, k.id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

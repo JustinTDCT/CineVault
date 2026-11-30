@@ -15,9 +15,11 @@ const SPOTLIGHT_MS = 9000;
  *  library, a tile per library), in the order chosen with Customize Home. Each row
  *  arrives filled and only as long as it's shown, so Home never loads whole libraries. */
 export function HomePage({ libraries }: { libraries: Library[] | null }) {
-  // Customize Home and adding libraries are for admins (accounts off: everyone).
+  // Adding libraries is for admins (accounts off: everyone); everyone but a child
+  // arranges their own Home.
   const who = useOptionalProfile();
   const admin = !who || who.profile.is_admin;
+  const canCustomize = !who || who.profile.kind !== "child";
   const [home, setHome] = useState<HomeData | null>(null);
   const [error, setError] = useState("");
   const [customizing, setCustomizing] = useState(false);
@@ -58,7 +60,7 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
           <p>Nothing to show here yet. When something is shared with you, it appears on Home and in the side bar.</p>
         </div>
       ) : null}
-      {home && admin ? (
+      {home && canCustomize ? (
         <div className="home-customize">
           <button type="button" className="cv-btn cv-btn--small" onClick={() => setCustomizing(true)}>
             Customize Home…
@@ -67,6 +69,8 @@ export function HomePage({ libraries }: { libraries: Library[] | null }) {
       ) : null}
       {customizing ? (
         <CustomizeHome
+          accounts={!!who}
+          admin={admin}
           onClose={() => setCustomizing(false)}
           onSaved={() => {
             setCustomizing(false);
@@ -171,13 +175,24 @@ function HomeRowView({
 }
 
 /** Which rows Home shows, and in what order. */
-function CustomizeHome({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function CustomizeHome({
+  accounts,
+  admin,
+  onClose,
+  onSaved,
+}: {
+  accounts: boolean;
+  admin: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [layout, setLayout] = useState<HomeLayout | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  const [asDefault, setAsDefault] = useState(false);
   useEffect(() => {
-    api.homeLayout().then(setLayout, (e: Error) => setProblem(e.message));
-  }, []);
+    (accounts ? api.myHome() : api.homeLayout()).then(setLayout, (e: Error) => setProblem(e.message));
+  }, [accounts]);
   const move = (i: number, by: number) =>
     setLayout((l) => {
       if (!l) return l;
@@ -193,7 +208,23 @@ function CustomizeHome({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     setSaving(true);
     setProblem("");
     try {
-      await api.setHomeLayout(layout);
+      if (accounts) {
+        await api.setMyHome(layout);
+        if (admin && asDefault) await api.setHomeLayout(layout);
+      } else {
+        await api.setHomeLayout(layout);
+      }
+      onSaved();
+    } catch (e) {
+      setProblem((e as Error).message);
+      setSaving(false);
+    }
+  }
+  async function backToDefault() {
+    setSaving(true);
+    setProblem("");
+    try {
+      await api.resetMyHome();
       onSaved();
     } catch (e) {
       setProblem((e as Error).message);
@@ -203,10 +234,21 @@ function CustomizeHome({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   return (
     <Dialog
       title="Customize Home"
-      subtitle="Choose which rows Home shows and their order. For now this applies to everyone on this server; with accounts, each person will have their own."
+      subtitle={
+        accounts
+          ? layout?.own
+            ? "Choose which rows your Home shows and their order. This is just for you."
+            : "Choose which rows your Home shows and their order. You're on this server's default Home; saving gives you your own."
+          : "Choose which rows Home shows and their order, for everyone on this server."
+      }
       onClose={onClose}
       footer={
         <>
+          {accounts && layout?.own ? (
+            <button type="button" className="cv-btn home-rows__reset" onClick={backToDefault} disabled={saving}>
+              Use the default
+            </button>
+          ) : null}
           <button type="button" className="cv-btn" onClick={onClose}>
             Cancel
           </button>
@@ -247,6 +289,12 @@ function CustomizeHome({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </ol>
       ) : !problem ? (
         <p className="cv-caption">Loading…</p>
+      ) : null}
+      {layout && accounts && admin ? (
+        <label className="home-rows__default">
+          <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} /> Also make this the
+          default, for everyone who hasn't arranged their own Home
+        </label>
       ) : null}
     </Dialog>
   );

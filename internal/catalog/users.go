@@ -1,6 +1,9 @@
 package catalog
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Kinds of account (accounts-and-sharing spec §2).
 const (
@@ -63,4 +66,21 @@ type Session struct {
 	ExpiresAt  time.Time
 	// DeviceSum is a profile session's device (nil for a device session).
 	DeviceSum []byte
+}
+
+type personKey struct{}
+
+// WithPerson marks ctx as made on behalf of one person, whose watch
+// progress title reads and progress saves use.
+func WithPerson(ctx context.Context, userID int64) context.Context {
+	return context.WithValue(ctx, personKey{}, userID)
+}
+
+// Person returns the person ctx is for, or nil when it's no one in
+// particular (a server without accounts, or work in the background).
+func Person(ctx context.Context) *int64 {
+	if id, ok := ctx.Value(personKey{}).(int64); ok {
+		return &id
+	}
+	return nil
 }

@@ -365,6 +365,8 @@ func run(log *slog.Logger) error {
 			Set: func(ctx context.Context, l catalog.HomeLayout) error {
 				return database.SaveSetting(ctx, settingHome, l)
 			},
+			GetFor: database.UserHomeLayout,
+			SetFor: database.SetUserHomeLayout,
 		},
 		Display: &server.DisplaySettings{
 			Get: func() server.Display { return display.Load().(server.Display) },

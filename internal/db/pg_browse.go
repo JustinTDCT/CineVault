@@ -168,7 +168,7 @@ func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, q catalog.Browse
 	if len(ids) == 0 {
 		return []catalog.Title{}, false, nil
 	}
-	titles, err := d.queryTitles(ctx, sqlTitlesByID, ids)
+	titles, err := d.queryTitles(ctx, sqlTitlesByID, ids, catalog.Person(ctx))
 	if err != nil {
 		return nil, false, err
 	}
@@ -200,7 +200,7 @@ func (d *DB) BrowseTitles(ctx context.Context, libraryID int64, q catalog.Browse
 // Title returns one title with its editions and versions, or
 // catalog.ErrNotFound.
 func (d *DB) Title(ctx context.Context, id int64) (catalog.Title, error) {
-	ts, err := d.queryTitles(ctx, sqlTitlesByID, []int64{id})
+	ts, err := d.queryTitles(ctx, sqlTitlesByID, []int64{id}, catalog.Person(ctx))
 	if err != nil {
 		return catalog.Title{}, err
 	}

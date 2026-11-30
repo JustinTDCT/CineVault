@@ -614,9 +614,11 @@ export interface HomeData {
   counts: Record<string, { titles: number; multi_edition: number }>;
 }
 
-/** GET/PUT /api/settings/home: every row, on or off, in order. */
+/** GET/PUT /api/settings/home (the server's default) and /api/me/home (your own):
+ *  every row, on or off, in order. own: you have your own layout, not the default. */
 export interface HomeLayout {
   rows: { id: string; on: boolean; label?: string }[];
+  own?: boolean;
 }
 
 /** GET/PUT /api/settings/display. */
@@ -703,6 +705,9 @@ export const api = {
   changeMyPIN: (current: string, pin: string) => request<null>("PUT", "/api/me/pin", { current, pin }),
   home: () => request<HomeData>("GET", "/api/home"),
   homeLayout: () => request<HomeLayout>("GET", "/api/settings/home"),
+  myHome: () => request<HomeLayout>("GET", "/api/me/home"),
+  setMyHome: (l: HomeLayout) => request<HomeLayout>("PUT", "/api/me/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
+  resetMyHome: () => request<HomeLayout>("DELETE", "/api/me/home"),
   setHomeLayout: (l: HomeLayout) =>
     request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),

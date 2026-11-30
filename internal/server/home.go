@@ -17,10 +17,13 @@ type HomeStore interface {
 	LibraryCounts(ctx context.Context, f catalog.TitleFilter) (map[int64]catalog.LibraryCount, error)
 }
 
-// HomeSettings keeps the Home layout. It's server-wide until accounts exist.
+// HomeSettings keeps the Home layouts: the server's default (Get, Set) and
+// each person's own (GetFor, SetFor; nil means "use the default").
 type HomeSettings struct {
-	Get func(ctx context.Context) (catalog.HomeLayout, error)
-	Set func(ctx context.Context, l catalog.HomeLayout) error
+	Get    func(ctx context.Context) (catalog.HomeLayout, error)
+	Set    func(ctx context.Context, l catalog.HomeLayout) error
+	GetFor func(ctx context.Context, userID int64) (*catalog.HomeLayout, error)
+	SetFor func(ctx context.Context, userID int64, l *catalog.HomeLayout) error
 }
 
 // HomeRowView is one row of Home as sent: its titles, and for a library's
@@ -43,6 +46,9 @@ type HomePage struct {
 // name to show.
 type HomeLayoutView struct {
 	Rows []HomeLayoutRow `json:"rows"`
+	// Own is true (GET /api/me/home) when the person has their own layout
+	// rather than the server's default.
+	Own bool `json:"own"`
 }
 
 type HomeLayoutRow struct {
@@ -50,6 +56,7 @@ type HomeLayoutRow struct {
 	Label string `json:"label"`
 }
 
+// homeLayout is the server's default layout, over every library.
 func (s *Server) homeLayout(ctx context.Context) (catalog.HomeLayout, []catalog.Library, error) {
 	libs, err := s.opt.Libraries.Libraries(ctx)
 	if err != nil {
@@ -64,13 +71,45 @@ func (s *Server) homeLayout(ctx context.Context) (catalog.HomeLayout, []catalog.
 	return catalog.ResolveHomeLayout(saved, libs), libs, nil
 }
 
+// myHomeLayout is the request's person's layout (their own, else the
+// default) over the libraries they can see; own reports which it is.
+func (s *Server) myHomeLayout(r *http.Request) (layout catalog.HomeLayout, libs []catalog.Library, own bool, err error) {
+	ctx := r.Context()
+	all, err := s.opt.Libraries.Libraries(ctx)
+	if err != nil {
+		return layout, nil, false, err
+	}
+	viewer := requestViewer(r)
+	libs = []catalog.Library{}
+	for _, l := range all {
+		if viewer.Level(l.ID) != catalog.AccessNone {
+			libs = append(libs, l)
+		}
+	}
+	var saved catalog.HomeLayout
+	if s.opt.HomeLayout != nil {
+		var mine *catalog.HomeLayout
+		if who := catalog.Person(ctx); who != nil && s.opt.HomeLayout.GetFor != nil {
+			if mine, err = s.opt.HomeLayout.GetFor(ctx, *who); err != nil {
+				return layout, nil, false, err
+			}
+		}
+		if mine != nil {
+			saved, own = *mine, true
+		} else if saved, err = s.opt.HomeLayout.Get(ctx); err != nil {
+			return layout, nil, false, err
+		}
+	}
+	return catalog.ResolveHomeLayout(saved, libs), libs, own, nil
+}
+
 func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Home == nil {
 		writeError(w, http.StatusServiceUnavailable, "Home isn't available")
 		return
 	}
 	ctx := r.Context()
-	layout, libs, err := s.homeLayout(ctx)
+	layout, libs, _, err := s.myHomeLayout(r)
 	if err != nil {
 		s.internalError(w, "home layout", err)
 		return
@@ -183,4 +222,48 @@ func (s *Server) putHomeLayout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.layoutView(catalog.ResolveHomeLayout(l, libs), libs))
+}
+
+// getMyHome is GET /api/me/home: the person's layout, theirs or the default.
+func (s *Server) getMyHome(w http.ResponseWriter, r *http.Request) {
+	layout, libs, own, err := s.myHomeLayout(r)
+	if err != nil {
+		s.internalError(w, "home layout", err)
+		return
+	}
+	v := s.layoutView(layout, libs)
+	v.Own = own
+	writeJSON(w, http.StatusOK, v)
+}
+
+// putMyHome is PUT /api/me/home: the person's own layout. DELETE goes back
+// to the server's default.
+func (s *Server) putMyHome(w http.ResponseWriter, r *http.Request) {
+	who := catalog.Person(r.Context())
+	if s.opt.HomeLayout == nil || s.opt.HomeLayout.SetFor == nil || who == nil {
+		writeError(w, http.StatusServiceUnavailable, "Your own Home needs accounts")
+		return
+	}
+	var l *catalog.HomeLayout
+	if r.Method == http.MethodPut {
+		l = &catalog.HomeLayout{}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(l); err != nil {
+			writeError(w, http.StatusBadRequest, `Send {"rows": [{"id": "continue", "on": true}, …]}`)
+			return
+		}
+		_, libs, _, err := s.myHomeLayout(r)
+		if err != nil {
+			s.internalError(w, "list libraries", err)
+			return
+		}
+		if err := catalog.CheckHomeLayout(*l, libs); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if err := s.opt.HomeLayout.SetFor(r.Context(), *who, l); err != nil {
+		s.internalError(w, "save home layout", err)
+		return
+	}
+	s.getMyHome(w, r)
 }
