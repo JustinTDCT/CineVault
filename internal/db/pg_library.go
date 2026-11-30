@@ -53,7 +53,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -64,7 +64,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}
@@ -246,6 +246,79 @@ func (d *DB) UpsertVersion(ctx context.Context, editionID int64, v scan.NewVersi
 	}
 	// A file a deleted library kept things for gets them back.
 	return d.restoreKept(ctx, editionID, v.Path, v.Fingerprint)
+}
+
+// FinishScan implements scan.Store: each file's inode, and when the
+// library's scan ended.
+func (d *DB) FinishScan(ctx context.Context, libraryID int64, inodes map[string]uint64) error {
+	paths := make([]string, 0, len(inodes))
+	nums := make([]*int64, 0, len(inodes))
+	for p, n := range inodes {
+		paths = append(paths, p)
+		if n == 0 {
+			nums = append(nums, nil)
+		} else {
+			v := int64(n) // bigint; the bits are what matter
+			nums = append(nums, &v)
+		}
+	}
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE versions v SET inode = x.inode
+			FROM unnest($1::text[], $2::bigint[]) AS x(path, inode)
+			WHERE v.path = x.path AND v.inode IS DISTINCT FROM x.inode`, paths, nums); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE libraries SET scanned_at = now() WHERE id = $1`, libraryID)
+		return err
+	})
+}
+
+// sqlSpaceFiles is each present file once per library: two paths to one
+// file (same inode and fingerprint) are one file.
+const sqlSpaceFiles = `
+	WITH f AS (
+		SELECT t.library_id, t.id AS title_id, v.size_bytes,
+		       CASE WHEN v.inode IS NOT NULL AND v.fingerprint IS NOT NULL
+		            THEN v.inode::text || ':' || v.fingerprint ELSE 'v' || v.id::text END AS k
+		FROM versions v JOIN editions e ON e.id = v.edition_id JOIN titles t ON t.id = e.title_id
+		WHERE v.missing_since IS NULL
+	), lf AS (
+		SELECT library_id, k, max(size_bytes) AS size FROM f GROUP BY library_id, k
+	)`
+
+// SpaceUsed is each library's space as of its last scan, and the total
+// with each file counted once.
+func (d *DB) SpaceUsed(ctx context.Context) (catalog.SpaceUsed, error) {
+	out := catalog.SpaceUsed{Libraries: []catalog.LibrarySpace{}}
+	rows, err := d.Pool.Query(ctx, sqlSpaceFiles+`,
+		shared AS (SELECT k FROM lf GROUP BY k HAVING count(*) > 1),
+		titles AS (SELECT library_id, count(DISTINCT title_id) AS n FROM f GROUP BY library_id),
+		sums AS (
+			SELECT library_id, count(*) AS files, sum(size) AS bytes,
+			       COALESCE(sum(size) FILTER (WHERE k IN (SELECT k FROM shared)), 0) AS shared
+			FROM lf GROUP BY library_id)
+		SELECT l.id, COALESCE(t.n, 0), COALESCE(s.files, 0), COALESCE(s.bytes, 0), COALESCE(s.shared, 0), l.scanned_at
+		FROM libraries l LEFT JOIN titles t ON t.library_id = l.id LEFT JOIN sums s ON s.library_id = l.id
+		ORDER BY l.id`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var s catalog.LibrarySpace
+		if err := rows.Scan(&s.LibraryID, &s.Titles, &s.Files, &s.Bytes, &s.SharedBytes, &s.ScannedAt); err != nil {
+			rows.Close()
+			return out, err
+		}
+		out.Libraries = append(out.Libraries, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	err = d.Pool.QueryRow(ctx, sqlSpaceFiles+`
+		SELECT count(*), COALESCE(sum(size), 0) FROM (SELECT k, max(size) AS size FROM lf GROUP BY k) one`).Scan(&out.Files, &out.Bytes)
+	return out, err
 }
 
 // SetMissing implements scan.Store.

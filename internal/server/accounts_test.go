@@ -493,6 +493,7 @@ func TestMemberAllowed(t *testing.T) {
 		"POST /api/libraries/1/scan":      false,
 		"PUT /api/settings/home":          false,
 		"DELETE /api/libraries/1":         false,
+		"GET /api/libraries/usage":        false,
 		"PUT /api/libraries/1/overlays":   false,
 		"POST /api/titles/5/art/upload":   false,
 		"PUT /api/titles/5/episode-order": false,

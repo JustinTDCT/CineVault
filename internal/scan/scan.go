@@ -87,6 +87,10 @@ type Store interface {
 	UpsertVersion(ctx context.Context, editionID int64, v NewVersion) error
 	// SetMissing marks files as missing (offline) or present again.
 	SetMissing(ctx context.Context, ids []int64, missing bool) error
+	// FinishScan records a whole scan of the library: when it ended, and
+	// the inode of each file it found (path → inode; 0 where the system
+	// doesn't say), so space used counts a file reached by two paths once.
+	FinishScan(ctx context.Context, libraryID int64, inodes map[string]uint64) error
 }
 
 // FileError is a file the scan skipped, with the reason.
@@ -177,6 +181,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 	type found struct {
 		root, path string
 		size       int64
+		inode      uint64
 	}
 	var files []found
 	for _, root := range lib.Paths {
@@ -206,7 +211,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 				res.Errors = append(res.Errors, FileError{Path: path, Error: describe(err)})
 				return nil
 			}
-			files = append(files, found{root: root, path: path, size: info.Size()})
+			files = append(files, found{root: root, path: path, size: info.Size(), inode: inodeOf(info)})
 			if len(files)%25 == 0 {
 				progress.Report(ctx, "Finding files", len(files), 0)
 			}
@@ -234,6 +239,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		add = s.addComicFile
 	}
 	seen := map[string]bool{}
+	inodes := make(map[string]uint64, len(files))
 	var unchanged []int64
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {
@@ -241,6 +247,7 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		}
 		progress.Report(ctx, "Reading files", i, len(files))
 		seen[f.path] = true
+		inodes[f.path] = f.inode
 		res.FilesSeen++
 		k, existed := known[f.path]
 		if existed && k.Size == f.size && k.ReadVersion >= s.readVersion {
@@ -275,6 +282,9 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 	}
 	if err := s.Store.SetMissing(ctx, unchanged, false); err != nil {
 		return res, fmt.Errorf("mark files present: %w", err)
+	}
+	if err := s.Store.FinishScan(ctx, lib.ID, inodes); err != nil {
+		return res, fmt.Errorf("record the scan: %w", err)
 	}
 	return res, nil
 }

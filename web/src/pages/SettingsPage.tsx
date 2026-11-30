@@ -18,6 +18,8 @@ import { Row, Switch } from "../components/SettingRow";
 import { LibraryEditor } from "../components/LibraryEditor";
 import type { AnalysisSettings } from "../api";
 import { TASK_TEXT, fingerprintCounts, overrideNote, taskLabel } from "../analysis";
+import type { SpaceUsed } from "../api";
+import { overlaps, sharedNote, spaceLine, totalLine } from "../space";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
@@ -524,6 +526,12 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [analysisTasks, setAnalysisTasks] = useState<AnalysisSettings["tasks"]>([]);
   const [editing, setEditing] = useState<Library | null>(null);
+  const [space, setSpace] = useState<SpaceUsed | null>(null);
+  // Space used changes when a scan or match ends.
+  const running = jobs.filter(isActive).length;
+  useEffect(() => {
+    api.spaceUsed().then(setSpace, () => setSpace(null));
+  }, [running, libraries]);
   useEffect(() => {
     api.analysis().then((a) => setAnalysisTasks(a.tasks), () => setAnalysisTasks([]));
   }, []);
@@ -536,6 +544,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   }, []);
   useEffect(loadKept, [loadKept]);
   if (!libraries) return <p className="cv-caption">Loading…</p>;
+  const shared = overlaps(libraries);
 
   async function forget() {
     try {
@@ -581,6 +590,8 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         const res = results[lib.id] ?? lastResult(lib);
         const job = jobFor(jobs, lib.id);
         const busy = !!job && isActive(job);
+        const used = space?.libraries.find((x) => x.library_id === lib.id);
+        const clash = shared.get(lib.id);
         return (
           <Row
             key={lib.id}
@@ -592,6 +603,14 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
             note={
               <>
                 {kind?.label ?? itemNoun(lib.media_type, 2)} · {lib.paths.length === 1 ? lib.paths[0] : `${lib.paths.length} folders: ${lib.paths.join(", ")}`}
+                {used ? <span className="settings-space">{spaceLine(lib, used)}</span> : null}
+                {sharedNote(used) ? <span className="settings-space">{sharedNote(used)}</span> : null}
+                {clash ? (
+                  <span className="settings-result is-problem">
+                    Shares folders with {clash.join(", ")}. A file can only be in one library, so each scan moves shared files to whichever
+                    library scanned last. Take the folder away from one of them in Settings….
+                  </span>
+                ) : null}
                 {busy && job ? <JobProgress job={job} compact /> : res ? <span className={`settings-result${res.problem ? " is-problem" : ""}`}>{res.text}</span> : null}
               </>
             }
@@ -608,6 +627,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
           </Row>
         );
       })}
+      {totalLine(space, libraries.length) ? <p className="cv-caption settings-blurb">{totalLine(space, libraries.length)}</p> : null}
       {editing ? (
         <LibraryEditor
           library={editing}

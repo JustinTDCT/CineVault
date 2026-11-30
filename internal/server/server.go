@@ -145,6 +145,9 @@ type LibraryStore interface {
 	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
 	// SetUnratedMinAge sets what a library's unrated titles count as.
 	SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error)
+	// SpaceUsed is each library's space as of its last scan, and the
+	// total with each file once.
+	SpaceUsed(ctx context.Context) (catalog.SpaceUsed, error)
 	// SetLibraryFolders renames a library and sets its folders
 	// (catalog.ErrConflict: the name is taken).
 	SetLibraryFolders(ctx context.Context, libraryID int64, name string, paths []string) (catalog.Library, error)
@@ -203,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/edition-types", s.editionTypes)
 	mux.HandleFunc("GET /api/libraries", s.listLibraries)
+	mux.HandleFunc("GET /api/libraries/usage", s.spaceUsed)
 	mux.HandleFunc("POST /api/libraries", s.createLibrary)
 	mux.HandleFunc("PATCH /api/libraries/{id}", s.updateLibrary)
 	mux.HandleFunc("DELETE /api/libraries/{id}", s.deleteLibrary)

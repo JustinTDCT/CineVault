@@ -539,6 +539,16 @@ func (f *fakeLibraries) SetUnratedMinAge(_ context.Context, id int64, age *int) 
 	return catalog.Library{}, catalog.ErrNotFound
 }
 
+func (f *fakeLibraries) SpaceUsed(context.Context) (catalog.SpaceUsed, error) {
+	out := catalog.SpaceUsed{Libraries: []catalog.LibrarySpace{}}
+	for _, l := range f.libs {
+		out.Libraries = append(out.Libraries, catalog.LibrarySpace{LibraryID: l.ID, Titles: 1, Files: 2, Bytes: 3000})
+		out.Files += 2
+		out.Bytes += 3000
+	}
+	return out, nil
+}
+
 func (f *fakeLibraries) SetLibraryFolders(_ context.Context, id int64, name string, paths []string) (catalog.Library, error) {
 	for _, l := range f.libs {
 		if l.ID != id && l.Name == name {
@@ -730,5 +740,13 @@ func TestRateTitlesAndUnratedSetting(t *testing.T) {
 	}
 	if code, _ := send("PATCH", "/api/libraries/1", `{"unrated_min_age": 30}`); code != 400 {
 		t.Errorf("age 30: %d", code)
+	}
+}
+
+func TestSpaceUsed(t *testing.T) {
+	s, _ := libServer(nil)
+	send(t, s, "POST", "/api/libraries", `{"name":"Movies","media_type":"movie","paths":["/home/jdube/movies"]}`)
+	if code, body := send(t, s, "GET", "/api/libraries/usage", ""); code != 200 || !strings.Contains(body, `"bytes": 3000`) || !strings.Contains(body, `"library_id": 1`) {
+		t.Fatalf("usage: %d %s", code, body)
 	}
 }

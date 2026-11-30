@@ -21,6 +21,26 @@ export interface Library {
   unrated_min_age?: number | null;
   /** Analysis tasks it turns on or off itself; the rest follow the server. */
   analysis?: Record<string, boolean>;
+  /** When its last whole scan ended. */
+  scanned_at?: string;
+}
+
+/** A library's space as of its last scan (GET /api/libraries/usage). */
+export interface LibrarySpace {
+  library_id: number;
+  titles: number;
+  files: number;
+  bytes: number;
+  /** Bytes of files another library has too, by another path. */
+  shared_bytes: number;
+  scanned_at?: string;
+}
+
+export interface SpaceUsed {
+  libraries: LibrarySpace[];
+  /** Every library, each file once. */
+  files: number;
+  bytes: number;
 }
 
 /** One task on Settings → Analysis. */
@@ -754,6 +774,7 @@ export const api = {
   resetMyHome: () => request<HomeLayout>("DELETE", "/api/me/home"),
   setHomeLayout: (l: HomeLayout) =>
     request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
+  spaceUsed: () => request<SpaceUsed>("GET", "/api/libraries/usage"),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),

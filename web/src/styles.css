@@ -2093,3 +2093,6 @@ img {
 /* Several folders on Add a library. */
 .folder-field + .folder-field { margin-top: 8px; }
 .form .setup-add-folder { justify-self: start; align-self: flex-start; margin-top: 8px; }
+
+/* Space used, on each library's line. */
+.settings-space { display: block; margin-top: 2px; }

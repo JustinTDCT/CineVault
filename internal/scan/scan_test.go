@@ -35,6 +35,8 @@ type fakeStore struct {
 	books    []string
 	chapters map[string]int
 	epNames  map[int64]string
+	finished int               // FinishScan calls
+	inodes   map[string]uint64 // the last FinishScan's
 }
 
 func newFakeStore() *fakeStore {
@@ -142,6 +144,12 @@ func (f *fakeStore) UpsertVersion(_ context.Context, editionID int64, v NewVersi
 	return nil
 }
 
+func (f *fakeStore) FinishScan(_ context.Context, _ int64, inodes map[string]uint64) error {
+	f.finished++
+	f.inodes = inodes
+	return nil
+}
+
 func (f *fakeStore) SetMissing(_ context.Context, ids []int64, missing bool) error {
 	for _, id := range ids {
 		for _, v := range f.versions {
@@ -228,6 +236,11 @@ func TestScanAlienLibrary(t *testing.T) {
 	}
 	if res.FilesSeen != 2 || res.Added != 2 || len(res.Errors) != 0 {
 		t.Fatalf("first scan: %+v", res)
+	}
+	// The scan is recorded with each file's inode; a hard link to a file
+	// has the same one (space used counts it once).
+	if store.finished != 1 || len(store.inodes) != 2 || store.inodes[dc] == 0 || store.inodes[dc] == store.inodes[remastered] {
+		t.Errorf("finish: %d %v", store.finished, store.inodes)
 	}
 	if got := store.summary(); len(got) != 1 || got[0] != "alien|1979: directors_cut,remastered" {
 		t.Errorf("grouping = %v, want one title with two editions", got)

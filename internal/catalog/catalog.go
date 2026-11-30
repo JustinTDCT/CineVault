@@ -77,6 +77,29 @@ type Library struct {
 	// Analysis is which analysis tasks it turns on or off itself; the rest
 	// follow the server (Settings → Analysis).
 	Analysis analysis.Overrides `json:"analysis"`
+	// ScannedAt is when its last whole scan ended; nil before the first.
+	ScannedAt *time.Time `json:"scanned_at,omitempty"`
+}
+
+// LibrarySpace is the space a library's files use, as of its last scan
+// (GET /api/libraries/usage). Missing files aren't counted.
+type LibrarySpace struct {
+	LibraryID int64 `json:"library_id"`
+	// Titles with at least one file present: movies, shows, albums, books.
+	Titles int   `json:"titles"`
+	Files  int   `json:"files"`
+	Bytes  int64 `json:"bytes"`
+	// SharedBytes is how much of Bytes is files another library has too
+	// (the same file by another path), so it's counted once in the total.
+	SharedBytes int64      `json:"shared_bytes"`
+	ScannedAt   *time.Time `json:"scanned_at,omitempty"`
+}
+
+// SpaceUsed is every library's space, and the total with each file once.
+type SpaceUsed struct {
+	Libraries []LibrarySpace `json:"libraries"`
+	Files     int            `json:"files"`
+	Bytes     int64          `json:"bytes"`
 }
 
 // Title is one work (a movie, show, album...) with its editions.

@@ -44,6 +44,18 @@ func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, libs)
 }
 
+// spaceUsed is GET /api/libraries/usage (admins): each library's titles,
+// files and bytes as of its last scan, and the total with each file
+// counted once.
+func (s *Server) spaceUsed(w http.ResponseWriter, r *http.Request) {
+	u, err := s.opt.Libraries.SpaceUsed(r.Context())
+	if err != nil {
+		s.internalError(w, "space used", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
 // createLibrary adds a library. Body: {"name", "media_type", "paths": [...]}.
 func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 	var req createLibraryRequest
