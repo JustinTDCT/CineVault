@@ -147,27 +147,10 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
-	for id, v := range body.Analysis {
-		if v == nil {
-			if _, ok := analysis.Find(id); ok {
-				continue // following the server is always allowed
-			}
-		}
-		if msg := analysisTaskProblem(id, lib.MediaType); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-	}
-	if d := body.RetryNotFoundDays; d != nil && (*d < 0 || *d > 365) {
-		writeError(w, http.StatusBadRequest, "retry_not_found_days must be 0 (never) to 365")
+	unrated, msg := libraryExtrasProblem(lib.MediaType, body.RetryNotFoundDays, body.UnratedMinAge, body.Analysis)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
-	}
-	var unrated *int
-	if body.UnratedMinAge != nil && string(body.UnratedMinAge) != "null" {
-		if err := json.Unmarshal(body.UnratedMinAge, &unrated); err != nil || *unrated < 0 || *unrated > 21 {
-			writeError(w, http.StatusBadRequest, "unrated_min_age is null (hidden from accounts with an age limit) or an age from 0 to 21")
-			return
-		}
 	}
 	name, paths := lib.Name, lib.Paths
 	if body.Name != nil {
@@ -225,6 +208,33 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// libraryExtrasProblem checks the settings a library is made or changed
+// with: how often titles not found are looked up again, what unrated
+// titles count as (returned), and analysis tasks it chooses itself. It
+// says what's wrong, or "".
+func libraryExtrasProblem(mediaType string, retryDays *int, unratedRaw json.RawMessage, tasks map[string]*bool) (*int, string) {
+	for id, v := range tasks {
+		if v == nil {
+			if _, ok := analysis.Find(id); ok {
+				continue // following the server is always allowed
+			}
+		}
+		if msg := analysisTaskProblem(id, mediaType); msg != "" {
+			return nil, msg
+		}
+	}
+	if d := retryDays; d != nil && (*d < 0 || *d > 365) {
+		return nil, "retry_not_found_days must be 0 (never) to 365"
+	}
+	var unrated *int
+	if unratedRaw != nil && string(unratedRaw) != "null" {
+		if err := json.Unmarshal(unratedRaw, &unrated); err != nil || *unrated < 0 || *unrated > 21 {
+			return nil, "unrated_min_age is null (hidden from accounts with an age limit) or an age from 0 to 21"
+		}
+	}
+	return unrated, ""
 }
 
 // rateTitles is POST /api/libraries/{id}/rate?<browse filters>

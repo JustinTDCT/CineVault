@@ -750,3 +750,29 @@ func TestSpaceUsed(t *testing.T) {
 		t.Fatalf("usage: %d %s", code, body)
 	}
 }
+
+// A library is set up with its settings before its first scan.
+func TestCreateLibraryWithSettings(t *testing.T) {
+	s, store := libServer(nil)
+	code, body := send(t, s, "POST", "/api/libraries", `{"name": "Music", "media_type": "music", "paths": ["/home/jdube/music"],
+		"prefer_local_metadata": true, "retry_not_found_days": 30, "unrated_min_age": 13, "analysis": {"fingerprint": false, "loudness": null}}`)
+	if code != http.StatusCreated {
+		t.Fatalf("%d %s", code, body)
+	}
+	l := store.libs[0]
+	if !l.PreferLocalMetadata || l.RetryNotFoundDays != 30 || l.UnratedMinAge == nil || *l.UnratedMinAge != 13 || len(l.Analysis) != 1 || l.Analysis["fingerprint"] {
+		t.Errorf("stored %+v", l)
+	}
+	for req, want := range map[string]string{
+		`{"name": "A", "media_type": "movie", "paths": ["/home/jdube/a"], "analysis": {"fingerprint": false}}`: "isn't for movie",
+		`{"name": "B", "media_type": "music", "paths": ["/home/jdube/b"], "retry_not_found_days": 999}`:        "retry_not_found_days",
+		`{"name": "C", "media_type": "music", "paths": ["/home/jdube/c"], "unrated_min_age": 40}`:              "unrated_min_age",
+	} {
+		if code, body := send(t, s, "POST", "/api/libraries", req); code != 400 || !strings.Contains(body, want) {
+			t.Errorf("%s: %d %s", req, code, body)
+		}
+	}
+	if len(store.libs) != 1 {
+		t.Errorf("a refused library was made: %d", len(store.libs))
+	}
+}

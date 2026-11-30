@@ -732,8 +732,12 @@ export type ArtKind = "poster" | "background";
 
 export const api = {
   libraries: () => request<Library[]>("GET", "/api/libraries"),
-  createLibrary: (name: string, mediaType: MediaType, paths: string[]) =>
-    request<Library>("POST", "/api/libraries", { name, media_type: mediaType, paths }),
+  createLibrary: (
+    name: string,
+    mediaType: MediaType,
+    paths: string[],
+    more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean> } = {},
+  ) => request<Library>("POST", "/api/libraries", { name, media_type: mediaType, paths, ...more }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
   /** A page of a library from a letter on ("" for the start). */
   browse: (libraryId: number, view: BrowseView, offset: number, limit: number) => {

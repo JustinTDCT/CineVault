@@ -24,6 +24,11 @@ type createLibraryRequest struct {
 	MediaType           string   `json:"media_type"`
 	Paths               []string `json:"paths"`
 	PreferLocalMetadata bool     `json:"prefer_local_metadata"`
+	// The rest are as PATCH /api/libraries/{id} takes them, so a new
+	// library is set up before its first scan.
+	RetryNotFoundDays *int             `json:"retry_not_found_days"`
+	UnratedMinAge     json.RawMessage  `json:"unrated_min_age"`
+	Analysis          map[string]*bool `json:"analysis"`
 }
 
 func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +91,11 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	unrated, msg := libraryExtrasProblem(req.MediaType, req.RetryNotFoundDays, req.UnratedMinAge, req.Analysis)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 
 	lib, err := s.opt.Libraries.CreateLibrary(r.Context(), catalog.Library{Name: req.Name, MediaType: req.MediaType, Paths: paths, PreferLocalMetadata: req.PreferLocalMetadata})
 	if errors.Is(err, catalog.ErrConflict) {
@@ -95,6 +105,31 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.internalError(w, "create library", err)
 		return
+	}
+	// Following the server needs nothing saved.
+	own := map[string]*bool{}
+	for id, v := range req.Analysis {
+		if v != nil {
+			own[id] = v
+		}
+	}
+	if req.RetryNotFoundDays != nil {
+		if lib, err = s.opt.Libraries.SetRetryNotFoundDays(r.Context(), lib.ID, *req.RetryNotFoundDays); err != nil {
+			s.internalError(w, "set up the library", err)
+			return
+		}
+	}
+	if req.UnratedMinAge != nil {
+		if lib, err = s.opt.Libraries.SetUnratedMinAge(r.Context(), lib.ID, unrated); err != nil {
+			s.internalError(w, "set up the library", err)
+			return
+		}
+	}
+	if len(own) > 0 {
+		if lib, err = s.opt.Libraries.SetLibraryAnalysis(r.Context(), lib.ID, own); err != nil {
+			s.internalError(w, "set up the library", err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusCreated, lib)
 }

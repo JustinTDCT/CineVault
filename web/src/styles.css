@@ -1325,8 +1325,9 @@ img {
 }
 
 .setup {
-  max-width: 640px;
+  max-width: 860px;
 }
+.setup-actions { margin-top: 20px; }
 
 .setup-share {
   margin-top: 1.5rem;
@@ -2090,9 +2091,10 @@ img {
   font-size: 0.65rem; font-weight: 800; vertical-align: 0.1em;
 }
 
-/* Several folders on Add a library. */
-.folder-field + .folder-field { margin-top: 8px; }
-.form .setup-add-folder { justify-self: start; align-self: flex-start; margin-top: 8px; }
+/* Adding a folder by path or by browsing, in a library's fields. */
+.library-editor__add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.library-editor__add .cv-input { flex: 1; min-width: 0; width: auto; }
+.library-editor__empty { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; }
 
 /* Space used, on each library's line. */
 .settings-space { display: block; margin-top: 2px; }

@@ -17,7 +17,7 @@ const tasks: AnalysisTask[] = [
   { id: "fingerprint", media_types: ["music"], default: true, built: true, on: true },
   { id: "loudness", media_types: ["music"], default: true, built: false, on: true },
 ];
-const same = { name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false } };
+const same = { kind: "music" as const, name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false } };
 
 describe("library popup", () => {
   it("sends nothing when nothing changed", () => {

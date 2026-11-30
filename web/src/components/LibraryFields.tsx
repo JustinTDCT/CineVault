@@ -1,0 +1,258 @@
+import { useState } from "react";
+import type { AnalysisTask, Library, MediaType } from "../api";
+import { TASK_TEXT, taskLabel, tasksFor } from "../analysis";
+import { matchSource } from "../format";
+import { KINDS } from "../kinds";
+import { RETRY_CHOICES } from "../retry";
+import { AGE_BANDS } from "./RateTitles";
+import { Icon } from "./Icon";
+import { Row, Switch } from "./SettingRow";
+
+/** What Add a library and a library's settings popup edit. */
+export interface LibraryForm {
+  kind: MediaType;
+  name: string;
+  paths: string[];
+  preferLocal: boolean;
+  retry: number;
+  unrated: number | null;
+  /** Tasks it chooses itself; the rest follow the server. */
+  analysis: Record<string, boolean>;
+}
+
+export function formFor(lib: Library): LibraryForm {
+  return {
+    kind: lib.media_type,
+    name: lib.name,
+    paths: lib.paths,
+    preferLocal: lib.prefer_local_metadata,
+    retry: lib.retry_not_found_days ?? 7,
+    unrated: lib.unrated_min_age ?? null,
+    analysis: { ...(lib.analysis ?? {}) },
+  };
+}
+
+export function newForm(kind: MediaType = "movie"): LibraryForm {
+  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {} };
+}
+
+/** The name a new library gets when none is typed: the kind's. */
+export function defaultName(kind: MediaType): string {
+  return KINDS.find((k) => k.type === kind)?.name ?? "";
+}
+
+/** A typed folder, as it'd be added: trailing slashes off. "" when it
+ *  isn't a full path. */
+export function cleanFolder(typed: string): string {
+  const p = typed.trim().replace(/\/+$/, "");
+  if (typed.trim() === "/") return "/";
+  return p.startsWith("/") ? p : "";
+}
+
+/** A library's fields, for Add a library (no existing) and the settings
+ *  popup (existing): kind (new only), name, folders, how titles are looked
+ *  up and rated, and analysis. */
+export function LibraryFields({
+  form,
+  onChange,
+  tasks,
+  existing,
+  onBrowse,
+}: {
+  form: LibraryForm;
+  onChange: (f: LibraryForm) => void;
+  tasks: AnalysisTask[];
+  existing?: Library;
+  /** Open the folder picker; it calls back with the folder chosen. */
+  onBrowse: (start: string | undefined) => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const set = (patch: Partial<LibraryForm>) => onChange({ ...form, ...patch });
+  const kind = KINDS.find((k) => k.type === form.kind) ?? KINDS[0];
+  const source = matchSource(form.kind);
+  const shownTasks = tasksFor(tasks, form.kind);
+  const removed = existing ? existing.paths.filter((p) => !form.paths.includes(p)) : [];
+  const foldersChanged = !!existing && form.paths.join("\n") !== existing.paths.join("\n");
+  const typedFolder = cleanFolder(typed);
+
+  function addTyped() {
+    if (!typedFolder) return;
+    if (!form.paths.includes(typedFolder)) set({ paths: [...form.paths, typedFolder] });
+    setTyped("");
+  }
+
+  return (
+    <>
+      {existing ? null : (
+        <Row label="What's in it" note="Decides how files are read and where details come from. It can't be changed later.">
+          <select className="cv-select" aria-label="What's in the library" value={form.kind} onChange={(e) => set({ kind: e.target.value as MediaType })}>
+            {KINDS.map((k) => (
+              <option key={k.type} value={k.type}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
+      <Row label="Name" note={existing ? undefined : `Left empty, it's called ${defaultName(form.kind)}.`}>
+        <input
+          className="cv-input"
+          aria-label="Library name"
+          value={form.name}
+          placeholder={existing ? undefined : defaultName(form.kind)}
+          onChange={(e) => set({ name: e.target.value })}
+          maxLength={80}
+        />
+      </Row>
+      <div className="cv-setting library-editor__folders">
+        <div className="cv-setting__text">
+          <div className="cv-setting__label">Folders</div>
+          <div className="cv-setting__note">
+            Everything in these folders on the server is in this library, on as many drives or shares as you like. A folder can't be in two libraries.
+            {existing ? null : (
+              <>
+                {" "}
+                Files named like <code>{kind.naming}</code> work best.
+              </>
+            )}
+            {foldersChanged ? " Saving scans the library." : null}
+            {removed.length ? (
+              <span className="settings-result">
+                Titles only in {removed.length === 1 ? "the folder" : "the folders"} you take away show as missing after the scan. They keep their
+                details and progress, in case the files come back.
+              </span>
+            ) : null}
+          </div>
+          {form.paths.length ? (
+            <ul className="library-editor__paths">
+              {form.paths.map((p) => (
+                <li key={p}>
+                  <Icon name="folders" />
+                  <code title={p}>{p}</code>
+                  <button
+                    type="button"
+                    className="cv-btn cv-btn--small"
+                    onClick={() => set({ paths: form.paths.filter((q) => q !== p) })}
+                    disabled={!!existing && form.paths.length === 1}
+                    title={existing && form.paths.length === 1 ? "A library needs at least one folder" : undefined}
+                    aria-label={`Take away ${p}`}
+                  >
+                    Take away
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="library-editor__empty">No folders yet. Browse to one, or type its full path.</p>
+          )}
+          <div className="library-editor__add">
+            <input
+              className="cv-input"
+              aria-label="Folder to add"
+              placeholder={form.paths.length ? "/media/more" : kind.folder}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTyped();
+                }
+              }}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="button" className="cv-btn cv-btn--small" onClick={addTyped} disabled={!typedFolder}>
+              <Icon name="plus" /> Add
+            </button>
+            <button type="button" className="cv-btn cv-btn--small" onClick={() => onBrowse(typedFolder || form.paths[form.paths.length - 1])}>
+              <Icon name="folders" /> Browse…
+            </button>
+          </div>
+        </div>
+      </div>
+      <Row
+        label="Prefer what the files say"
+        note={
+          form.preferLocal
+            ? `Tags, embedded details and file names win${source ? `; ${source} only fills in what's missing` : ""}.`
+            : `${source || "Looked-up details"} win${source ? "s" : ""} over the files. Fields you edit by hand are always kept.`
+        }
+      >
+        <Switch on={form.preferLocal} label="Prefer what the files say" onChange={(v) => set({ preferLocal: v })} />
+      </Row>
+      {source ? (
+        <Row label="Look up titles not found again" note={`${source} adds titles all the time, so titles it didn't have are looked up again on this schedule.`}>
+          <select className="cv-select" aria-label="How often titles not found are looked up again" value={form.retry} onChange={(e) => set({ retry: Number(e.target.value) })}>
+            {RETRY_CHOICES.map(([days, label]) => (
+              <option key={days} value={days}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      ) : null}
+      <Row
+        label="Titles with no rating count as"
+        note={`For accounts with an age limit. Titles rated by hand, by their files or by a source keep their own rating; this is for the rest. "Hidden" keeps them from anyone with a limit until they're rated.`}
+      >
+        <select
+          className="cv-select"
+          aria-label="What titles with no rating count as"
+          value={String(form.unrated ?? "")}
+          onChange={(e) => set({ unrated: e.target.value === "" ? null : Number(e.target.value) })}
+        >
+          <option value="">Hidden</option>
+          {AGE_BANDS.map((b) => (
+            <option key={b.age} value={b.age}>
+              {b.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      {shownTasks.length ? (
+        <>
+          <h3 className="library-editor__heading">Analysis</h3>
+          <p className="cv-caption library-editor__lead">Each task follows the server's setting (Settings → Analysis) unless this library chooses for itself.</p>
+          {shownTasks.map((t) => (
+            <Row
+              key={t.id}
+              label={
+                <>
+                  {taskLabel(t.id)} {t.built ? null : <span className="cv-chip cv-chip--info">Coming later</span>}
+                </>
+              }
+              note={TASK_TEXT[t.id]?.off ?? TASK_TEXT[t.id]?.note}
+            >
+              <select
+                className="cv-select"
+                aria-label={taskLabel(t.id)}
+                value={form.analysis[t.id] === undefined ? "" : form.analysis[t.id] ? "on" : "off"}
+                disabled={!t.built}
+                onChange={(e) => {
+                  const next = { ...form.analysis };
+                  if (e.target.value === "") delete next[t.id];
+                  else next[t.id] = e.target.value === "on";
+                  set({ analysis: next });
+                }}
+              >
+                <option value="">Server setting ({t.on ? "on" : "off"})</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+            </Row>
+          ))}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** The analysis choices a library of this kind keeps: built tasks for its
+ *  kind only. */
+export function ownTasks(form: LibraryForm, tasks: AnalysisTask[]): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const t of tasksFor(tasks, form.kind).filter((t) => t.built)) {
+    if (form.analysis[t.id] !== undefined) out[t.id] = form.analysis[t.id];
+  }
+  return out;
+}
