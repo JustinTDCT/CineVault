@@ -5,6 +5,7 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
 	"time"
 )
@@ -72,6 +73,9 @@ type Library struct {
 	// UnratedMinAge is what its titles with no rating count as (0 all
 	// ages, 13 for 13+); nil: hidden from accounts with an age limit.
 	UnratedMinAge *int `json:"unrated_min_age"`
+	// Analysis is which analysis tasks it turns on or off itself; the rest
+	// follow the server (Settings → Analysis).
+	Analysis analysis.Overrides `json:"analysis"`
 }
 
 // Title is one work (a movie, show, album...) with its editions.

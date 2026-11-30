@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,7 @@ func (d *DB) CreateLibrary(ctx context.Context, lib catalog.Library) (catalog.Li
 	defer tx.Rollback(ctx)
 	err = tx.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata).
 		Scan(&lib.ID, &lib.CreatedAt, &lib.RetryNotFoundDays)
+	lib.Analysis = analysis.Overrides{}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
 		return lib, catalog.ErrConflict
@@ -51,7 +53,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -62,7 +64,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}

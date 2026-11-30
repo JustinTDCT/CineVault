@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"io"
 	"net/http"
 	"strconv"
@@ -133,11 +134,25 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		// UnratedMinAge: null hides unrated titles from accounts with an
 		// age limit; 0 to 21 counts them as that age.
 		UnratedMinAge json.RawMessage `json:"unrated_min_age"`
+		// Analysis turns tasks on or off for this library; null follows
+		// the server (Settings → Analysis).
+		Analysis map[string]*bool `json:"analysis"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil) {
-		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365} or {\"unrated_min_age\": null|0-21}")
+		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0) {
+		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
+	}
+	for id, v := range body.Analysis {
+		if v == nil {
+			if _, ok := analysis.Find(id); ok {
+				continue // following the server is always allowed
+			}
+		}
+		if msg := analysisTaskProblem(id, lib.MediaType); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
 	if d := body.RetryNotFoundDays; d != nil && (*d < 0 || *d > 365) {
 		writeError(w, http.StatusBadRequest, "retry_not_found_days must be 0 (never) to 365")
@@ -160,6 +175,12 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.RetryNotFoundDays != nil {
 		if out, err = s.opt.Libraries.SetRetryNotFoundDays(r.Context(), lib.ID, *body.RetryNotFoundDays); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
+	if len(body.Analysis) > 0 {
+		if out, err = s.opt.Libraries.SetLibraryAnalysis(r.Context(), lib.ID, body.Analysis); err != nil {
 			s.internalError(w, "save the library", err)
 			return
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"io"
 	"log/slog"
 	"net/http"
@@ -491,6 +492,25 @@ func (f *fakeLibraries) SetUnratedMinAge(_ context.Context, id int64, age *int) 
 	for i := range f.libs {
 		if f.libs[i].ID == id {
 			f.libs[i].UnratedMinAge = age
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
+func (f *fakeLibraries) SetLibraryAnalysis(_ context.Context, id int64, set map[string]*bool) (catalog.Library, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			if f.libs[i].Analysis == nil {
+				f.libs[i].Analysis = analysis.Overrides{}
+			}
+			for k, v := range set {
+				if v == nil {
+					delete(f.libs[i].Analysis, k)
+				} else {
+					f.libs[i].Analysis[k] = *v
+				}
+			}
 			return f.libs[i], nil
 		}
 	}

@@ -196,6 +196,29 @@ func (d *DB) SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (c
 	return d.Library(ctx, libraryID)
 }
 
+// SetLibraryAnalysis changes which analysis tasks a library turns on or
+// off itself: true or false sets a task, nil makes it follow the server.
+func (d *DB) SetLibraryAnalysis(ctx context.Context, libraryID int64, set map[string]*bool) (catalog.Library, error) {
+	on := map[string]bool{}
+	var follow []string
+	for id, v := range set {
+		if v == nil {
+			follow = append(follow, id)
+		} else {
+			on[id] = *v
+		}
+	}
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET analysis = (analysis || $2::jsonb) - COALESCE($3::text[], '{}') WHERE id = $1`,
+		libraryID, on, follow)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetRetryNotFoundDays sets how often a library's titles that weren't found
 // are looked up again (0 never).
 func (d *DB) SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error) {

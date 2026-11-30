@@ -47,6 +47,8 @@ type Options struct {
 	// Fingerprints is "Identify songs by their sound" (fpcalc and AcoustID);
 	// nil: not offered.
 	Fingerprints *Fingerprints
+	// Analysis is Settings → Analysis (GET/PUT /api/settings/analysis).
+	Analysis *Analysis
 	// MetadataKeys is Settings → Metadata's keys; nil hides them.
 	MetadataKeys MetadataKeys
 	// DBAddr is shown in health errors; it never includes credentials.
@@ -143,6 +145,9 @@ type LibraryStore interface {
 	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
 	// SetUnratedMinAge sets what a library's unrated titles count as.
 	SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error)
+	// SetLibraryAnalysis turns analysis tasks on or off for a library
+	// (nil: follow the server).
+	SetLibraryAnalysis(ctx context.Context, libraryID int64, set map[string]*bool) (catalog.Library, error)
 	// SetRetryNotFoundDays sets how often "not found" titles are retried.
 	SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error)
 	// LibrariesDueForRetry and RetryNotFound look "not found" titles up
@@ -210,6 +215,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/home", s.putHomeLayout)
 	mux.HandleFunc("GET /api/settings/fingerprints", s.getFingerprints)
 	mux.HandleFunc("PUT /api/settings/fingerprints", s.putFingerprints)
+	mux.HandleFunc("GET /api/settings/analysis", s.getAnalysis)
+	mux.HandleFunc("PUT /api/settings/analysis", s.putAnalysis)
 	mux.HandleFunc("POST /api/libraries/{id}/rate", s.rateTitles)
 	mux.HandleFunc("GET /api/me/home", s.getMyHome)
 	mux.HandleFunc("PUT /api/me/home", s.putMyHome)

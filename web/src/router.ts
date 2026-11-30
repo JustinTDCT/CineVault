@@ -11,7 +11,7 @@ export type Route =
   | { page: "notFound" };
 
 /** The groups of Settings, each its own page (as in Plex and Jellyfin). */
-export const SETTINGS_SECTIONS = ["general", "libraries", "metadata", "playback", "cache", "users", "account", "about"] as const;
+export const SETTINGS_SECTIONS = ["general", "libraries", "analysis", "metadata", "playback", "cache", "users", "account", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export function parseRoute(path: string): Route {

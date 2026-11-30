@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/JustinTDCT/CineVault/internal/acoustid"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"log/slog"
 	"net/http"
 	"os"
@@ -340,17 +341,30 @@ func run(log *slog.Logger) error {
 		SetupCode: func() string { return setupCode.Load().(string) },
 		SetupDone: func() { setupCode.Store("") }}
 
-	// Identify songs and music videos by their sound (fpcalc + AcoustID):
-	// on unless turned off ("fingerprints" setting).
-	const settingFingerprints = "fingerprints"
+	// Settings → Analysis: each task on or off for the server ("analysis"
+	// setting), libraries override it. Identifying songs and music videos
+	// by their sound (fpcalc + AcoustID) is the first task built.
+	const settingAnalysis = "analysis"
+	analysisSettings := func(ctx context.Context) (analysis.Settings, error) {
+		v := analysis.Settings{}
+		_, err := database.Setting(ctx, settingAnalysis, &v)
+		return v, err
+	}
+	analysisOpt := &server.Analysis{
+		Settings: analysisSettings,
+		Save: func(ctx context.Context, s analysis.Settings) error {
+			return database.SaveSetting(ctx, settingAnalysis, s)
+		},
+	}
 	printsOn := func(ctx context.Context) bool {
-		var v struct {
-			Enabled bool `json:"enabled"`
-		}
-		ok, err := database.Setting(ctx, settingFingerprints, &v)
-		return err == nil && (!ok || v.Enabled)
+		s, err := analysisSettings(ctx)
+		return err == nil && s.On(analysis.Fingerprint)
 	}
 	prints := &acoustid.Worker{Store: database, Enabled: printsOn, Log: log,
+		Anywhere: func(ctx context.Context, serverOn bool) bool {
+			on, err := database.AnalysisAnywhere(ctx, analysis.Fingerprint, serverOn)
+			return err == nil && on
+		},
 		Client: &acoustid.Client{AppKey: keys.Func("acoustid_app"), UserKey: keys.Func("acoustid"),
 			UserAgent: "CineVault/" + version}}
 	if why := prints.Why(context.Background(), time.Now()); why != "" {
@@ -359,7 +373,12 @@ func run(log *slog.Logger) error {
 	fingerprints := &server.Fingerprints{
 		Enabled: printsOn,
 		SetEnabled: func(ctx context.Context, on bool) error {
-			return database.SaveSetting(ctx, settingFingerprints, map[string]bool{"enabled": on})
+			s, err := analysisSettings(ctx)
+			if err != nil {
+				return err
+			}
+			s[analysis.Fingerprint] = on
+			return database.SaveSetting(ctx, settingAnalysis, s)
 		},
 		Status: func(ctx context.Context) (server.FingerprintStatus, error) {
 			c, err := database.FingerprintCounts(ctx)
@@ -369,6 +388,7 @@ func run(log *slog.Logger) error {
 
 	api := server.New(server.Options{
 		Fingerprints:       fingerprints,
+		Analysis:           analysisOpt,
 		Accounts:           accounts,
 		Version:            version,
 		Commit:             commit,

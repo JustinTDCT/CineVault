@@ -30,7 +30,9 @@ const (
 
 // Store finds files to fingerprint and saves what was found.
 type Store interface {
-	FingerprintDue(ctx context.Context, limit int) ([]Job, error)
+	// FingerprintDue finds files in libraries where it's on: their own
+	// choice, else serverOn.
+	FingerprintDue(ctx context.Context, serverOn bool, limit int) ([]Job, error)
 	SaveFingerprint(ctx context.Context, versionID int64, recordingID, state string) error
 }
 
@@ -40,9 +42,13 @@ type Worker struct {
 	Store  Store
 	Fpcalc Fpcalc
 	Client *Client
-	// Enabled is the server's "Identify songs by their sound" setting.
+	// Enabled is the server's "Identify songs by their sound" setting
+	// (Settings → Analysis); libraries can override it.
 	Enabled func(ctx context.Context) bool
-	Log     *slog.Logger
+	// Anywhere says whether any library with songs or music videos has it
+	// on, given the server's setting; nil: only the server's setting counts.
+	Anywhere func(ctx context.Context, serverOn bool) bool
+	Log      *slog.Logger
 	// Every is how often it looks for files (default 5 minutes).
 	Every time.Duration
 
@@ -67,7 +73,7 @@ func (w *Worker) Status() Status {
 // Why says why the worker isn't fingerprinting, or "" when it can.
 func (w *Worker) Why(ctx context.Context, now time.Time) string {
 	switch {
-	case w.Enabled != nil && !w.Enabled(ctx):
+	case !w.anywhere(ctx):
 		return "turned off"
 	case !w.Fpcalc.Available():
 		return "fpcalc isn't installed (Chromaprint: libchromaprint-tools)"
@@ -78,6 +84,16 @@ func (w *Worker) Why(ctx context.Context, now time.Time) string {
 		return "no AcoustID application key"
 	}
 	return ""
+}
+
+func (w *Worker) serverOn(ctx context.Context) bool { return w.Enabled == nil || w.Enabled(ctx) }
+
+func (w *Worker) anywhere(ctx context.Context) bool {
+	on := w.serverOn(ctx)
+	if w.Anywhere == nil {
+		return on
+	}
+	return w.Anywhere(ctx, on)
 }
 
 // Run fingerprints until ctx ends.
@@ -103,7 +119,7 @@ func (w *Worker) RunOnce(ctx context.Context, limit int) (int, error) {
 	if w.Why(ctx, time.Now()) != "" {
 		return 0, nil
 	}
-	jobs, err := w.Store.FingerprintDue(ctx, limit)
+	jobs, err := w.Store.FingerprintDue(ctx, w.serverOn(ctx), limit)
 	if err != nil {
 		return 0, err
 	}

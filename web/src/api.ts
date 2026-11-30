@@ -19,6 +19,32 @@ export interface Library {
   /** What its titles with no rating count as (0 all ages, 13 for 13+);
    *  null: hidden from accounts with an age limit. */
   unrated_min_age?: number | null;
+  /** Analysis tasks it turns on or off itself; the rest follow the server. */
+  analysis?: Record<string, boolean>;
+}
+
+/** One task on Settings → Analysis. */
+export interface AnalysisTask {
+  id: string;
+  media_types: MediaType[];
+  default: boolean;
+  /** False for tasks shown but not done yet. */
+  built: boolean;
+  /** The server's setting. */
+  on: boolean;
+}
+
+export interface FingerprintStatus {
+  enabled: boolean;
+  /** Why nothing is being fingerprinted, when it isn't. */
+  waiting?: string;
+  files?: Record<string, number>;
+  worker?: { last_run?: string; last_error?: string; done: number };
+}
+
+export interface AnalysisSettings {
+  tasks: AnalysisTask[];
+  fingerprints?: FingerprintStatus;
 }
 
 /** One way to number a show's episodes. */
@@ -728,6 +754,8 @@ export const api = {
   resetMyHome: () => request<HomeLayout>("DELETE", "/api/me/home"),
   setHomeLayout: (l: HomeLayout) =>
     request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
+  analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
+  setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),
   setDisplay: (d: Partial<DisplaySettings>) => request<DisplaySettings>("PUT", "/api/settings/display", d),
   /** Rates, by hand, every title the library page shows with these filters. */
@@ -796,7 +824,13 @@ export const api = {
     request<{ order: string; episodes: number }>("PUT", `/api/titles/${titleId}/episode-order`, { order }),
   updateLibrary: (
     libraryId: number,
-    s: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null },
+    s: {
+      prefer_local_metadata?: boolean;
+      retry_not_found_days?: number;
+      unrated_min_age?: number | null;
+      /** true or false sets a task for the library; null follows the server. */
+      analysis?: Record<string, boolean | null>;
+    },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
   report: (titleId: number, edition: string, field: ReportField, message: string) =>

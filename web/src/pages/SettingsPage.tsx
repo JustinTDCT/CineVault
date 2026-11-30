@@ -15,11 +15,15 @@ import { MyAccountSection, UsersSection } from "../components/AccountSettings";
 import { useOptionalProfile } from "./AuthGate";
 import { RATING_REGIONS } from "../regions";
 import { AGE_BANDS } from "../components/RateTitles";
+import { LibraryAnalysis } from "../components/LibraryAnalysis";
+import type { AnalysisSettings } from "../api";
+import { TASK_TEXT, fingerprintCounts, librarySummary, overrideNote, taskLabel, tasksFor } from "../analysis";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
   { id: "general", label: "General", icon: "server", blurb: "This server: version, database and metadata" },
   { id: "libraries", label: "Libraries", icon: "folders", blurb: "Folders, scanning and adding libraries" },
+  { id: "analysis", label: "Analysis", icon: "analysis", blurb: "Work done on your files after a scan. Each library can choose for itself" },
   { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "cache", label: "CineVault Cache", icon: "cache", blurb: "Edition details, your subscription and sharing" },
@@ -81,6 +85,8 @@ export function SettingsPage({
           <GeneralSettings />
         ) : current.id === "libraries" ? (
           <LibrarySettings libraries={libraries} onChanged={onLibrariesChanged} />
+        ) : current.id === "analysis" ? (
+          <AnalysisSection libraries={libraries} />
         ) : current.id === "metadata" ? (
           <MetadataKeysSection />
         ) : current.id === "playback" ? (
@@ -474,6 +480,68 @@ function AudibleRow() {
   );
 }
 
+/** Settings → Analysis: each task on or off for the server. Libraries
+ *  override it from Settings → Libraries. */
+function AnalysisSection({ libraries }: { libraries: Library[] | null }) {
+  const [settings, setSettings] = useState<AnalysisSettings | null>(null);
+  const [problem, setProblem] = useState("");
+  const load = useCallback(() => {
+    api.analysis().then(setSettings, (e) => setProblem((e as Error).message));
+  }, []);
+  useEffect(load, [load]);
+  if (!settings) return problem ? <Notice text={problem} onRetry={load} /> : <p className="cv-caption">Loading…</p>;
+
+  async function set(id: string, on: boolean) {
+    setProblem("");
+    setSettings((x) => x && { ...x, tasks: x.tasks.map((t) => (t.id === id ? { ...t, on } : t)) });
+    try {
+      setSettings(await api.setAnalysis({ [id]: on }));
+    } catch (e) {
+      setProblem((e as Error).message);
+      load();
+    }
+  }
+
+  const prints = settings.fingerprints;
+  return (
+    <div className="cv-settings-group">
+      {problem ? <p className="settings-notice">{problem}</p> : null}
+      {settings.tasks.map((t) => {
+        const text = TASK_TEXT[t.id];
+        const others = overrideNote(t, libraries ?? []);
+        const status = t.id === "fingerprint" && prints ? fingerprintCounts(prints.files) : "";
+        const waiting = t.id === "fingerprint" && prints?.waiting && prints.waiting !== "turned off" ? prints.waiting : "";
+        const lastError = t.id === "fingerprint" ? prints?.worker?.last_error : "";
+        return (
+          <Row
+            key={t.id}
+            label={
+              <>
+                {taskLabel(t.id)} {t.built ? null : <span className="cv-chip cv-chip--info">Coming later</span>}
+              </>
+            }
+            problem={!!waiting || !!lastError}
+            note={
+              <>
+                {text?.note} {text?.off}
+                {others ? <span className="settings-result">{others}.</span> : null}
+                {status ? <span className="settings-result">{status}</span> : null}
+                {waiting ? <span className="settings-result is-problem">Waiting: {waiting}.</span> : null}
+                {lastError ? <span className="settings-result is-problem">Last problem: {lastError}</span> : null}
+              </>
+            }
+          >
+            <Switch on={t.on} label={taskLabel(t.id)} disabled={!t.built} onChange={(v) => set(t.id, v)} />
+          </Row>
+        );
+      })}
+      <p className="cv-caption settings-blurb">
+        These are the server's settings. A library can turn any task on or off for itself: Settings → Libraries → Analysis.
+      </p>
+    </div>
+  );
+}
+
 function StatusChip({ ok, okText, badText }: { ok: boolean; okText: string; badText: string }) {
   return <span className={`cv-chip ${ok ? "cv-chip--added" : "cv-chip--removed"}`}>{ok ? okText : badText}</span>;
 }
@@ -485,6 +553,11 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
   const [retryDays, setRetryDays] = useState<Record<number, number>>({});
   const [unrated, setUnrated] = useState<Record<number, number | null>>({});
+  const [analysisTasks, setAnalysisTasks] = useState<AnalysisSettings["tasks"]>([]);
+  const [choosing, setChoosing] = useState<Library | null>(null);
+  useEffect(() => {
+    api.analysis().then((a) => setAnalysisTasks(a.tasks), () => setAnalysisTasks([]));
+  }, []);
   async function setUnratedAge(lib: Library, age: number | null) {
     setUnrated((x) => ({ ...x, [lib.id]: age }));
     try {
@@ -670,6 +743,19 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
               </select>
             </div>
           </div>,
+          tasksFor(analysisTasks, lib.media_type).length > 0 ? (
+            <div key={`${lib.id}-analysis`} className="cv-setting settings-sub">
+              <div className="cv-setting__text">
+                <div className="cv-setting__label">Analysis</div>
+                <div className="cv-setting__note">{librarySummary(analysisTasks, lib)}</div>
+              </div>
+              <div className="cv-setting__control">
+                <button className="cv-btn cv-btn--small" onClick={() => setChoosing(lib)}>
+                  Choose…
+                </button>
+              </div>
+            </div>
+          ) : null,
           <div key={`${lib.id}-overlays`} className="cv-setting settings-sub">
             <div className="cv-setting__text">
               <div className="cv-setting__label">Poster overlays</div>
@@ -685,6 +771,9 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
           </div>,
         ];
       })}
+      {choosing ? (
+        <LibraryAnalysis library={choosing} tasks={analysisTasks} onClose={() => setChoosing(null)} onSaved={() => onChanged?.()} />
+      ) : null}
       {designing ? <OverlayDesigner library={designing} onClose={() => setDesigning(null)} onSaved={() => onChanged?.()} /> : null}
       {deleting ? (
         <DeleteLibrary

@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,15 +41,44 @@ func TestIntegrationRecordings(t *testing.T) {
 		t.Fatalf("match %+v %v", res, err)
 	}
 
-	due, err := d.FingerprintDue(ctx, 10)
+	// Settings → Analysis: the library follows the server unless it
+	// chooses for itself.
+	if due, _ := d.FingerprintDue(ctx, false, 10); len(due) != 0 {
+		t.Errorf("due while off for the server: %+v", due)
+	}
+	if on, _ := d.AnalysisAnywhere(ctx, analysis.Fingerprint, false); on {
+		t.Error("on somewhere while off for the server")
+	}
+	yes, no := true, false
+	if l, err := d.SetLibraryAnalysis(ctx, lib.ID, map[string]*bool{analysis.Fingerprint: &yes, analysis.PHash: &no}); err != nil ||
+		len(l.Analysis) != 2 || !l.Analysis[analysis.Fingerprint] {
+		t.Fatalf("library analysis %v %v", l.Analysis, err)
+	}
+	if on, _ := d.AnalysisAnywhere(ctx, analysis.Fingerprint, false); !on {
+		t.Error("the library turned it on")
+	}
+	due, err := d.FingerprintDue(ctx, false, 10)
 	if err != nil || len(due) != 1 || due[0].Path != file || due[0].TitleRecording != takeOnMe {
+		t.Fatalf("due %+v %v", due, err)
+	}
+	if l, err := d.SetLibraryAnalysis(ctx, lib.ID, map[string]*bool{analysis.Fingerprint: &no}); err != nil || len(l.Analysis) != 2 {
+		t.Fatalf("library analysis %v %v", l.Analysis, err)
+	}
+	if due, _ := d.FingerprintDue(ctx, true, 10); len(due) != 0 {
+		t.Errorf("due though the library turned it off: %+v", due)
+	}
+	if l, err := d.SetLibraryAnalysis(ctx, lib.ID, map[string]*bool{analysis.Fingerprint: nil, analysis.PHash: nil}); err != nil || len(l.Analysis) != 0 {
+		t.Fatalf("follow the server again %v %v", l.Analysis, err)
+	}
+	due, err = d.FingerprintDue(ctx, true, 10)
+	if err != nil || len(due) != 1 {
 		t.Fatalf("due %+v %v", due, err)
 	}
 	const edit = "5d0f3c1a-2b4e-4f6a-8c9d-0e1f2a3b4c5d" // the fingerprint found another recording
 	if err := d.SaveFingerprint(ctx, due[0].VersionID, edit, acoustid.StateMatched); err != nil {
 		t.Fatal(err)
 	}
-	if due, _ := d.FingerprintDue(ctx, 10); len(due) != 0 {
+	if due, _ := d.FingerprintDue(ctx, true, 10); len(due) != 0 {
 		t.Errorf("still due: %+v", due)
 	}
 	if c, _ := d.FingerprintCounts(ctx); c.Matched != 1 || c.Waiting != 0 {
@@ -110,7 +140,7 @@ func TestIntegrationRecordings(t *testing.T) {
 	if _, err := scanner.Scan(ctx, lib); err != nil {
 		t.Fatal(err)
 	}
-	if due, _ := d.FingerprintDue(ctx, 10); len(due) != 1 {
+	if due, _ := d.FingerprintDue(ctx, true, 10); len(due) != 1 {
 		t.Errorf("changed file not due: %+v", due)
 	}
 }

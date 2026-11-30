@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"github.com/JustinTDCT/CineVault/internal/analysis"
 
 	"github.com/JustinTDCT/CineVault/internal/acoustid"
 	"github.com/jackc/pgx/v5"
@@ -15,19 +16,22 @@ import (
 const sqlRecordingOf = `COALESCE(v.mb_recording_id, CASE WHEN t.media_type = 'musicvideo' THEN t.mb_recording_id END)`
 
 // FingerprintDue implements acoustid.Store: songs and music videos present
-// on disk never fingerprinted, or not matched and last tried over 30 days
-// ago, oldest first.
-func (d *DB) FingerprintDue(ctx context.Context, limit int) ([]acoustid.Job, error) {
+// on disk never fingerprinted, or not matched and last tried a while ago,
+// oldest first, in libraries where identifying songs by their sound is on
+// (the library's own choice, else serverOn).
+func (d *DB) FingerprintDue(ctx context.Context, serverOn bool, limit int) ([]acoustid.Job, error) {
 	rows, err := d.Pool.Query(ctx, `
 		SELECT v.id, v.path, COALESCE(t.mb_recording_id, ''), COALESCE(t.mb_release_group_id, ''), COALESCE(tr.name, t.name)
 		FROM versions v JOIN editions e ON e.id = v.edition_id JOIN titles t ON t.id = e.title_id
+		JOIN libraries l ON l.id = t.library_id
 		LEFT JOIN tracks tr ON tr.id = v.track_id
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL
+		  AND COALESCE((l.analysis->>'`+analysis.Fingerprint+`')::boolean, $2)
 		  AND (v.fp_checked_at IS NULL
 		       OR (v.fp_state = 'ambiguous' AND v.fp_checked_at < now() - interval '7 days')
 		       OR (v.fp_state IN ('not_found', 'failed') AND v.fp_checked_at < now() - interval '30 days'))
 		ORDER BY v.fp_checked_at NULLS FIRST, v.id
-		LIMIT $1`, limit)
+		LIMIT $1`, limit, serverOn)
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +75,11 @@ func (d *DB) ApplySharedMarks(ctx context.Context, titleID int64) error {
 
 // FingerprintCounts are songs' and music videos' fingerprint states.
 type FingerprintCounts struct {
-	Matched  int `json:"matched"`
+	Matched   int `json:"matched"`
 	NotFound  int `json:"not_found"`
 	Ambiguous int `json:"ambiguous"`
-	Failed   int `json:"failed"`
-	Waiting  int `json:"waiting"`
+	Failed    int `json:"failed"`
+	Waiting   int `json:"waiting"`
 }
 
 // FingerprintCounts counts files by fingerprint state.
@@ -89,4 +93,17 @@ func (d *DB) FingerprintCounts(ctx context.Context) (FingerprintCounts, error) {
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL`).
 		Scan(&c.Matched, &c.NotFound, &c.Ambiguous, &c.Failed, &c.Waiting)
 	return c, err
+}
+
+// AnalysisAnywhere says whether any library a task applies to has it on:
+// its own choice, else serverOn.
+func (d *DB) AnalysisAnywhere(ctx context.Context, task string, serverOn bool) (bool, error) {
+	t, ok := analysis.Find(task)
+	if !ok {
+		return false, nil
+	}
+	var on bool
+	err := d.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM libraries
+		WHERE media_type = ANY($3) AND COALESCE((analysis->>$1)::boolean, $2))`, task, serverOn, t.MediaTypes).Scan(&on)
+	return on, err
 }

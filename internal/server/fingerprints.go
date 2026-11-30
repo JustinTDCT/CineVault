@@ -8,9 +8,9 @@ import (
 
 // Fingerprints is the server-level "Identify songs by their sound"
 // setting: fingerprinting songs and music videos with fpcalc and looking
-// them up on AcoustID (README "Recordings and fingerprints"). On unless
-// turned off; Settings will get its switch later (GET/PUT
-// /api/settings/fingerprints now).
+// them up on AcoustID (README "Recordings and fingerprints"). It's the
+// "fingerprint" task of Settings → Analysis; GET/PUT
+// /api/settings/fingerprints still read and set the server's choice.
 type Fingerprints struct {
 	Enabled    func(ctx context.Context) bool
 	SetEnabled func(ctx context.Context, on bool) error

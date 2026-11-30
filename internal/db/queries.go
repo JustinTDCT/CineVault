@@ -10,12 +10,12 @@ const (
 		RETURNING id, created_at, retry_not_found_days`
 
 	sqlLibraries = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis
 		FROM libraries
 		ORDER BY name`
 
 	sqlLibrary = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis
 		FROM libraries
 		WHERE id = $1`
 
