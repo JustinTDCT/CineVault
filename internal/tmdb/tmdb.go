@@ -263,6 +263,9 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, dest any) e
 	if lang == "" {
 		lang = "en-US"
 	}
+	if q == nil {
+		q = url.Values{}
+	}
 	q.Set("language", lang)
 	u := base + path + "?" + q.Encode()
 

@@ -158,3 +158,20 @@ func TestAgeRatings(t *testing.T) {
 		t.Errorf("no ratings = %#v, want an empty list", r)
 	}
 }
+
+// A call with no query of its own (Collection) still gets the language,
+// and doesn't crash on a nil query.
+func TestCollection(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/3/collection/8091" || r.URL.Query().Get("language") != "en-US" {
+			t.Errorf("asked %s", r.URL)
+		}
+		w.Write([]byte(`{"id":8091,"name":"Alien Collection","poster_path":"/p.jpg",
+			"parts":[{"id":348,"title":"Alien","release_date":"1979-05-25","media_type":"movie"},
+			         {"id":679,"title":"Aliens","release_date":"1986-07-18","media_type":"movie"}]}`))
+	})
+	got, err := c.Collection(context.Background(), 8091)
+	if err != nil || got.Name != "Alien Collection" || len(got.Parts) != 2 || got.Parts[1].ID != 679 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
