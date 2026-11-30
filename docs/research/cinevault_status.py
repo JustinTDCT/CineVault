@@ -40,7 +40,7 @@ STATUS = {
     "MET-03": ("P", "The CineVault Cache acts as one combined provider for subscribers.", "A way to add other providers (plugins)."),
     "MET-04": ("N", "", "AniDB or AniList for anime, with absolute episode numbers."),
     "MET-05": ("P", "TMDb's collection name shows above a movie's title.", "Build the collections-and-viewing-orders spec: automatic and manual collections, their pages, viewing orders."),
-    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match; an age rating set by hand (29 Nov).", "Tags (none yet)."),
+    "MET-06": ("D", "Edit details, lock fields or titles, choose, upload or link art, Fix Match; an age rating set by hand (29 Nov), or for everything a library page shows (30 Nov). Age ratings for books, comics and music from files, Google Books, Open Library, the cache and a library fallback (30 Nov).", "Tags (none yet)."),
     "MET-07": ("N", "", "Select many titles (the new filters help) and edit or lock them together."),
     "MET-08": ("D", "Art by URL, upload or choice from the sources.", ""),
     "MET-09": ("N", "", "A setting to show original-language titles."),
@@ -54,7 +54,7 @@ STATUS = {
     "MET-17": ("N", "", "Move and rename new downloads into the library (or leave this to Sonarr and Radarr)."),
     "MET-18": ("N", "", "A search box across all libraries."),
     "MET-19": ("N", "", "Search inside a library, alongside the new filters."),
-    "MET-20": ("P", "Filter a library by genre, age rating and years (29 Nov).", "Tags, and search by genre across libraries."),
+    "MET-20": ("P", "Filter a library by genre, age rating (\"Not rated\" too), years, artist or author, and series (30 Nov).", "Tags, and search by genre across libraries."),
     "MET-21": ("N", "", "Filter by audio language (track languages are read already)."),
     "MET-22": ("D", "Library pages load more as you scroll, with an A–Z bar.", ""),
     # Playback & streaming

@@ -128,7 +128,7 @@ func (s *Server) libraryTitles(w http.ResponseWriter, r *http.Request) {
 			titles[i].Credits, titles[i].CacheExtra = nil, nil
 		}
 	}
-	s.localTitles(titles)
+	s.listTitles(r, titles)
 	writeJSON(w, http.StatusOK, titles)
 }
 
@@ -152,6 +152,7 @@ func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
 		t.Credits, t.CacheExtra = nil, nil
 	}
 	s.localTitle(&t)
+	withoutExplicit(requestViewer(r), &t)
 	writeJSON(w, http.StatusOK, t)
 }
 
@@ -221,7 +222,7 @@ func (s *Server) browseLibrary(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Facets = &f
 	}
-	s.localTitles(page.Titles)
+	s.listTitles(r, page.Titles)
 	writeJSON(w, http.StatusOK, page)
 }
 
@@ -293,6 +294,10 @@ func browseQuery(v url.Values) (q catalog.BrowseQuery, msg string) {
 	if m := list("rating", &q.Ratings); m != "" {
 		return q, m
 	}
+	q.Artist, q.Series = strings.TrimSpace(v.Get("artist")), strings.TrimSpace(v.Get("series"))
+	if len(q.Artist) > 200 || len(q.Series) > 200 {
+		return q, "artist and series are at most 200 characters"
+	}
 	return q, ""
 }
 
@@ -333,7 +338,14 @@ func (s *Server) albumTracks(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list tracks", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, eds)
+	v := requestViewer(r)
+	kept := eds[:0]
+	for _, e := range eds {
+		if e.Tracks = tracksWithoutExplicit(v, e.Tracks); len(e.Tracks) > 0 {
+			kept = append(kept, e)
+		}
+	}
+	writeJSON(w, http.StatusOK, kept)
 }
 
 // getProgress returns where playback of a title stopped. A title that

@@ -136,6 +136,10 @@ type LibraryStore interface {
 	SetTitleLocks(ctx context.Context, titleID int64, l catalog.TitleLocks) (catalog.TitleLocks, error)
 	// SetPreferLocalMetadata sets whether a library's files win over lookups.
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
+	// RateTitles rates every title a browse query finds by hand.
+	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
+	// SetUnratedMinAge sets what a library's unrated titles count as.
+	SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error)
 	// SetRetryNotFoundDays sets how often "not found" titles are retried.
 	SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error)
 	// LibrariesDueForRetry and RetryNotFound look "not found" titles up
@@ -201,6 +205,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/home", s.getHome)
 	mux.HandleFunc("GET /api/settings/home", s.getHomeLayout)
 	mux.HandleFunc("PUT /api/settings/home", s.putHomeLayout)
+	mux.HandleFunc("POST /api/libraries/{id}/rate", s.rateTitles)
 	mux.HandleFunc("GET /api/me/home", s.getMyHome)
 	mux.HandleFunc("PUT /api/me/home", s.putMyHome)
 	mux.HandleFunc("DELETE /api/me/home", s.putMyHome)

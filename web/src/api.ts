@@ -16,6 +16,9 @@ export interface Library {
   poster_overlays?: Layout | null;
   /** How often titles not found are looked up again, in days; 0 never. */
   retry_not_found_days?: number;
+  /** What its titles with no rating count as (0 all ages, 13 for 13+);
+   *  null: hidden from accounts with an age limit. */
+  unrated_min_age?: number | null;
 }
 
 /** One way to number a show's episodes. */
@@ -87,6 +90,10 @@ export interface Version {
   chapters?: Chapter[];
   /** Comics: number of pages. */
   page_count?: number;
+  /** Marked explicit (true) or clean (false); absent when it says neither. */
+  explicit?: boolean;
+  /** The age rating inside the file (a comic's ComicInfo.xml). */
+  file_age?: number;
 }
 
 export interface Chapter {
@@ -229,8 +236,12 @@ export interface MetadataKey {
 }
 
 export interface Title {
-  /** The age rating for the server's rating region: "R", "TV-MA", "15". */
+  /** The age rating for the server's rating region: "R", "TV-MA", "15",
+   *  "13+", "All ages", "Explicit". */
   content_rating?: string;
+  /** Where it came from: "hand", "tmdb", "cache", "files", "googlebooks",
+   *  "openlibrary" or "library". */
+  content_rating_from?: string;
   cache_extra?: CacheExtra;
   id: number;
   library_id: number;
@@ -626,6 +637,8 @@ export interface HomeLayout {
 /** GET/PUT /api/settings/display. */
 export interface DisplaySettings {
   rating_region: string;
+  /** What music and music videos marked explicit count as: 13 to 21. */
+  explicit_age?: number;
 }
 
 /** A search result Fix Match can match a title to. */
@@ -716,7 +729,10 @@ export const api = {
   setHomeLayout: (l: HomeLayout) =>
     request<HomeLayout>("PUT", "/api/settings/home", { rows: l.rows.map((r) => ({ id: r.id, on: r.on })) }),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),
-  setDisplay: (d: DisplaySettings) => request<DisplaySettings>("PUT", "/api/settings/display", d),
+  setDisplay: (d: Partial<DisplaySettings>) => request<DisplaySettings>("PUT", "/api/settings/display", d),
+  /** Rates, by hand, every title the library page shows with these filters. */
+  rateTitles: (libraryId: number, view: BrowseView, rating: string) =>
+    request<{ rated: number }>("POST", `/api/libraries/${libraryId}/rate?${viewParams({ ...view, from: "" })}`, { rating }),
   tracks: (titleId: number) => request<AlbumEdition[]>("GET", `/api/titles/${titleId}/tracks`),
   progress: (titleId: number) => request<Progress>("GET", `/api/titles/${titleId}/progress`),
   /** Saves a listening position; keepalive lets it finish while the page closes. */
@@ -778,7 +794,10 @@ export const api = {
   episodeOrders: (titleId: number) => request<{ current: string; orders: EpisodeOrder[] }>("GET", `/api/titles/${titleId}/episode-orders`),
   setEpisodeOrder: (titleId: number, order: string) =>
     request<{ order: string; episodes: number }>("PUT", `/api/titles/${titleId}/episode-order`, { order }),
-  updateLibrary: (libraryId: number, s: { prefer_local_metadata?: boolean; retry_not_found_days?: number }) =>
+  updateLibrary: (
+    libraryId: number,
+    s: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null },
+  ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
   report: (titleId: number, edition: string, field: ReportField, message: string) =>
     request<{ report_id: string }>("POST", `/api/titles/${titleId}/report`, { edition, field, message }),

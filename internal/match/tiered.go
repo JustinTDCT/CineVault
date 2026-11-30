@@ -186,8 +186,12 @@ func bookVolumeFound(v googlebooks.Volume) Found {
 	if len(authors) > 2 {
 		authors = authors[:2]
 	}
-	return Found{GoogleBooksID: v.ID, Name: v.Title, Artist: strings.Join(authors, " & "), Year: v.Year(),
+	f := Found{GoogleBooksID: v.ID, Name: v.Title, Artist: strings.Join(authors, " & "), Year: v.Year(),
 		Overview: plainText(v.Description), Genres: googlebooks.Genres(v.Categories, 4), CoverURL: v.CoverURL, Publisher: v.Publisher}
+	if f.MinAge = v.MinAge(); f.MinAge != nil {
+		f.MinAgeSource = "googlebooks"
+	}
+	return f
 }
 
 func (f GoogleBooksFinder) Search(ctx context.Context, it LookupItem) ([]Candidate, error) {

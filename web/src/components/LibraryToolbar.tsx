@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Facets } from "../api";
-import { SORTS, filtering, ratingOrder, toggle, withSort, type BrowseSort, type BrowseView } from "../browse";
+import { SORTS, filtering, ratingLabel, ratingOrder, toggle, withSort, type BrowseSort, type BrowseView } from "../browse";
 
 /** Sort and filter a library: a sort menu with its direction, and a filter
  *  panel with the library's genres, age ratings and years. */
@@ -8,17 +8,18 @@ export function LibraryToolbar({
   view,
   facets,
   onChange,
-  showRatings,
+  onRate,
 }: {
   view: BrowseView;
   facets?: Facets;
   onChange: (v: BrowseView) => void;
-  /** Age ratings only apply to films and shows. */
-  showRatings: boolean;
+  /** Rate everything shown by hand (admins); absent for everyone else. */
+  onRate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const active = filtering(view);
-  const count = view.genres.length + view.ratings.length + (view.yearFrom || view.yearTo ? 1 : 0);
+  const count =
+    view.genres.length + view.ratings.length + (view.yearFrom || view.yearTo ? 1 : 0) + (view.artist ? 1 : 0) + (view.series ? 1 : 0);
   const ratings = [...(facets?.ratings ?? [])].sort((a, b) => ratingOrder(a.value, b.value));
   // A filter value the library no longer has stays listed while it's on.
   const genres = [...(facets?.genres ?? [])];
@@ -58,9 +59,28 @@ export function LibraryToolbar({
         >
           Filters{count ? ` (${count})` : ""}
         </button>
+        {view.artist ? (
+          <button type="button" className="cv-chip cv-chip--accent" onClick={() => onChange({ ...view, artist: "" })} aria-label={`Stop showing only ${view.artist}`}>
+            By {view.artist} ×
+          </button>
+        ) : null}
+        {view.series ? (
+          <button type="button" className="cv-chip cv-chip--accent" onClick={() => onChange({ ...view, series: "" })} aria-label={`Stop showing only ${view.series}`}>
+            {view.series} ×
+          </button>
+        ) : null}
         {active ? (
-          <button type="button" className="cv-linkish" onClick={() => onChange({ ...view, genres: [], ratings: [], yearFrom: 0, yearTo: 0 })}>
+          <button
+            type="button"
+            className="cv-linkish"
+            onClick={() => onChange({ ...view, genres: [], ratings: [], yearFrom: 0, yearTo: 0, artist: "", series: "" })}
+          >
             Clear filters
+          </button>
+        ) : null}
+        {onRate ? (
+          <button type="button" className="cv-btn cv-btn--small library-toolbar__rate" onClick={onRate}>
+            {active ? "Rate these…" : "Rate all…"}
           </button>
         ) : null}
       </div>
@@ -85,7 +105,7 @@ export function LibraryToolbar({
               </div>
             </fieldset>
           ) : null}
-          {showRatings && (ratings.length || view.ratings.length) ? (
+          {ratings.length || view.ratings.length ? (
             <fieldset className="library-toolbar__group">
               <legend className="cv-caption">Age rating</legend>
               <div className="library-toolbar__chips">
@@ -97,7 +117,7 @@ export function LibraryToolbar({
                     aria-pressed={view.ratings.includes(r.value)}
                     onClick={() => onChange({ ...view, ratings: toggle(view.ratings, r.value) })}
                   >
-                    {r.value} <span className="library-toolbar__n">{r.count}</span>
+                    {ratingLabel(r.value)} <span className="library-toolbar__n">{r.count}</span>
                   </button>
                 ))}
               </div>
@@ -135,7 +155,7 @@ export function LibraryToolbar({
               </div>
             </fieldset>
           ) : null}
-          {!genres.length && !(showRatings && ratings.length) && !facets?.year_min ? (
+          {!genres.length && !ratings.length && !facets?.year_min ? (
             <p className="cv-caption">Nothing to filter by yet: titles get genres, years and age ratings when they're matched.</p>
           ) : null}
         </div>

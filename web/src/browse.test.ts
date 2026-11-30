@@ -46,3 +46,14 @@ describe("age rating overlay", () => {
     expect(overlayPieces({} as Title, newItem("content_rating"))).toEqual([]);
   });
 });
+
+describe("artist, series and not rated", () => {
+  it("round-trips through the address", () => {
+    const v = { ...DEFAULT_VIEW, artist: "Stephen King", series: "The Dark Tower", ratings: ["none"] };
+    expect(viewFromSearch("?" + viewParams(v).toString())).toEqual(v);
+    expect(filtering({ ...DEFAULT_VIEW, artist: "Stephen King" })).toBe(true);
+  });
+  it("orders All ages first, Explicit after the ages, Not rated last", () => {
+    expect(["none", "18+", "Explicit", "All ages", "13+"].sort(ratingOrder)).toEqual(["All ages", "13+", "18+", "Explicit", "none"]);
+  });
+});

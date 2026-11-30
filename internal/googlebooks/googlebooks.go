@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/JustinTDCT/CineVault/pkg/agerating"
 	"io"
 	"net/http"
 	"net/url"
@@ -52,7 +53,13 @@ type Volume struct {
 	Categories  []string
 	CoverURL    string
 	ISBNs       []string
+	// Mature is Google Books' maturityRating "MATURE".
+	Mature bool
 }
+
+// MinAge is the youngest age a book suits, from Google Books
+// (agerating.GoogleBooks); nil when nothing says.
+func (v Volume) MinAge() *int { return agerating.GoogleBooks(v.Mature, v.Categories) }
 
 // Year is the year it was published, or 0.
 func (v Volume) Year() int {
@@ -124,6 +131,7 @@ type rawVolume struct {
 		PublishedDate string   `json:"publishedDate"`
 		Description   string   `json:"description"`
 		Categories    []string `json:"categories"`
+		Maturity      string   `json:"maturityRating"`
 		ImageLinks    struct {
 			Thumbnail      string `json:"thumbnail"`
 			SmallThumbnail string `json:"smallThumbnail"`
@@ -138,7 +146,7 @@ type rawVolume struct {
 func (r rawVolume) volume() Volume {
 	i := r.Info
 	v := Volume{ID: r.ID, Title: i.Title, Subtitle: i.Subtitle, Authors: i.Authors, Publisher: i.Publisher,
-		Published: i.PublishedDate, Description: i.Description, Categories: i.Categories}
+		Published: i.PublishedDate, Description: i.Description, Categories: i.Categories, Mature: i.Maturity == "MATURE"}
 	cover := i.ImageLinks.Thumbnail
 	if cover == "" {
 		cover = i.ImageLinks.SmallThumbnail

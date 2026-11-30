@@ -301,11 +301,18 @@ func TestShareSendsOnlyChangesAndHonoursOptOut(t *testing.T) {
 		t.Errorf("after adding an edition: sent %d, request %+v", res.Sent, fc.contribute[len(fc.contribute)-1])
 	}
 
+	// A comic's age from its files goes with it, and counts as a change.
+	seventeen := 17
+	st.find(2).FileAge = &seventeen
+	if res, _ := s.Share(ctx); res.Sent != 1 || fc.contribute[2].Items[0].MinAge == nil || *fc.contribute[2].Items[0].MinAge != 17 {
+		t.Errorf("after a file age: sent %d, request %+v", res.Sent, fc.contribute[len(fc.contribute)-1])
+	}
+
 	if err := s.SaveSettings(ctx, Settings{CheckInterval: "24h", Share: false}); err != nil {
 		t.Fatal(err)
 	}
 	st.find(1).Owned = nil
-	if res, _ := s.Share(ctx); res.Sent != 0 || len(fc.contribute) != 2 {
+	if res, _ := s.Share(ctx); res.Sent != 0 || len(fc.contribute) != 3 {
 		t.Error("shared with sharing turned off")
 	}
 }

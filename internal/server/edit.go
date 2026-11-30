@@ -130,15 +130,25 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		PreferLocalMetadata *bool `json:"prefer_local_metadata"`
 		RetryNotFoundDays   *int  `json:"retry_not_found_days"`
+		// UnratedMinAge: null hides unrated titles from accounts with an
+		// age limit; 0 to 21 counts them as that age.
+		UnratedMinAge json.RawMessage `json:"unrated_min_age"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil) {
-		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false} or {\"retry_not_found_days\": 0-365}")
+		(body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil) {
+		writeError(w, http.StatusBadRequest, "Send {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365} or {\"unrated_min_age\": null|0-21}")
 		return
 	}
 	if d := body.RetryNotFoundDays; d != nil && (*d < 0 || *d > 365) {
 		writeError(w, http.StatusBadRequest, "retry_not_found_days must be 0 (never) to 365")
 		return
+	}
+	var unrated *int
+	if body.UnratedMinAge != nil && string(body.UnratedMinAge) != "null" {
+		if err := json.Unmarshal(body.UnratedMinAge, &unrated); err != nil || *unrated < 0 || *unrated > 21 {
+			writeError(w, http.StatusBadRequest, "unrated_min_age is null (hidden from accounts with an age limit) or an age from 0 to 21")
+			return
+		}
 	}
 	out := lib
 	var err error
@@ -154,5 +164,49 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if body.UnratedMinAge != nil {
+		if out, err = s.opt.Libraries.SetUnratedMinAge(r.Context(), lib.ID, unrated); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// rateTitles is POST /api/libraries/{id}/rate?<browse filters>
+// {"rating": "18+"}: rates, by hand, every title the library page shows
+// with those filters (all pages), in the server's rating region. "" takes
+// the hand rating away.
+func (s *Server) rateTitles(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.library(w, r)
+	if !ok {
+		return
+	}
+	q, msg := browseQuery(r.URL.Query())
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	var body struct {
+		Rating *string `json:"rating"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || body.Rating == nil {
+		writeError(w, http.StatusBadRequest, `Send {"rating": "18+"}: a rating such as "All ages", "13+", "PG-13", or "" to take it away`)
+		return
+	}
+	region := s.ratingRegion()
+	rating := strings.TrimSpace(*body.Rating)
+	if _, known := catalog.RatingAgeFor(region, rating); rating != "" && !known {
+		writeError(w, http.StatusBadRequest, "That isn't a rating with an age: use one such as \"All ages\", \"13+\" or \"PG-13\".")
+		return
+	}
+	q.ByArtist = catalog.GroupedByArtist(lib.MediaType)
+	q.Region = region
+	q.Subscribed = s.subscribed()
+	n, err := s.opt.Libraries.RateTitles(r.Context(), lib.ID, q, region, rating)
+	if err != nil {
+		s.internalError(w, "rate titles", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"rated": n})
 }

@@ -300,6 +300,7 @@ func run(log *slog.Logger) error {
 			log.Warn("load display settings", "error", err)
 		} else if ok && d.RatingRegion != "" {
 			display.Store(d)
+			catalog.SetExplicitAge(d.ExplicitAge)
 		}
 		cancel()
 	}

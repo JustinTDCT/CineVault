@@ -2052,3 +2052,11 @@ img {
 .home-empty { margin: var(--space-6) var(--space-6) 0; }
 .home-rows__reset { margin-right: auto; }
 .home-rows__default { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-4); }
+.library-toolbar__rate { margin-left: auto; }
+.rate-titles { display: grid; gap: var(--space-2); }
+.rate-titles__other { margin-left: var(--space-2); max-width: 12rem; }
+.track-explicit {
+  display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; margin-left: var(--space-2);
+  border-radius: 3px; background: var(--ink-2); color: var(--surface);
+  font-size: 0.65rem; font-weight: 800; vertical-align: 0.1em;
+}

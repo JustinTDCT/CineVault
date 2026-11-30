@@ -66,6 +66,9 @@ type Item struct {
 	// Owned are the editions the library has files for, in Edition List
 	// order, with their measured runtimes (movies only).
 	Owned []cacheapi.ContributeEdition
+	// FileAge is the highest age rating inside a comic's files
+	// (ComicInfo.xml), shared as the contribution's min_age; nil none.
+	FileAge *int
 }
 
 // Store is what the service needs from the database.
@@ -506,6 +509,7 @@ func (s *Service) Share(ctx context.Context) (ShareResult, error) {
 	hashes := map[int64]string{}
 	for _, it := range items {
 		ci := cacheapi.ContributeItemFor(it.Key, it.Owned)
+		ci.MinAge = it.FileAge
 		b, _ := json.Marshal(ci)
 		sum := sha256.Sum256(b)
 		h := hex.EncodeToString(sum[:8])

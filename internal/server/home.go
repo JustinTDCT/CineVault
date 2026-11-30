@@ -168,7 +168,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 				v.Titles[i].Credits, v.Titles[i].CacheExtra = nil, nil
 			}
 		}
-		s.localTitles(v.Titles)
+		s.listTitles(r, v.Titles)
 		page.Rows = append(page.Rows, v)
 	}
 	writeJSON(w, http.StatusOK, page)

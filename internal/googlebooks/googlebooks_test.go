@@ -2,6 +2,7 @@ package googlebooks
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,5 +49,29 @@ func TestSearchAndVolume(t *testing.T) {
 	}
 	if _, ok, err := c.Volume(context.Background(), "none"); ok || err != nil {
 		t.Errorf("missing volume: %v %v", ok, err)
+	}
+}
+
+func TestMinAge(t *testing.T) {
+	age := func(v Volume) string {
+		if a := v.MinAge(); a != nil {
+			return fmt.Sprint(*a)
+		}
+		return "none"
+	}
+	for _, c := range []struct {
+		v    Volume
+		want string
+	}{
+		{Volume{Mature: true, Categories: []string{"Fiction / Horror"}}, "18"},
+		{Volume{Categories: []string{"Juvenile Fiction / Animals / Dogs"}}, "0"},
+		{Volume{Categories: []string{"Young Adult Fiction / Fantasy / General"}}, "13"},
+		{Volume{Categories: []string{"Juvenile Fiction / General", "Young Adult Fiction / General"}}, "13"},
+		{Volume{Mature: true, Categories: []string{"Juvenile Fiction"}}, "18"},
+		{Volume{Categories: []string{"Fiction"}}, "none"},
+	} {
+		if got := age(c.v); got != c.want {
+			t.Errorf("%+v: %s, want %s", c.v, got, c.want)
+		}
 	}
 }

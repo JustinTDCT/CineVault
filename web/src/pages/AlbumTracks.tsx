@@ -100,6 +100,11 @@ export function AlbumTracks({ title }: { title: Title }) {
                       </span>
                       <span className="track-name">
                         {t.name}
+                        {f?.explicit ? (
+                          <span className="track-explicit" title="Explicit" aria-label="Explicit">
+                            E
+                          </span>
+                        ) : null}
                         {t.artist ? <span className="track-artist">{t.artist}</span> : null}
                       </span>
                       <span className="track-format">{f ? (f.label ?? "").split(" · ")[0].replace(/ 2\.0$/, "") : "File missing"}</span>

@@ -58,3 +58,21 @@ func TestPlainDescription(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestMinAge(t *testing.T) {
+	for _, c := range []struct {
+		subjects []string
+		want     int // -1: none
+	}{
+		{[]string{"Dogs", "Juvenile fiction", "Friendship"}, 0},
+		{[]string{"Picture books", "Bedtime"}, 0},
+		{[]string{"Young adult fiction", "Dystopias"}, 13},
+		{[]string{"Juvenile fiction", "Young adult fiction"}, 13},
+		{[]string{"Horror tales", "Maine"}, -1},
+	} {
+		got := MinAge(c.subjects)
+		if (got == nil) != (c.want < 0) || (got != nil && *got != c.want) {
+			t.Errorf("%v: %v, want %d", c.subjects, got, c.want)
+		}
+	}
+}

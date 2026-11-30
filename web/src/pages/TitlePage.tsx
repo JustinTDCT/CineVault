@@ -144,13 +144,20 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             {facts.length || title.content_rating ? (
               <div className="cv-meta">
                 {title.content_rating ? (
-                  <span className="age-rating" title="Age rating for your region (Settings → General)">
+                  <span className="age-rating" title={ratingSource(title.content_rating_from)}>
                     {title.content_rating}
                   </span>
                 ) : null}
-                {facts.map((f) => (
-                  <span key={String(f)}>{f}</span>
-                ))}
+                {facts.map((f) =>
+                  f === title.artist && title.artist ? (
+                    <a key={String(f)} className="cv-link" title={`Everything by ${title.artist} in this library`}
+                      {...linkTo(`/libraries/${libraryId}?${new URLSearchParams({ artist: title.artist })}`)}>
+                      {f}
+                    </a>
+                  ) : (
+                    <span key={String(f)}>{f}</span>
+                  ),
+                )}
               </div>
             ) : null}
             <CacheExtras extra={title.cache_extra} />
@@ -550,4 +557,18 @@ export function sourceCredit(t: { match_source?: string; match_status?: string; 
   if (t.match_source === "Audible") return "Details from Audible";
   if (t.episode_order?.startsWith("tvdb:")) return "Episode details from TheTVDB";
   return "";
+}
+
+/** Where a title's age rating came from, for its tooltip. */
+function ratingSource(from?: string): string {
+  const where: Record<string, string> = {
+    hand: "set by hand",
+    tmdb: "from TMDb",
+    cache: "from the CineVault Cache",
+    files: "from its files",
+    googlebooks: "from Google Books",
+    openlibrary: "from Open Library",
+    library: "this library's rating for titles with no rating",
+  };
+  return `Age rating for your region (Settings → General): ${where[from ?? ""] ?? "from its source"}`;
 }

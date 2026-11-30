@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/JustinTDCT/CineVault/pkg/agerating"
 	"io"
 	"net/http"
 	"net/url"
@@ -248,3 +249,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(out)
 	}
 }
+
+// MinAge is the youngest age a work suits, from its subjects
+// (agerating.OpenLibrary); nil when they don't say.
+func MinAge(subjects []string) *int { return agerating.OpenLibrary(subjects) }

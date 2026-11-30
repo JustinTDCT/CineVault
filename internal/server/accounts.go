@@ -51,7 +51,7 @@ type AccountStore interface {
 	SetUserAccess(ctx context.Context, userID int64, a catalog.UserAccess) error
 	RatingsInUse(ctx context.Context, region string, subscribed bool) ([]string, error)
 	TitleGate(ctx context.Context, titleID int64, region string, subscribed bool) (int64, string, error)
-	VersionTitle(ctx context.Context, versionID int64) (int64, error)
+	VersionTitle(ctx context.Context, versionID int64) (titleID int64, explicit bool, err error)
 }
 
 // Accounts turns accounts on. SetupCode returns the one-time code printed

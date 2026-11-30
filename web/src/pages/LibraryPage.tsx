@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filtering, viewFromSearch, viewParams, type BrowseView } from "../browse";
 import { LibraryToolbar } from "../components/LibraryToolbar";
+import { RateTitles } from "../components/RateTitles";
 import { useOptionalProfile } from "./AuthGate";
 import { api, type BrowsePage, type Facets, type Job, type Library, type ScanResult, type Title, type MatchResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
@@ -61,6 +62,7 @@ export function letterFromSearch(search: string): string {
 
 export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?: Library; libraryId: number; onLibraryChanged?: () => void }) {
   const [designing, setDesigning] = useState(false);
+  const [rating, setRating] = useState(false);
   // Scanning and poster overlays are for admins.
   const who = useOptionalProfile();
   const admin = !who || who.profile.is_admin;
@@ -270,7 +272,19 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       ) : null}
 
       {total !== null || facets ? (
-        <LibraryToolbar view={view} facets={facets} onChange={show} showRatings={library?.media_type === "movie" || library?.media_type === "tv"} />
+        <LibraryToolbar view={view} facets={facets} onChange={show} onRate={admin && library ? () => setRating(true) : undefined} />
+      ) : null}
+      {rating && library ? (
+        <RateTitles
+          library={library}
+          view={view}
+          total={total}
+          onClose={() => setRating(false)}
+          onRated={() => {
+            setRating(false);
+            load();
+          }}
+        />
       ) : null}
 
       <div className="library__body">

@@ -69,6 +69,9 @@ type Library struct {
 	// RetryNotFoundDays is how often titles that weren't found are looked up
 	// again, in days; 0 never. 7 by default.
 	RetryNotFoundDays int `json:"retry_not_found_days"`
+	// UnratedMinAge is what its titles with no rating count as (0 all
+	// ages, 13 for 13+); nil: hidden from accounts with an age limit.
+	UnratedMinAge *int `json:"unrated_min_age"`
 }
 
 // Title is one work (a movie, show, album...) with its editions.
@@ -139,10 +142,22 @@ type Title struct {
 	// subscriber (set by the API).
 	ContentRatings []cacheapi.Rating `json:"content_ratings,omitempty"`
 	ContentRating  string            `json:"content_rating,omitempty"`
-	MBID           string            `json:"mbid,omitempty"`
-	Album          string            `json:"album,omitempty"`
-	AlbumYear      int               `json:"album_year,omitempty"`
-	Credits        *TitleCredits     `json:"credits,omitempty"`
+	// ContentRatingFrom says where ContentRating came from (Rating*From).
+	ContentRatingFrom string `json:"content_rating_from,omitempty"`
+	// FileRating is what the title's files say: "Explicit" when every file
+	// is explicit, "All ages" when every song is marked clean, or the
+	// highest ComicInfo age ("17+"); "" when they say nothing.
+	FileRating string `json:"file_rating,omitempty"`
+	// MinAge is the youngest age its metadata sources say it suits
+	// (MinAgeSource: "googlebooks", "openlibrary"); nil when none says.
+	MinAge       *int   `json:"min_age,omitempty"`
+	MinAgeSource string `json:"min_age_source,omitempty"`
+	// LibraryMinAge is what its library's titles with no rating count as.
+	LibraryMinAge *int          `json:"-"`
+	MBID          string        `json:"mbid,omitempty"`
+	Album         string        `json:"album,omitempty"`
+	AlbumYear     int           `json:"album_year,omitempty"`
+	Credits       *TitleCredits `json:"credits,omitempty"`
 
 	// Albums: the MusicBrainz release group; books and audiobooks: the Open
 	// Library work; comic series: the Comic Vine volume. Publisher is a comic
@@ -245,6 +260,11 @@ type Version struct {
 	Bitrate         int64   `json:"bitrate,omitempty"`
 	EditionLocked   bool    `json:"edition_locked"`
 	Missing         bool    `json:"missing"`
+	// Explicit: the file is marked explicit (true) or clean (false); nil
+	// when it says neither. FileAge is the age rating inside the file
+	// (a comic's ComicInfo.xml).
+	Explicit *bool `json:"explicit,omitempty"`
+	FileAge  *int  `json:"file_age,omitempty"`
 	// LastEpisode is the last episode in a multi-episode file, 0 otherwise.
 	LastEpisode int `json:"last_episode,omitempty"`
 	// PageCount is a comic's number of pages.
@@ -288,6 +308,7 @@ type CacheExtra struct {
 	Countries      []string          `json:"countries,omitempty"`
 	Languages      []string          `json:"languages,omitempty"`
 	ContentRatings []cacheapi.Rating `json:"content_ratings,omitempty"`
+	MinAge         *int              `json:"min_age,omitempty"`
 	Label          string            `json:"label,omitempty"`
 	Pages          int               `json:"pages,omitempty"`
 	ISBNs          []string          `json:"isbns,omitempty"`
@@ -487,7 +508,9 @@ type BrowseQuery struct {
 	Sort       string
 	Desc       bool
 	Genres     []string // any of them
-	Ratings    []string // age ratings in Region; any of them
+	Ratings    []string // age ratings in Region; any of them ("none": not rated)
+	Artist     string   // an artist or author, any case; "" any
+	Series     string   // a series, any case; "" any
 	YearFrom   int      // 0: no bound
 	YearTo     int
 	Region     string

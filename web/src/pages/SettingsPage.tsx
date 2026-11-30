@@ -14,6 +14,7 @@ import type { Kept, MetadataKey, MetadataSources } from "../api";
 import { MyAccountSection, UsersSection } from "../components/AccountSettings";
 import { useOptionalProfile } from "./AuthGate";
 import { RATING_REGIONS } from "../regions";
+import { AGE_BANDS } from "../components/RateTitles";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
 const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
@@ -186,6 +187,7 @@ function GeneralSettings() {
         <span className="cv-setting__value">{health.version}</span>
       </Row>
       <RatingRegionRow />
+      <ExplicitAgeRow />
       <Row
         label="Database"
         note={health.database.reachable ? `PostgreSQL, schema version ${health.database.schema_version}.` : health.database.error}
@@ -394,6 +396,48 @@ function RatingRegionRow() {
   );
 }
 
+/** What music and music videos marked explicit count as for age limits. */
+function ExplicitAgeRow() {
+  const [age, setAge] = useState<number | null>(null);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    api.display().then((d) => setAge(d.explicit_age ?? 18), () => setAge(null));
+  }, []);
+  if (age === null) return null;
+  async function save(n: number) {
+    const before = age;
+    setProblem("");
+    setAge(n);
+    try {
+      setAge((await api.setDisplay({ explicit_age: n })).explicit_age ?? n);
+    } catch (e) {
+      setAge(before);
+      setProblem((e as Error).message);
+    }
+  }
+  return (
+    <Row
+      label="Explicit music counts as"
+      problem={!!problem}
+      note={
+        <>
+          Songs and music videos marked explicit (by their edition, their tags or "(Explicit)" in their names) are hidden from accounts whose age
+          limit is below this. Albums keep their clean songs.
+          {problem ? <span className="settings-result is-problem">{problem}</span> : null}
+        </>
+      }
+    >
+      <select className="cv-select" aria-label="Explicit music counts as" value={age} onChange={(e) => save(Number(e.target.value))}>
+        {[13, 16, 17, 18].map((n) => (
+          <option key={n} value={n}>
+            {n}+
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
 /** Audible for audiobooks whose files carry an ASIN: off unless turned on. */
 function AudibleRow() {
   const [sources, setSources] = useState<MetadataSources | null>(null);
@@ -440,6 +484,17 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [preferLocal, setPreferLocal] = useState<Record<number, boolean>>({});
   const [retryDays, setRetryDays] = useState<Record<number, number>>({});
+  const [unrated, setUnrated] = useState<Record<number, number | null>>({});
+  async function setUnratedAge(lib: Library, age: number | null) {
+    setUnrated((x) => ({ ...x, [lib.id]: age }));
+    try {
+      await api.updateLibrary(lib.id, { unrated_min_age: age });
+      onChanged?.();
+    } catch (e) {
+      setUnrated((x) => ({ ...x, [lib.id]: lib.unrated_min_age ?? null }));
+      setResults((x) => ({ ...x, [lib.id]: { text: (e as Error).message, problem: true } }));
+    }
+  }
   async function setRetry(lib: Library, days: number) {
     setRetryDays((x) => ({ ...x, [lib.id]: days }));
     try {
@@ -591,6 +646,30 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
               </div>
             </div>
           ) : null,
+          <div key={`${lib.id}-unrated`} className="cv-setting settings-sub">
+            <div className="cv-setting__text">
+              <div className="cv-setting__label">Titles with no rating count as</div>
+              <div className="cv-setting__note">
+                For accounts with an age limit. Titles rated by hand, by their files or by a source keep their own rating; this is for the rest.
+                "Hidden" keeps them from anyone with a limit until they're rated.
+              </div>
+            </div>
+            <div className="cv-setting__control">
+              <select
+                className="cv-select"
+                aria-label={`What ${lib.name}'s titles with no rating count as`}
+                value={String((lib.id in unrated ? unrated[lib.id] : lib.unrated_min_age) ?? "")}
+                onChange={(e) => setUnratedAge(lib, e.target.value === "" ? null : Number(e.target.value))}
+              >
+                <option value="">Hidden</option>
+                {AGE_BANDS.map((b) => (
+                  <option key={b.age} value={b.age}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>,
           <div key={`${lib.id}-overlays`} className="cv-setting settings-sub">
             <div className="cv-setting__text">
               <div className="cv-setting__label">Poster overlays</div>

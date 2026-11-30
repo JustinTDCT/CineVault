@@ -40,6 +40,10 @@ type NewVersion struct {
 	TrackID int64
 	// PageCount is a comic's number of pages; 0 otherwise.
 	PageCount int
+	// Explicit: marked explicit (true) or clean (false), nil neither;
+	// FileAge: the age rating inside the file (ComicInfo.xml), nil none.
+	Explicit *bool
+	FileAge  *int
 }
 
 // Store is what the scanner needs from the database.
@@ -306,7 +310,8 @@ func (s Scanner) addMusicVideoFile(ctx context.Context, lib catalog.Library, roo
 	if err != nil {
 		return fmt.Errorf("save edition: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info}); err != nil {
+	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info,
+		Explicit: ExplicitMark(p.EditionTypeID, info, path)}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
@@ -349,7 +354,8 @@ func (s Scanner) addTrackFile(ctx context.Context, lib catalog.Library, root str
 	if err != nil {
 		return fmt.Errorf("save track: %w", err)
 	}
-	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: trackID}); err != nil {
+	if err := s.Store.UpsertVersion(ctx, editionID, NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info, TrackID: trackID,
+		Explicit: ExplicitMark(t.Album.EditionTypeID, info, path)}); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 	return nil
@@ -487,6 +493,9 @@ func (s Scanner) addComicFile(ctx context.Context, lib catalog.Library, root str
 	}
 	info2 := mediainfo.Info{Container: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")}
 	v := NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info2, TrackID: issueID, PageCount: pages}
+	if info != nil {
+		v.FileAge = ComicAge(info.AgeRating)
+	}
 	if err := s.Store.UpsertVersion(ctx, editionID, v); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}

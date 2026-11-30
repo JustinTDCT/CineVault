@@ -27,6 +27,7 @@ type memAccounts struct {
 	access   map[int64]catalog.UserAccess
 	gates    map[int64]gate  // title → library and rating
 	versions map[int64]int64 // version → title
+	explicit map[int64]bool  // versions marked explicit
 }
 
 func newMemAccounts() *memAccounts {
@@ -242,11 +243,11 @@ func (m *memAccounts) TitleGate(_ context.Context, id int64, _ string, _ bool) (
 	return g.lib, g.rating, nil
 }
 
-func (m *memAccounts) VersionTitle(_ context.Context, id int64) (int64, error) {
+func (m *memAccounts) VersionTitle(_ context.Context, id int64) (int64, bool, error) {
 	if t, ok := m.versions[id]; ok {
-		return t, nil
+		return t, m.explicit[id], nil
 	}
-	return 0, catalog.ErrNotFound
+	return 0, false, catalog.ErrNotFound
 }
 
 type gate struct {
@@ -559,6 +560,16 @@ func TestAccessLimits(t *testing.T) {
 	if code, _ := kid.do("GET", "/api/titles/1", nil); code != 200 {
 		t.Fatalf("unrated, allowed: %d", code)
 	}
+	// An explicit file in a title they can see: not for a PG-13 limit
+	// (explicit counts as 18).
+	store.explicit = map[int64]bool{5: true}
+	if code, _ := kid.do("GET", "/api/versions/5/file", nil); code != 404 {
+		t.Fatalf("explicit file for PG-13: %d", code)
+	}
+	if code, _ := kid.do("POST", "/api/playback", map[string]any{"version_id": 5, "caps": map[string]any{}}); code != 404 {
+		t.Fatalf("playing an explicit file for PG-13: %d", code)
+	}
+	store.explicit = nil
 
 	// Edit on the library lets them change its titles; View doesn't.
 	if code, _ := kid.do("PATCH", "/api/titles/1", map[string]any{"name": "Alien"}); code != 403 {

@@ -46,6 +46,7 @@ type Info struct {
 	PageCount int     `xml:"PageCount"`
 	Count     int     `xml:"Count"`
 	Rating    float64 `xml:"CommunityRating"`
+	AgeRating string  `xml:"AgeRating"`
 	// Web and Notes often hold the Comic Vine link or ID taggers used.
 	Web   string `xml:"Web"`
 	Notes string `xml:"Notes"`

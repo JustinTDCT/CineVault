@@ -123,7 +123,7 @@ func TestIntegrationHome(t *testing.T) {
 		t.Errorf("counts %+v", c)
 	}
 	// A file leads back to its title (for checking who may play it).
-	if id, err := d.VersionTitle(ctx, versions["Heat"]); err != nil || id != ids["Heat"] {
+	if id, _, err := d.VersionTitle(ctx, versions["Heat"]); err != nil || id != ids["Heat"] {
 		t.Errorf("version title %d %v", id, err)
 	}
 	// A hidden library leaves Home's rows and counts.

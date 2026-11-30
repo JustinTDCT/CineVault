@@ -51,7 +51,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -62,7 +62,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}
@@ -114,6 +114,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
 			&posterOverride, &backdropOverride,
 			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource, &t.EpisodeOrder, &extraJSON, &ratingsJSON,
+			&t.FileRating, &t.MinAge, &t.MinAgeSource, &t.LibraryMinAge, &v.Explicit, &v.FileAge,
 		); err != nil {
 			return nil, err
 		}
@@ -237,7 +238,7 @@ func (d *DB) UpsertVersion(ctx context.Context, editionID int64, v scan.NewVersi
 	_, err := d.Pool.Exec(ctx, sqlUpsertVersion,
 		editionID, v.Path, v.SizeBytes, v.Fingerprint, i.Label(), i.Container,
 		i.VideoCodec, i.Width, i.Height, i.HDR, i.AudioCodec, i.AudioChannels,
-		i.DurationSeconds, i.Bitrate, v.EpisodeID, v.LastEpisode, v.TrackID, v.PageCount)
+		i.DurationSeconds, i.Bitrate, v.EpisodeID, v.LastEpisode, v.TrackID, v.PageCount, v.Explicit, v.FileAge)
 	if err != nil {
 		return err
 	}
@@ -380,7 +381,7 @@ func (d *DB) AlbumTracks(ctx context.Context, titleID int64) ([]catalog.AlbumEdi
 		var v catalog.Version
 		if err := rows.Scan(&editionID, &tr.ID, &tr.Disc, &tr.Number, &tr.Name, &tr.Artist,
 			&v.ID, &v.Path, &v.SizeBytes, &v.Label, &v.Container, &v.AudioCodec, &v.AudioChannels,
-			&v.DurationSeconds, &v.Bitrate, &v.Missing, &v.PageCount); err != nil {
+			&v.DurationSeconds, &v.Bitrate, &v.Missing, &v.PageCount, &v.Explicit, &v.FileAge); err != nil {
 			return nil, err
 		}
 		if n := len(out); n == 0 || out[n-1].EditionID != editionID {

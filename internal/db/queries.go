@@ -10,12 +10,12 @@ const (
 		RETURNING id, created_at, retry_not_found_days`
 
 	sqlLibraries = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age
 		FROM libraries
 		ORDER BY name`
 
 	sqlLibrary = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age
 		FROM libraries
 		WHERE id = $1`
 
@@ -165,7 +165,7 @@ const (
 		       v.id, v.path, v.size_bytes, COALESCE(v.label, ''), COALESCE(v.container, ''),
 		       COALESCE(v.audio_codec, ''), COALESCE(v.audio_channels, 0),
 		       COALESCE(v.duration_seconds, 0)::float8, COALESCE(v.bitrate, 0),
-		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0)
+		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0), v.explicit, v.file_age
 		FROM tracks tr
 		JOIN versions v ON v.track_id = tr.id
 		WHERE tr.title_id = $1
@@ -175,12 +175,13 @@ const (
 	sqlUpsertVersion = `
 		INSERT INTO versions (edition_id, path, size_bytes, fingerprint, label, container,
 		                      video_codec, width, height, hdr, audio_codec, audio_channels,
-		                      duration_seconds, bitrate, episode_id, last_episode, track_id, page_count)
+		                      duration_seconds, bitrate, episode_id, last_episode, track_id, page_count, explicit, file_age)
 		VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''),
 		        NULLIF($7, ''), NULLIF($8::integer, 0), NULLIF($9::integer, 0), NULLIF($10, ''),
 		        NULLIF($11, ''), NULLIF($12::integer, 0),
 		        NULLIF($13::float8, 0)::numeric(10,3), NULLIF($14::bigint, 0),
-		        NULLIF($15::bigint, 0), NULLIF($16::integer, 0), NULLIF($17::bigint, 0), NULLIF($18::integer, 0))
+		        NULLIF($15::bigint, 0), NULLIF($16::integer, 0), NULLIF($17::bigint, 0), NULLIF($18::integer, 0),
+		        $19::boolean, $20::smallint)
 		ON CONFLICT (path) DO UPDATE SET
 		    edition_id       = CASE WHEN versions.edition_locked THEN versions.edition_id ELSE EXCLUDED.edition_id END,
 		    size_bytes       = EXCLUDED.size_bytes,
@@ -199,6 +200,8 @@ const (
 		    last_episode     = EXCLUDED.last_episode,
 		    track_id         = EXCLUDED.track_id,
 		    page_count       = EXCLUDED.page_count,
+		    explicit         = CASE WHEN versions.edition_locked THEN versions.explicit ELSE EXCLUDED.explicit END,
+		    file_age         = EXCLUDED.file_age,
 		    missing_since    = NULL`
 
 	sqlSetMissing = `
@@ -355,7 +358,9 @@ const (
 		       COALESCE(t.mb_release_group_id, ''), COALESCE(t.ol_work_id, ''), COALESCE(t.comicvine_id, 0),
 		       COALESCE(t.poster_override, ''), COALESCE(t.backdrop_override, ''),
 		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
-		       COALESCE(t.episode_order, ''), t.cache_extra, t.content_ratings
+		       COALESCE(t.episode_order, ''), t.cache_extra, t.content_ratings,
+		       COALESCE(` + fileRatingExpr + `, ''), t.min_age, COALESCE(t.min_age_source, ''), lib.unrated_min_age,
+		       v.explicit, v.file_age
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

@@ -29,16 +29,45 @@ func browseLetter(key string) string {
 	return `(CASE WHEN upper(left(` + key + `, 1)) COLLATE "C" BETWEEN 'A' AND 'Z' THEN upper(left(` + key + `, 1)) ELSE '#' END) COLLATE "C"`
 }
 
-// ratingExpr is a title's age rating in the region ($region): one set by
-// hand first, then the cache's list for a subscriber ($sub), else TMDb's;
-// ” for none.
+// ageLabel is catalog.AgeLabel in SQL: "All ages", "13+", or NULL.
+func ageLabel(age string) string {
+	return `(CASE WHEN ` + age + ` = 0 THEN 'All ages' WHEN ` + age + ` > 0 THEN (` + age + `)::text || '+' END)`
+}
+
+// fileRatingExpr is what a title's files say (catalog.Title.FileRating):
+// music and music videos "Explicit" when every file is explicit, songs "All
+// ages" when every one is clean; books and comics the highest age inside
+// their files; NULL when they say nothing.
+const fileRatingExpr = `(CASE
+	WHEN t.media_type IN ('music', 'musicvideo') THEN (
+		SELECT CASE WHEN count(*) > 0 AND bool_and(fx.explicit IS TRUE) THEN 'Explicit'
+		            WHEN t.media_type = 'music' AND count(*) > 0 AND bool_and(fx.explicit IS FALSE) THEN 'All ages' END
+		FROM versions fx JOIN editions fe ON fe.id = fx.edition_id
+		WHERE fe.title_id = t.id AND fx.missing_since IS NULL)
+	WHEN t.media_type IN ('book', 'audiobook', 'comic') THEN (
+		SELECT ` + `(CASE WHEN max(fx.file_age) = 0 THEN 'All ages' WHEN max(fx.file_age) > 0 THEN max(fx.file_age)::text || '+' END)` + `
+		FROM versions fx JOIN editions fe ON fe.id = fx.edition_id
+		WHERE fe.title_id = t.id AND fx.missing_since IS NULL)
+	END)`
+
+// ratingExpr is a title's age rating in the region ($region), in
+// catalog.EffectiveRating's order: one set by hand; the cache's
+// certificates for a subscriber ($sub), else TMDb's; what its files say;
+// the cache's age (a subscriber's); its metadata sources' age; its
+// library's "titles with no rating count as"; ” for none.
 func ratingExpr(region, sub string) string {
-	return `COALESCE((SELECT r->>'rating' FROM jsonb_array_elements(
+	return `COALESCE((SELECT NULLIF(r->>'rating', '') FROM jsonb_array_elements(
 		CASE WHEN ` + sub + ` AND NOT ('content_rating' = ANY(t.locked_fields))
 		          AND jsonb_typeof(t.cache_extra->'content_ratings') = 'array'
 		          AND jsonb_array_length(t.cache_extra->'content_ratings') > 0
 		     THEN t.cache_extra->'content_ratings' ELSE COALESCE(t.content_ratings, '[]'::jsonb) END) r
-		WHERE upper(r->>'country') = ` + region + ` LIMIT 1), '')`
+		WHERE upper(r->>'country') = ` + region + ` LIMIT 1),
+		` + fileRatingExpr + `,
+		CASE WHEN ` + sub + ` AND jsonb_typeof(t.cache_extra->'min_age') = 'number'
+		     THEN ` + ageLabel(`(t.cache_extra->>'min_age')::int`) + ` END,
+		` + ageLabel(`t.min_age`) + `,
+		(SELECT ` + ageLabel(`ul.unrated_min_age`) + ` FROM libraries ul WHERE ul.id = t.library_id),
+		'')`
 }
 
 // accessWhere is the condition that leaves out what a viewer may not see:
@@ -94,8 +123,20 @@ func browseWhere(q catalog.BrowseQuery, args *[]any) string {
 		where = append(where, `t.genres && `+arg(q.Genres)+`::text[]`)
 	}
 	if len(q.Ratings) > 0 {
+		ratings := make([]string, len(q.Ratings))
+		for i, r := range q.Ratings {
+			if r != catalog.RatingNone {
+				ratings[i] = r
+			}
+		}
 		region, sub := arg(strings.ToUpper(q.Region)), arg(q.Subscribed)
-		where = append(where, ratingExpr(region+"::text", sub+"::boolean")+` = ANY(`+arg(q.Ratings)+`::text[])`)
+		where = append(where, ratingExpr(region+"::text", sub+"::boolean")+` = ANY(`+arg(ratings)+`::text[])`)
+	}
+	if q.Artist != "" {
+		where = append(where, `lower(t.artist) = lower(`+arg(q.Artist)+`::text)`)
+	}
+	if q.Series != "" {
+		where = append(where, `lower(t.series) = lower(`+arg(q.Series)+`::text)`)
 	}
 	if q.YearFrom > 0 {
 		where = append(where, `t.year >= `+arg(q.YearFrom)+`::integer`)
@@ -275,11 +316,34 @@ func (d *DB) LibraryFacets(ctx context.Context, libraryID int64, q catalog.Brows
 		return f, err
 	}
 	if f.Ratings, err = count(`
-		SELECT r, count(*) FROM (SELECT `+ratingExpr("$2::text", "$3::boolean")+` AS r FROM titles t WHERE `+has+`) x
-		WHERE r <> '' GROUP BY r ORDER BY count(*) DESC, r`, base...); err != nil {
+		SELECT rn, n FROM (
+		    SELECT CASE WHEN r = '' THEN '`+catalog.RatingNone+`' ELSE r END AS rn, count(*) AS n
+		    FROM (SELECT `+ratingExpr("$2::text", "$3::boolean")+` AS r FROM titles t WHERE `+has+`) x GROUP BY 1) c
+		ORDER BY rn = '`+catalog.RatingNone+`', n DESC, rn`, base...); err != nil {
 		return f, err
 	}
 	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(min(t.year), 0), COALESCE(max(t.year), 0) FROM titles t WHERE `+has,
 		base...).Scan(&f.YearMin, &f.YearMax)
 	return f, err
+}
+
+// RateTitles sets, by hand, the age rating in region of every title a
+// browse query finds (all of them, not one page), as Edit details does for
+// one; "" takes the region's rating away. Returns how many changed.
+func (d *DB) RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error) {
+	args := []any{libraryID}
+	where := browseWhere(q, &args)
+	args = append(args, strings.ToUpper(region), strings.TrimSpace(rating))
+	r, rt := fmt.Sprintf("$%d", len(args)-1), fmt.Sprintf("$%d", len(args))
+	tag, err := d.Pool.Exec(ctx, `UPDATE titles t SET
+		content_ratings = COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements(COALESCE(t.content_ratings, '[]'::jsonb)) x
+			WHERE upper(x->>'country') <> `+r+`::text), '[]'::jsonb) ||
+			CASE WHEN `+rt+`::text <> '' THEN jsonb_build_array(jsonb_build_object('country', `+r+`::text, 'rating', `+rt+`::text)) ELSE '[]'::jsonb END,
+		locked_fields = ARRAY(SELECT DISTINCT f FROM unnest(t.locked_fields || ARRAY['`+catalog.FieldContentRating+`']) f ORDER BY 1),
+		updated_at = now()
+		WHERE `+where, args...)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
 }

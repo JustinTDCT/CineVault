@@ -262,3 +262,35 @@ func TestValidateRichRecord(t *testing.T) {
 		t.Error("a withdrawn record with details passed")
 	}
 }
+
+// min_age: 0 to 21, not on films or shows, in records and contributions.
+func TestMinAge(t *testing.T) {
+	age := func(n int) *int { return &n }
+	book := Record{Key: Key{Kind: KindBook, OLID: "OL81613W"}, Status: StatusReady, RecordVersion: 1,
+		Details: &Details{Title: "It", MinAge: age(18)}}
+	if err := book.Validate(); err != nil {
+		t.Errorf("book with min_age 18: %v", err)
+	}
+	book.Details.MinAge = age(0)
+	if err := book.Validate(); err != nil {
+		t.Errorf("book for all ages: %v", err)
+	}
+	book.Details.MinAge = age(22)
+	if err := book.Validate(); err == nil {
+		t.Error("min_age 22 passed")
+	}
+	film := Record{Key: Key{Kind: KindMovie, TMDbID: 679}, Status: StatusReady, RecordVersion: 1,
+		Details: &Details{Title: "Aliens", MinAge: age(17)}}
+	if err := film.Validate(); err == nil {
+		t.Error("a film with min_age passed")
+	}
+	c := ContributeRequest{Install: "K3VQ7TZ2MXN4P6RBYC5HWJ8DLE9FGA2S",
+		Items: []ContributeItem{{Kind: KindComic, CVID: 18166, MinAge: age(17)}}}
+	if err := c.Validate(); err != nil {
+		t.Errorf("comic contribution: %v", err)
+	}
+	c.Items[0].MinAge = age(-1)
+	if err := c.Validate(); err == nil {
+		t.Error("min_age -1 passed")
+	}
+}

@@ -20,6 +20,7 @@ import (
 )
 
 type fakeLibraries struct {
+	rated      []string
 	libs       []catalog.Library
 	lastEdit   catalog.TitleEdit
 	lastBrowse string
@@ -481,6 +482,21 @@ func TestPosterOverlays(t *testing.T) {
 	}
 }
 
+func (f *fakeLibraries) RateTitles(_ context.Context, id int64, q catalog.BrowseQuery, region, rating string) (int, error) {
+	f.rated = append(f.rated, fmt.Sprintf("%d %s %s %s", id, q.Artist, region, rating))
+	return 2, nil
+}
+
+func (f *fakeLibraries) SetUnratedMinAge(_ context.Context, id int64, age *int) (catalog.Library, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs[i].UnratedMinAge = age
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
 func (f *fakeLibraries) SetRetryNotFoundDays(_ context.Context, id int64, days int) (catalog.Library, error) {
 	for i := range f.libs {
 		if f.libs[i].ID == id {
@@ -608,5 +624,35 @@ func TestRetryNotFound(t *testing.T) {
 	_, body := send(t, s, "GET", "/api/jobs", "")
 	if !strings.Contains(body, `"kind": "match"`) || !strings.Contains(body, `"library_name": "Movies"`) {
 		t.Errorf("jobs: %s", body)
+	}
+}
+
+// Rating many titles: the browse filters choose them, the rating must have
+// an age, and a library can say what its unrated titles count as.
+func TestRateTitlesAndUnratedSetting(t *testing.T) {
+	lib := &fakeLibraries{libs: []catalog.Library{{ID: 1, Name: "Books", MediaType: "book"}}}
+	s := New(Options{Libraries: lib, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), IsDir: func(string) bool { return true }})
+	send := func(method, path, body string) (int, string) {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return rec.Code, rec.Body.String()
+	}
+	if code, body := send("POST", "/api/libraries/1/rate?artist=Stephen+King", `{"rating": "18+"}`); code != 200 || !strings.Contains(body, `"rated": 2`) ||
+		len(lib.rated) != 1 || lib.rated[0] != "1 Stephen King US 18+" {
+		t.Fatalf("rate: %d %s %v", code, body, lib.rated)
+	}
+	for _, bad := range []string{`{"rating": "spooky"}`, `{}`} {
+		if code, _ := send("POST", "/api/libraries/1/rate", bad); code != 400 {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if code, body := send("PATCH", "/api/libraries/1", `{"unrated_min_age": 0}`); code != 200 || !strings.Contains(body, `"unrated_min_age": 0`) {
+		t.Errorf("all ages: %d %s", code, body)
+	}
+	if code, body := send("PATCH", "/api/libraries/1", `{"unrated_min_age": null}`); code != 200 || !strings.Contains(body, `"unrated_min_age": null`) {
+		t.Errorf("hidden: %d %s", code, body)
+	}
+	if code, _ := send("PATCH", "/api/libraries/1", `{"unrated_min_age": 30}`); code != 400 {
+		t.Errorf("age 30: %d", code)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -80,19 +79,11 @@ func (s *Server) titleFilter(ctx context.Context, r *http.Request) (catalog.Titl
 	return f, nil
 }
 
-// ratingIn is a title's rating in a region, as titles show it: one set by
-// hand, then the cache's for a subscriber, else TMDb's.
+// ratingIn is a title's rating in a region, as titles show it
+// (catalog.EffectiveRating).
 func ratingIn(t catalog.Title, region string) string {
-	list := t.ContentRatings
-	if t.CacheExtra != nil && len(t.CacheExtra.ContentRatings) > 0 && !slices.Contains(t.LockedFields, catalog.FieldContentRating) {
-		list = t.CacheExtra.ContentRatings
-	}
-	for _, r := range list {
-		if strings.EqualFold(r.Country, region) {
-			return r.Rating
-		}
-	}
-	return ""
+	r, _ := catalog.EffectiveRating(t, region)
+	return r
 }
 
 // visibleTitles drops what the viewer may not see from a list of titles.
@@ -190,12 +181,15 @@ func (s *Server) gate(w http.ResponseWriter, r *http.Request, v catalog.Viewer) 
 	}
 	titleID, isTitle := idAfter(p, "/api/titles/")
 	if vid, isVersion := idAfter(p, "/api/versions/"); isVersion {
-		t, err := s.opt.Accounts.Store.VersionTitle(ctx, vid)
+		t, explicit, err := s.opt.Accounts.Store.VersionTitle(ctx, vid)
 		if errors.Is(err, catalog.ErrNotFound) {
 			return notFound()
 		} else if err != nil {
 			s.internalError(w, "check file", err)
 			return false, false
+		}
+		if explicit && !v.RatingAllowed(catalog.RatingExplicit) {
+			return notFound()
 		}
 		titleID, isTitle = t, true
 	}
@@ -220,8 +214,8 @@ func (s *Server) versionVisible(r *http.Request, versionID int64) (bool, error) 
 	if v.All {
 		return true, nil
 	}
-	t, err := s.opt.Accounts.Store.VersionTitle(r.Context(), versionID)
-	if errors.Is(err, catalog.ErrNotFound) {
+	t, explicit, err := s.opt.Accounts.Store.VersionTitle(r.Context(), versionID)
+	if errors.Is(err, catalog.ErrNotFound) || (err == nil && explicit && !v.RatingAllowed(catalog.RatingExplicit)) {
 		return false, nil
 	} else if err != nil {
 		return false, err
@@ -341,4 +335,49 @@ func (s *Server) getMyAccess(w http.ResponseWriter, r *http.Request) {
 		levels = v.Levels
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"all": v.All, "libraries": levels, "age_limit": v.AgeLimit, "rating_region": v.Region})
+}
+
+// withoutExplicit drops the files marked explicit from a title for a viewer
+// who can't have them, and editions left with none; a title whose every
+// file is explicit is already hidden by its rating.
+func withoutExplicit(v catalog.Viewer, t *catalog.Title) {
+	if v.All || v.RatingAllowed(catalog.RatingExplicit) {
+		return
+	}
+	eds := t.Editions[:0]
+	for _, e := range t.Editions {
+		had := len(e.Versions) > 0
+		vs := e.Versions[:0]
+		for _, x := range e.Versions {
+			if x.Explicit == nil || !*x.Explicit {
+				vs = append(vs, x)
+			}
+		}
+		e.Versions = vs
+		if !had || len(vs) > 0 {
+			eds = append(eds, e)
+		}
+	}
+	t.Editions = eds
+}
+
+// tracksWithoutExplicit drops explicit songs for a viewer who can't have
+// them, and tracks left with no file.
+func tracksWithoutExplicit(v catalog.Viewer, ts []catalog.Track) []catalog.Track {
+	if v.All || v.RatingAllowed(catalog.RatingExplicit) {
+		return ts
+	}
+	out := ts[:0]
+	for _, tr := range ts {
+		vs := tr.Versions[:0]
+		for _, x := range tr.Versions {
+			if x.Explicit == nil || !*x.Explicit {
+				vs = append(vs, x)
+			}
+		}
+		if tr.Versions = vs; len(vs) > 0 {
+			out = append(out, tr)
+		}
+	}
+	return out
 }

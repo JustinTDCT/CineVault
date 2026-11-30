@@ -1,0 +1,44 @@
+{
+  "key": {
+    "kind": "book",
+    "olid": "OL81613W"
+  },
+  "status": "ready",
+  "record_version": 2,
+  "published_at": "2026-11-30T12:00:00Z",
+  "edition_list_version": 2,
+  "editions": [
+    {
+      "edition": "original",
+      "status": "published",
+      "confidence": "high"
+    }
+  ],
+  "details": {
+    "title": "It",
+    "release_date": "1986-09-15",
+    "genres": [
+      "Horror"
+    ],
+    "min_age": 18,
+    "creators": [
+      "Stephen King"
+    ],
+    "publisher": "Viking",
+    "from": {
+      "creators": "openlibrary",
+      "genres": "googlebooks",
+      "min_age": "googlebooks",
+      "publisher": "googlebooks",
+      "release_date": "googlebooks",
+      "title": "openlibrary"
+    }
+  },
+  "sources": [
+    {
+      "id": "s1",
+      "name": "Open Library",
+      "url": "https://openlibrary.org/works/OL81613W"
+    }
+  ]
+}

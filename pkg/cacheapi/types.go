@@ -363,7 +363,13 @@ type ContributeItem struct {
 	OLID     string              `json:"olid,omitempty"`
 	CVID     int                 `json:"cvid,omitempty"`
 	Editions []ContributeEdition `json:"editions,omitempty"`
+	// MinAge is the age rating the server's own files carry (a comic's
+	// ComicInfo.xml AgeRating), as Details.MinAge; nil when they carry none.
+	MinAge *int `json:"min_age,omitempty"`
 }
+
+// MaxMinAge is the highest MinAge: 21 and up.
+const MaxMinAge = 21
 
 // Key returns the item's key.
 func (i ContributeItem) Key() Key {
@@ -399,6 +405,10 @@ type Details struct {
 	RuntimeMin     int      `json:"runtime_min,omitempty"`
 	Genres         []string `json:"genres,omitempty"`
 	ContentRatings []Rating `json:"content_ratings,omitempty"`
+	// MinAge is the youngest age a book, audiobook, comic, album or music
+	// video suits (0: all ages, 13: 13 and up), where a source says; films
+	// and shows use ContentRatings. nil: not known.
+	MinAge *int `json:"min_age,omitempty"`
 	// TV shows.
 	Status  string `json:"status,omitempty"` // e.g. "Ended", "Returning Series"
 	Network string `json:"network,omitempty"`

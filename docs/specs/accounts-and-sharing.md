@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (migrations 0023 to 0027) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built, with ratings for every library (migrations 0023 to 0028) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 
@@ -22,6 +22,7 @@ Status: Draft 3 · 29 Nov 2026 · decisions complete · phases 1 to 4 built (mig
 | 14 | How is it built? | **In layers, each tested on the server:** (1) owner, household members, sign-in, "Who's watching?" with PINs, every API call checked; (2) library permissions and age limits; (3) children and guests; (4) each person's own progress and Home layout. |
 | 15 | Progress for a title on both servers? | **Each copy keeps its own place:** watching Bob's copy of a film doesn't move where my copy resumes, since the two can be different cuts or lengths. Finishing Bob's copy does mark mine watched (built with linked servers). |
 | 16 | Can a child leave their profile alone? | **Each child has a Require PIN to switch users switch, set by a grown-up, on by default.** On: leaving needs a grown-up's PIN. Off: the child can go back to Who's watching; any other profile still needs its own PIN. |
+| 17 | Books, comics and music have no film certificate; how are they rated? | **Four ways, most specific first:** (1) a rating set by hand, for one title or for everything a library page shows (by artist or author, series, genre, "Not rated"…); (2) what the files say: a song or music video marked explicit (its edition, an iTunes advisory tag, "(Explicit)" in its name) counts as "Explicit music counts as" (18+ unless changed), every song of an album marked clean makes it All ages, a comic's ComicInfo.xml AgeRating gives its age; (3) the sources: the CineVault Cache's age for a subscriber, then Google Books (mature, Young Adult, Juvenile) and Open Library (young adult and children's subjects); (4) the library's **Titles with no rating count as** (Hidden by default, or an age). Explicit songs are hidden from an album, and explicit files from a title, for anyone whose limit is below explicit; clean "not explicit" never lowers a music video's age. |
 
 ## 1. Goal
 
@@ -108,4 +109,4 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 ## 10. Open questions
 
-None. Decisions 7 to 16 settled the rest on 29 Nov 2026.
+None. Decisions 7 to 17 settled the rest on 29 Nov 2026.

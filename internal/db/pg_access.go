@@ -101,12 +101,15 @@ func (d *DB) TitleGate(ctx context.Context, titleID int64, region string, subscr
 }
 
 // VersionTitle returns the title a file belongs to (through its edition,
-// episode or track); catalog.ErrNotFound if there's no such file.
-func (d *DB) VersionTitle(ctx context.Context, versionID int64) (int64, error) {
+// episode or track) and whether the file is marked explicit;
+// catalog.ErrNotFound if there's no such file.
+func (d *DB) VersionTitle(ctx context.Context, versionID int64) (int64, bool, error) {
 	var id int64
-	err := d.Pool.QueryRow(ctx, `SELECT e.title_id FROM versions v JOIN editions e ON e.id = v.edition_id WHERE v.id = $1`, versionID).Scan(&id)
+	var explicit bool
+	err := d.Pool.QueryRow(ctx, `SELECT e.title_id, COALESCE(v.explicit, false) FROM versions v JOIN editions e ON e.id = v.edition_id WHERE v.id = $1`,
+		versionID).Scan(&id, &explicit)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, catalog.ErrNotFound
+		return 0, false, catalog.ErrNotFound
 	}
-	return id, err
+	return id, explicit, err
 }

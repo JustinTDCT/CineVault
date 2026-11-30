@@ -183,6 +183,19 @@ func (d *DB) SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer
 	return d.Library(ctx, libraryID)
 }
 
+// SetUnratedMinAge sets what a library's titles with no rating count as (0
+// all ages, 13 for 13+); nil hides them from accounts with an age limit.
+func (d *DB) SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET unrated_min_age = $2 WHERE id = $1`, libraryID, age)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetRetryNotFoundDays sets how often a library's titles that weren't found
 // are looked up again (0 never).
 func (d *DB) SetRetryNotFoundDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error) {

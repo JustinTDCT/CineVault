@@ -66,6 +66,10 @@ type Found struct {
 	Series      string
 	SeriesIndex float64
 	Narrator    string
+	// MinAge is the youngest age the source says it suits, and which
+	// source ("googlebooks", "openlibrary"); nil when it doesn't say.
+	MinAge       *int
+	MinAgeSource string
 }
 
 // LookupStore is what the lookup matchers need from the database.
@@ -517,8 +521,12 @@ func (f BookFinder) found(ctx context.Context, w openlibrary.Work) (Found, bool,
 	if err != nil {
 		return Found{}, false, err
 	}
-	return Found{OLWorkID: w.ID, Name: w.Title, Artist: bookAuthors(w), Year: w.FirstPublishYear,
-		Overview: d.Description, Genres: openlibrary.Genres(d.Subjects, 4), CoverURL: w.CoverURL()}, true, nil
+	found := Found{OLWorkID: w.ID, Name: w.Title, Artist: bookAuthors(w), Year: w.FirstPublishYear,
+		Overview: d.Description, Genres: openlibrary.Genres(d.Subjects, 4), CoverURL: w.CoverURL()}
+	if found.MinAge = openlibrary.MinAge(d.Subjects); found.MinAge != nil {
+		found.MinAgeSource = "openlibrary"
+	}
+	return found, true, nil
 }
 
 // bookAuthors names a work's first two authors: "J.R.R. Tolkien & Christopher Tolkien".

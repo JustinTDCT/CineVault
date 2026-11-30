@@ -120,7 +120,8 @@ func TestIntegrationSortAndFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.Genres) != 5 || f.Genres[0] != (catalog.FacetCount{Value: "Horror", Count: 2}) ||
-		len(f.Ratings) != 2 || f.Ratings[0] != (catalog.FacetCount{Value: "R", Count: 2}) || f.YearMin != 1979 || f.YearMax != 2001 {
+		len(f.Ratings) != 3 || f.Ratings[0] != (catalog.FacetCount{Value: "R", Count: 2}) ||
+		f.Ratings[2] != (catalog.FacetCount{Value: catalog.RatingNone, Count: 1}) || f.YearMin != 1979 || f.YearMax != 2001 {
 		t.Errorf("facets = %+v", f)
 	}
 	letters, err := d.LibraryLetters(ctx, lib.ID, catalog.BrowseQuery{Genres: []string{"Horror"}, Region: "US"})
@@ -163,7 +164,7 @@ func TestIntegrationSortAndFilter(t *testing.T) {
 	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: limited}); got != "Alien, Toy Story, Unrated Thing" {
 		t.Errorf("PG-13 viewer allowed unrated sees %q", got)
 	}
-	if f, err := d.LibraryFacets(ctx, lib.ID, catalog.BrowseQuery{Region: "US", Access: limited}); err != nil || len(f.Ratings) != 1 || f.Ratings[0].Value != "G" {
+	if f, err := d.LibraryFacets(ctx, lib.ID, catalog.BrowseQuery{Region: "US", Access: limited}); err != nil || len(f.Ratings) != 2 || f.Ratings[0].Value != "G" || f.Ratings[1].Value != catalog.RatingNone {
 		t.Errorf("limited facets %+v %v", f, err)
 	}
 	if got := names(catalog.BrowseQuery{Sort: catalog.SortTitle, Access: catalog.TitleFilter{Hidden: []int64{lib.ID}}}); got != "" {

@@ -11,6 +11,6 @@
       "editions": [ { "edition": "original", "runtime_min": 48 }, { "edition": "deluxe", "runtime_min": 71 } ] },
     { "kind": "book", "olid": "OL45883W", "editions": [ { "edition": "original" } ] },
     { "kind": "audiobook", "olid": "OL45883W", "editions": [ { "edition": "unabridged", "runtime_min": 662 } ] },
-    { "kind": "comic", "cvid": 18166, "editions": [ { "edition": "original" } ] }
+    { "kind": "comic", "cvid": 18166, "editions": [ { "edition": "original" } ], "min_age": 17 }
   ]
 }

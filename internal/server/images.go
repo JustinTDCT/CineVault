@@ -1,6 +1,10 @@
 package server
 
-import "github.com/JustinTDCT/CineVault/internal/catalog"
+import (
+	"net/http"
+
+	"github.com/JustinTDCT/CineVault/internal/catalog"
+)
 
 // Every picture a page shows comes from this server (pkg/imagecache): the
 // remote addresses titles carry (TMDb, the Cover Art Archive, Open
@@ -37,6 +41,16 @@ func (s *Server) localTitle(t *catalog.Title) {
 func (s *Server) localTitles(ts []catalog.Title) {
 	for i := range ts {
 		s.localTitle(&ts[i])
+	}
+}
+
+// listTitles readies a list of titles for the request's viewer: images
+// from this server, and no explicit files for an age limit below them.
+func (s *Server) listTitles(r *http.Request, ts []catalog.Title) {
+	s.localTitles(ts)
+	v := requestViewer(r)
+	for i := range ts {
+		withoutExplicit(v, &ts[i])
 	}
 }
 

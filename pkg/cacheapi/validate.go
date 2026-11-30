@@ -212,6 +212,14 @@ func (r Record) Validate() error {
 	if (r.Credits != nil) != (r.Key.Kind == KindMusicVideo) {
 		return errors.New("a music video's record has credits, and only a music video's")
 	}
+	if d := r.Details; d != nil && d.MinAge != nil {
+		if *d.MinAge < 0 || *d.MinAge > MaxMinAge {
+			return fmt.Errorf("min_age %d is out of range", *d.MinAge)
+		}
+		if r.Key.Kind == KindMovie || r.Key.Kind == KindTV {
+			return errors.New("films and shows have content ratings, not min_age")
+		}
+	}
 	if err := r.Ratings.validate(); err != nil {
 		return err
 	}
@@ -408,6 +416,9 @@ func (r ContributeRequest) Validate() error {
 	for _, it := range r.Items {
 		if err := it.Key().Validate(); err != nil {
 			return err
+		}
+		if it.MinAge != nil && (*it.MinAge < 0 || *it.MinAge > MaxMinAge) {
+			return fmt.Errorf("%s: min_age %d is out of range", it.Key(), *it.MinAge)
 		}
 		if len(it.Editions) > MaxLookupEditions {
 			return fmt.Errorf("%s: at most %d editions", it.Key(), MaxLookupEditions)

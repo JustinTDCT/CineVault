@@ -28,7 +28,15 @@ func TestDisplaySettings(t *testing.T) {
 	if code, body := put(`{"rating_region": " gb "}`); code != 200 || saved.RatingRegion != "GB" || !strings.Contains(body, `"GB"`) {
 		t.Errorf("put: %d %s, saved %+v", code, body, saved)
 	}
-	for _, bad := range []string{`{"rating_region": "GBR"}`, `{"rating_region": ""}`, `{"region": "US"}`} {
+	// Explicit music: 18 until changed; changing it keeps the region.
+	if _, body := do(t, s, http.MethodGet, "/api/settings/display"); !strings.Contains(body, `"explicit_age": 18`) {
+		t.Errorf("default explicit age: %s", body)
+	}
+	if code, body := put(`{"explicit_age": 16}`); code != 200 || saved.ExplicitAge != 16 || saved.RatingRegion != "GB" || catalog.ExplicitAge() != 16 {
+		t.Errorf("explicit age: %d %s, saved %+v", code, body, saved)
+	}
+	catalog.SetExplicitAge(catalog.DefaultExplicitAge)
+	for _, bad := range []string{`{"rating_region": "GBR"}`, `{"rating_region": ""}`, `{"region": "US"}`, `{"explicit_age": 12}`, `{}`} {
 		if code, _ := put(bad); code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", bad, code)
 		}
