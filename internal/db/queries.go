@@ -165,7 +165,7 @@ const (
 		       v.id, v.path, v.size_bytes, COALESCE(v.label, ''), COALESCE(v.container, ''),
 		       COALESCE(v.audio_codec, ''), COALESCE(v.audio_channels, 0),
 		       COALESCE(v.duration_seconds, 0)::float8, COALESCE(v.bitrate, 0),
-		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0), v.explicit, v.file_age
+		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0), COALESCE(v.explicit, v.explicit_shared), v.file_age
 		FROM tracks tr
 		JOIN versions v ON v.track_id = tr.id
 		WHERE tr.title_id = $1
@@ -204,6 +204,10 @@ const (
 		    explicit         = CASE WHEN versions.edition_locked THEN versions.explicit ELSE EXCLUDED.explicit END,
 		    file_age         = EXCLUDED.file_age,
 		    read_version     = EXCLUDED.read_version,
+		    mb_recording_id  = CASE WHEN versions.size_bytes = EXCLUDED.size_bytes THEN versions.mb_recording_id END,
+		    fp_state         = CASE WHEN versions.size_bytes = EXCLUDED.size_bytes THEN versions.fp_state END,
+		    fp_checked_at    = CASE WHEN versions.size_bytes = EXCLUDED.size_bytes THEN versions.fp_checked_at END,
+		    explicit_shared  = CASE WHEN versions.size_bytes = EXCLUDED.size_bytes THEN versions.explicit_shared END,
 		    missing_since    = NULL`
 
 	sqlSetMissing = `
@@ -362,7 +366,7 @@ const (
 		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
 		       COALESCE(t.episode_order, ''), t.cache_extra, t.content_ratings,
 		       COALESCE(` + fileRatingExpr + `, ''), t.min_age, COALESCE(t.min_age_source, ''), lib.unrated_min_age,
-		       v.explicit, v.file_age
+		       COALESCE(v.explicit, v.explicit_shared), v.file_age
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

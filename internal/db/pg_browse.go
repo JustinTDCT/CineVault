@@ -40,8 +40,8 @@ func ageLabel(age string) string {
 // their files; NULL when they say nothing.
 const fileRatingExpr = `(CASE
 	WHEN t.media_type IN ('music', 'musicvideo') THEN (
-		SELECT CASE WHEN count(*) > 0 AND bool_and(fx.explicit IS TRUE) THEN 'Explicit'
-		            WHEN t.media_type = 'music' AND count(*) > 0 AND bool_and(fx.explicit IS FALSE) THEN 'All ages' END
+		SELECT CASE WHEN count(*) > 0 AND bool_and(COALESCE(fx.explicit, fx.explicit_shared) IS TRUE) THEN 'Explicit'
+		            WHEN t.media_type = 'music' AND count(*) > 0 AND bool_and(COALESCE(fx.explicit, fx.explicit_shared) IS FALSE) THEN 'All ages' END
 		FROM versions fx JOIN editions fe ON fe.id = fx.edition_id
 		WHERE fe.title_id = t.id AND fx.missing_since IS NULL)
 	WHEN t.media_type IN ('book', 'audiobook', 'comic') THEN (

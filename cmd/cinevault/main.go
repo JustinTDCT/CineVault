@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/JustinTDCT/CineVault/internal/acoustid"
 	"log/slog"
 	"net/http"
 	"os"
@@ -339,7 +340,35 @@ func run(log *slog.Logger) error {
 		SetupCode: func() string { return setupCode.Load().(string) },
 		SetupDone: func() { setupCode.Store("") }}
 
+	// Identify songs and music videos by their sound (fpcalc + AcoustID):
+	// on unless turned off ("fingerprints" setting).
+	const settingFingerprints = "fingerprints"
+	printsOn := func(ctx context.Context) bool {
+		var v struct {
+			Enabled bool `json:"enabled"`
+		}
+		ok, err := database.Setting(ctx, settingFingerprints, &v)
+		return err == nil && (!ok || v.Enabled)
+	}
+	prints := &acoustid.Worker{Store: database, Enabled: printsOn, Log: log,
+		Client: &acoustid.Client{AppKey: keys.Func("acoustid_app"), UserKey: keys.Func("acoustid"),
+			UserAgent: "CineVault/" + version}}
+	if why := prints.Why(context.Background(), time.Now()); why != "" {
+		log.Info("fingerprints: songs and music videos aren't identified by their sound", "why", why)
+	}
+	fingerprints := &server.Fingerprints{
+		Enabled: printsOn,
+		SetEnabled: func(ctx context.Context, on bool) error {
+			return database.SaveSetting(ctx, settingFingerprints, map[string]bool{"enabled": on})
+		},
+		Status: func(ctx context.Context) (server.FingerprintStatus, error) {
+			c, err := database.FingerprintCounts(ctx)
+			return server.FingerprintStatus{Enabled: printsOn(ctx), Waiting: prints.Why(ctx, time.Now()), Files: c, Worker: prints.Status()}, err
+		},
+	}
+
 	api := server.New(server.Options{
+		Fingerprints:       fingerprints,
 		Accounts:           accounts,
 		Version:            version,
 		Commit:             commit,
@@ -447,6 +476,7 @@ func run(log *slog.Logger) error {
 	reaperDone := make(chan struct{})
 	go func() { streamer.RunReaper(ctx); close(reaperDone) }()
 	go cache.Run(ctx)
+	go prints.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
 	errc := make(chan error, 1)

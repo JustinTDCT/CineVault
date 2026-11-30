@@ -220,6 +220,11 @@ func (r Record) Validate() error {
 			return errors.New("films and shows have content ratings, not min_age")
 		}
 	}
+	if r.Details != nil {
+		if err := validMarks(r.Key.Kind, r.Details.Recordings); err != nil {
+			return err
+		}
+	}
 	if err := r.Ratings.validate(); err != nil {
 		return err
 	}
@@ -420,6 +425,9 @@ func (r ContributeRequest) Validate() error {
 		if it.MinAge != nil && (*it.MinAge < 0 || *it.MinAge > MaxMinAge) {
 			return fmt.Errorf("%s: min_age %d is out of range", it.Key(), *it.MinAge)
 		}
+		if err := validMarks(it.Key().Kind, it.Recordings); err != nil {
+			return fmt.Errorf("%s: %w", it.Key(), err)
+		}
 		if len(it.Editions) > MaxLookupEditions {
 			return fmt.Errorf("%s: at most %d editions", it.Key(), MaxLookupEditions)
 		}
@@ -460,6 +468,31 @@ func (a *Artwork) validate() error {
 		if im.Kind == "" || im.Source == "" || !strings.HasPrefix(im.URL, "https://") {
 			return fmt.Errorf("artwork: an image needs a kind, a source and an https address (%q)", im.URL)
 		}
+	}
+	return nil
+}
+
+// validMarks checks recording marks: albums and music videos only, each
+// a MusicBrainz recording once, at most MaxRecordingMarks.
+func validMarks(kind string, marks []RecordingMark) error {
+	if len(marks) == 0 {
+		return nil
+	}
+	if kind != KindAlbum && kind != KindMusicVideo {
+		return errors.New("only albums and music videos have recordings")
+	}
+	if len(marks) > MaxRecordingMarks {
+		return fmt.Errorf("at most %d recordings", MaxRecordingMarks)
+	}
+	seen := map[string]bool{}
+	for _, m := range marks {
+		if !IsMBID(m.MBID) {
+			return fmt.Errorf("recording %q isn't a MusicBrainz ID (a lowercase UUID)", m.MBID)
+		}
+		if seen[m.MBID] {
+			return fmt.Errorf("recording %s is listed twice", m.MBID)
+		}
+		seen[m.MBID] = true
 	}
 	return nil
 }

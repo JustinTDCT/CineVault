@@ -44,6 +44,9 @@ type Options struct {
 	// Version and Commit are the running build (VERSION file and git).
 	Version string
 	Commit  string
+	// Fingerprints is "Identify songs by their sound" (fpcalc and AcoustID);
+	// nil: not offered.
+	Fingerprints *Fingerprints
 	// MetadataKeys is Settings → Metadata's keys; nil hides them.
 	MetadataKeys MetadataKeys
 	// DBAddr is shown in health errors; it never includes credentials.
@@ -205,6 +208,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/home", s.getHome)
 	mux.HandleFunc("GET /api/settings/home", s.getHomeLayout)
 	mux.HandleFunc("PUT /api/settings/home", s.putHomeLayout)
+	mux.HandleFunc("GET /api/settings/fingerprints", s.getFingerprints)
+	mux.HandleFunc("PUT /api/settings/fingerprints", s.putFingerprints)
 	mux.HandleFunc("POST /api/libraries/{id}/rate", s.rateTitles)
 	mux.HandleFunc("GET /api/me/home", s.getMyHome)
 	mux.HandleFunc("PUT /api/me/home", s.putMyHome)

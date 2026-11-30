@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -73,7 +74,14 @@ var sqlCacheItems = `
 	       COALESCE(t.cache_retry_at, 'epoch'::timestamptz), COALESCE(t.contributed_hash, ''),
 	       CASE WHEN t.media_type = 'comic' THEN (
 	           SELECT max(v.file_age)::int FROM versions v JOIN editions e ON e.id = v.edition_id
-	           WHERE e.title_id = t.id AND v.missing_since IS NULL) END
+	           WHERE e.title_id = t.id AND v.missing_since IS NULL) END,
+	       CASE WHEN t.media_type IN ('music', 'musicvideo') THEN (
+	           SELECT jsonb_agg(jsonb_build_object('mbid', r, 'explicit', x) ORDER BY r) FROM (
+	               SELECT ` + sqlRecordingOf + ` AS r, bool_or(v.explicit) AS x
+	               FROM versions v JOIN editions e ON e.id = v.edition_id
+	               WHERE e.title_id = t.id AND v.missing_since IS NULL AND v.explicit IS NOT NULL
+	                 AND ` + sqlRecordingOf + ` IS NOT NULL
+	               GROUP BY 1 LIMIT ` + fmt.Sprint(cacheapi.MaxRecordingMarks) + `) m) END
 	FROM titles t
 	WHERE t.match_status = 'matched' AND ` + sqlProviderID + ` IS NOT NULL
 	ORDER BY t.id`
@@ -108,7 +116,7 @@ func (d *DB) CacheItems(ctx context.Context) ([]cachesync.Item, error) {
 	for rows.Next() {
 		var it cachesync.Item
 		var kind, providerID string
-		if err := rows.Scan(&it.TitleID, &kind, &providerID, &it.Name, &it.State, &it.Version, &it.RetryAt, &it.ContributedHash, &it.FileAge); err != nil {
+		if err := rows.Scan(&it.TitleID, &kind, &providerID, &it.Name, &it.State, &it.Version, &it.RetryAt, &it.ContributedHash, &it.FileAge, &it.Recordings); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -218,6 +226,7 @@ func (d *DB) ApplyRecord(ctx context.Context, titleID int64, rec cacheapi.Record
 			if rec.Key.Kind != cacheapi.KindMovie && rec.Key.Kind != cacheapi.KindTV {
 				x.MinAge = d.MinAge
 			}
+			x.Recordings = d.Recordings
 		}
 		if !x.Empty() {
 			if extra, err = json.Marshal(x); err != nil {
@@ -226,6 +235,11 @@ func (d *DB) ApplyRecord(ctx context.Context, titleID int64, rec cacheapi.Record
 		}
 	}
 	if _, err := tx.Exec(ctx, sqlApplyTitle, titleID, rec.RecordVersion, rec.Status == cacheapi.StatusWithdrawn, sources, credits, extra); err != nil {
+		return err
+	}
+	// Explicit and clean marks for its recordings reach the files that
+	// carry no mark of their own.
+	if _, err := tx.Exec(ctx, sqlApplySharedMarks+` AND v.edition_id IN (SELECT id FROM editions WHERE title_id = $1)`, titleID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

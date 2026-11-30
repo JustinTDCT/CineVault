@@ -294,3 +294,27 @@ func TestMinAge(t *testing.T) {
 		t.Error("min_age -1 passed")
 	}
 }
+
+// Recording marks: albums and music videos only, MusicBrainz IDs, once each.
+func TestRecordingMarks(t *testing.T) {
+	ok := RecordingMark{MBID: "8f2e1d0c-3b4a-4c5d-9e6f-7a8b9c0d1e2f", Explicit: true}
+	album := ContributeItem{Kind: KindAlbum, MBID: "1d0e3a7f-6c2b-4e8a-9f1d-2b3c4d5e6f70", Recordings: []RecordingMark{ok}}
+	c := ContributeRequest{Install: "K3VQ7TZ2MXN4P6RBYC5HWJ8DLE9FGA2S", Items: []ContributeItem{album}}
+	if err := c.Validate(); err != nil {
+		t.Errorf("album marks: %v", err)
+	}
+	for name, marks := range map[string][]RecordingMark{
+		"not an MBID": {{MBID: "nope"}},
+		"twice":       {ok, ok},
+	} {
+		c.Items[0].Recordings = marks
+		if err := c.Validate(); err == nil {
+			t.Errorf("%s passed", name)
+		}
+	}
+	book := Record{Key: Key{Kind: KindBook, OLID: "OL81613W"}, Status: StatusReady, RecordVersion: 1,
+		Details: &Details{Title: "It", Recordings: []RecordingMark{ok}}}
+	if err := book.Validate(); err == nil {
+		t.Error("a book with recordings passed")
+	}
+}

@@ -24,7 +24,7 @@ build: web
 # A release build with the built-in metadata keys (docs/decisions/0004):
 # they come from $(BUILTIN_KEYS), a file kept outside the repository (mode
 # 600) with BUILTIN_TMDB_TOKEN, BUILTIN_TVDB_KEY, BUILTIN_COMICVINE_KEY,
-# BUILTIN_GOOGLE_BOOKS_KEY and BUILTIN_FANART_KEY. Users can override each
+# BUILTIN_GOOGLE_BOOKS_KEY, BUILTIN_FANART_KEY and BUILTIN_ACOUSTID_APP_KEY. Users can override each
 # in Settings → Metadata. Keys built in can be read from the program file.
 METAKEYS := github.com/JustinTDCT/CineVault/internal/metakeys
 release: web
@@ -33,7 +33,8 @@ release: web
 	go build -trimpath -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT) \
 	  -X $(METAKEYS).builtinTMDb=$$BUILTIN_TMDB_TOKEN -X $(METAKEYS).builtinTVDB=$$BUILTIN_TVDB_KEY \
 	  -X $(METAKEYS).builtinComicVine=$$BUILTIN_COMICVINE_KEY -X $(METAKEYS).builtinGoogleBooks=$$BUILTIN_GOOGLE_BOOKS_KEY \
-	  -X $(METAKEYS).builtinFanart=$$BUILTIN_FANART_KEY" -o bin/cinevault ./cmd/cinevault
+	  -X $(METAKEYS).builtinFanart=$$BUILTIN_FANART_KEY -X $(METAKEYS).builtinAcoustIDApp=$$BUILTIN_ACOUSTID_APP_KEY" \
+	  -o bin/cinevault ./cmd/cinevault
 	@echo "Built bin/cinevault with the built-in keys from $(BUILTIN_KEYS)"
 
 # Reinstalls npm packages only when package-lock.json changes.

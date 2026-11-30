@@ -150,6 +150,7 @@ The cache grows from every CineVault server, not only subscribers. A free server
 
 - `install` is a random ID made once per server. It isn't tied to an account, a token or a person.
 - Editions are Edition List IDs only. `runtime_min` is the owned file's duration, rounded.
+- `recordings` (30 Nov 2026) are an album's or music video's MusicBrainz recordings with `"explicit": true|false`, from the server's own files' marks only (their tags, edition or name), each file's recording found by its audio fingerprint (AcoustID) or a music video's match. Records answer with `details.recordings`: what servers agree on and what the cache's research found (cache decision 22); servers mark their files of those recordings that say neither themselves.
 - `min_age` (30 Nov 2026) is the age rating inside the server's own files: the highest ComicInfo.xml `AgeRating` among a comic's issues (`pkg/agerating`). The cache keeps it once per install and uses it when two or more agree (cache decision 21). Records answer with `details.min_age` for books, audiobooks, comics, albums and music videos; films and shows keep `content_ratings`.
 - Never file names, paths, file sizes, watch history or anything else from the library.
 - Subscribed servers send the same batch: their lookups don't carry runtimes.

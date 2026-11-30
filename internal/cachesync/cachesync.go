@@ -69,6 +69,9 @@ type Item struct {
 	// FileAge is the highest age rating inside a comic's files
 	// (ComicInfo.xml), shared as the contribution's min_age; nil none.
 	FileAge *int
+	// Recordings are the explicit or clean marks the title's own files
+	// give their recordings (never ones shared from the cache).
+	Recordings []cacheapi.RecordingMark
 }
 
 // Store is what the service needs from the database.
@@ -510,6 +513,7 @@ func (s *Service) Share(ctx context.Context) (ShareResult, error) {
 	for _, it := range items {
 		ci := cacheapi.ContributeItemFor(it.Key, it.Owned)
 		ci.MinAge = it.FileAge
+		ci.Recordings = it.Recordings
 		b, _ := json.Marshal(ci)
 		sum := sha256.Sum256(b)
 		h := hex.EncodeToString(sum[:8])

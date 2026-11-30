@@ -19,6 +19,7 @@ var (
 	builtinComicVine   string
 	builtinGoogleBooks string
 	builtinFanart      string
+	builtinAcoustIDApp string
 )
 
 // Service is one metadata source's key.
@@ -46,6 +47,11 @@ var Services = []Service{
 		What: "Books and audiobooks Open Library doesn't have. Works without a key, with a small shared daily quota.", builtin: func() string { return builtinGoogleBooks }},
 	{ID: "fanart", Name: "Fanart.tv", Env: "CINEVAULT_FANART_KEY", GetURL: "https://fanart.tv/get-an-api-key/",
 		What: "Artwork: logos, clear art, disc art. Your personal key shows newer images sooner.", builtin: func() string { return builtinFanart }},
+	{ID: "acoustid", Name: "AcoustID", Env: "CINEVAULT_ACOUSTID_KEY", GetURL: "https://acoustid.org/api-key",
+		What:    "Songs and music videos: identifies each file by its sound, so explicit and clean marks other servers' copies carry apply to yours. Your own user key, needed from 1 January 2027.",
+		builtin: func() string { return "" }},
+	{ID: "acoustid_app", Name: "AcoustID application key", Env: "CINEVAULT_ACOUSTID_APP_KEY", GetURL: "https://acoustid.org/new-application",
+		What: "CineVault's application key, built into releases. Only needed on a build without one.", builtin: func() string { return builtinAcoustIDApp }},
 }
 
 // Lookup finds a service by ID.

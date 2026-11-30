@@ -106,7 +106,7 @@ func (d *DB) TitleGate(ctx context.Context, titleID int64, region string, subscr
 func (d *DB) VersionTitle(ctx context.Context, versionID int64) (int64, bool, error) {
 	var id int64
 	var explicit bool
-	err := d.Pool.QueryRow(ctx, `SELECT e.title_id, COALESCE(v.explicit, false) FROM versions v JOIN editions e ON e.id = v.edition_id WHERE v.id = $1`,
+	err := d.Pool.QueryRow(ctx, `SELECT e.title_id, COALESCE(v.explicit, v.explicit_shared, false) FROM versions v JOIN editions e ON e.id = v.edition_id WHERE v.id = $1`,
 		versionID).Scan(&id, &explicit)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, catalog.ErrNotFound

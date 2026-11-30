@@ -309,10 +309,12 @@ type CacheExtra struct {
 	Languages      []string          `json:"languages,omitempty"`
 	ContentRatings []cacheapi.Rating `json:"content_ratings,omitempty"`
 	MinAge         *int              `json:"min_age,omitempty"`
-	Label          string            `json:"label,omitempty"`
-	Pages          int               `json:"pages,omitempty"`
-	ISBNs          []string          `json:"isbns,omitempty"`
-	ExternalIDs    map[string]string `json:"external_ids,omitempty"`
+	// Recordings are explicit and clean marks for the title's recordings.
+	Recordings  []cacheapi.RecordingMark `json:"recordings,omitempty"`
+	Label       string                   `json:"label,omitempty"`
+	Pages       int                      `json:"pages,omitempty"`
+	ISBNs       []string                 `json:"isbns,omitempty"`
+	ExternalIDs map[string]string        `json:"external_ids,omitempty"`
 }
 
 // Empty reports whether there's nothing to show.

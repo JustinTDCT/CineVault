@@ -21,7 +21,16 @@ const (
 	MaxRecordKeys     = 100  // keys in one records request
 	MaxReportMessage  = 1000 // characters in a mistake report's message
 	MaxLookupEditions = 20   // edition IDs passed with one lookup
+	MaxRecordingMarks = 200  // recordings marked on one title
 )
+
+// RecordingMark says whether one MusicBrainz recording, a song or music
+// video's audio, is explicit (true) or clean (false). The same recording
+// is the same content whatever file format holds it.
+type RecordingMark struct {
+	MBID     string `json:"mbid"`
+	Explicit bool   `json:"explicit"`
+}
 
 // Kinds of title. A key's kind decides its ID space: movies and shows use
 // TMDb IDs (movie 679 and TV show 679 are different works), music videos
@@ -366,6 +375,11 @@ type ContributeItem struct {
 	// MinAge is the age rating the server's own files carry (a comic's
 	// ComicInfo.xml AgeRating), as Details.MinAge; nil when they carry none.
 	MinAge *int `json:"min_age,omitempty"`
+	// Recordings are an album's or music video's recordings whose files on
+	// the server say they're explicit or clean (their tags, edition or
+	// name), with each file's recording found by its audio fingerprint or
+	// its MusicBrainz match.
+	Recordings []RecordingMark `json:"recordings,omitempty"`
 }
 
 // MaxMinAge is the highest MinAge: 21 and up.
@@ -409,6 +423,10 @@ type Details struct {
 	// video suits (0: all ages, 13: 13 and up), where a source says; films
 	// and shows use ContentRatings. nil: not known.
 	MinAge *int `json:"min_age,omitempty"`
+	// Recordings are an album's or music video's recordings known to be
+	// explicit or clean; servers mark their files of those recordings that
+	// say neither themselves.
+	Recordings []RecordingMark `json:"recordings,omitempty"`
 	// TV shows.
 	Status  string `json:"status,omitempty"` // e.g. "Ended", "Returning Series"
 	Network string `json:"network,omitempty"`
