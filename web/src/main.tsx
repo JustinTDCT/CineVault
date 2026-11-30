@@ -6,9 +6,12 @@ import "../../pkg/theme/tokens.css";
 import "../../pkg/theme/cinevault.css";
 import "./styles.css";
 import { App } from "./App";
+import { AuthGate } from "./pages/AuthGate";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <AuthGate>
+      <App />
+    </AuthGate>
   </StrictMode>,
 );

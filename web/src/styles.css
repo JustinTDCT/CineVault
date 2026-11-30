@@ -1964,3 +1964,73 @@ img {
 .home-rows li.is-off .home-rows__name { opacity: 0.55; }
 .home-rows__name { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .home-rows__move { display: inline-flex; gap: 4px; }
+
+/* ---------- Accounts: setup, sign-in, Who's watching (AuthGate) ---------- */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6) var(--space-4); background: var(--bg); color: var(--ink); font-family: var(--font-text); }
+.gate__card { width: min(30rem, 100%); display: grid; gap: var(--space-4); }
+.gate__card--wide { width: min(56rem, 100%); justify-items: center; text-align: center; }
+.gate__brand { font-size: 1.6rem; justify-self: start; }
+.gate__card--wide .gate__brand { justify-self: center; }
+.gate__title { margin: 0; }
+.gate__sub { margin: 0; }
+.gate__form { display: grid; gap: var(--space-3); }
+.gate__field { display: grid; gap: 6px; }
+.gate__label { font-weight: 600; color: var(--ink-2); }
+.gate__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+.gate__submit { justify-self: start; margin-top: var(--space-2); }
+.gate__signout { margin-top: var(--space-5); color: var(--ink-3); }
+@media (max-width: 520px) { .gate__pair { grid-template-columns: 1fr; } }
+
+.avatar {
+  display: inline-grid; place-items: center; flex: none; border-radius: var(--radius-md); color: #fff;
+  font: 400 1em/1 "Bebas Neue", var(--font-display, sans-serif); letter-spacing: 0.02em; user-select: none;
+}
+.avatar--large { width: 8.5rem; height: 8.5rem; font-size: 4.2rem; }
+.avatar--small { width: 2rem; height: 2rem; font-size: 1.1rem; border-radius: var(--radius-sm); }
+.avatar--tone0 { background: linear-gradient(135deg, #1f6fb0, #6fd3ff); }
+.avatar--tone1 { background: linear-gradient(135deg, #8a2f6b, #e46aa8); }
+.avatar--tone2 { background: linear-gradient(135deg, #1f7a52, #5fd49a); }
+.avatar--tone3 { background: linear-gradient(135deg, #9a5a12, #f0b04a); }
+.avatar--tone4 { background: linear-gradient(135deg, #4b3aa0, #9a8af0); }
+.avatar--tone5 { background: linear-gradient(135deg, #8a2b22, #f07a5f); }
+
+.profiles { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-5); }
+.profile {
+  display: grid; justify-items: center; gap: var(--space-2); padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; font: inherit;
+}
+.profile .avatar { outline: 3px solid transparent; outline-offset: 3px; transition: outline-color 0.15s, transform 0.15s; }
+.profile:hover .avatar, .profile:focus-visible .avatar { outline-color: var(--ink); transform: scale(1.04); }
+.profile:focus-visible { outline: none; }
+.profile:hover .profile__name, .profile:focus-visible .profile__name { color: var(--ink); }
+.profile__name { font-size: 1.1rem; }
+
+.pinpad { display: grid; justify-items: center; gap: var(--space-3); }
+.pinpad form { display: grid; justify-items: center; gap: var(--space-3); }
+.pinpad__who { margin: 0; font-size: 1.15rem; color: var(--ink-2); }
+.pinpad__input { width: 12rem; text-align: center; font-size: 1.8rem; letter-spacing: 0.4em; }
+.pinpad__keys { display: grid; grid-template-columns: repeat(3, 4.25rem); gap: 10px; }
+.pinpad__key {
+  height: 4.25rem; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink);
+  font: 700 1.5rem var(--font-text); cursor: pointer;
+}
+.pinpad__key:hover:not(:disabled), .pinpad__key:focus-visible { border-color: var(--accent); outline: none; }
+.pinpad__key--small { font-size: 1.2rem; }
+.pinpad__key--go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-size: 1.1rem; }
+.pinpad__key:disabled { opacity: 0.5; cursor: default; }
+.pinpad__problem { margin: 0; color: var(--removed); }
+
+/* The chosen profile, at the bottom of the side bar. */
+.profile-chip { display: flex; align-items: center; gap: 10px; padding: 8px 4px 0; border-top: 1px solid var(--line); margin-top: 6px; }
+.profile-chip__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+
+/* Settings → Users and My account. */
+.user-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.user-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); flex-wrap: wrap; }
+.user-row.is-off { opacity: 0.6; }
+.user-row__text { display: grid; gap: 2px; flex: 1; min-width: 12rem; }
+.user-row__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-btn.cv-btn--danger { border-color: var(--removed); color: var(--removed); background: transparent; }
+.account-form { display: grid; gap: var(--space-3); min-width: min(26rem, 80vw); }
+.account-form label { display: grid; gap: 6px; }
+.account-form .account-form__check { display: flex; align-items: center; gap: 8px; }
+.account-form--inline { max-width: 26rem; margin-top: var(--space-4); }

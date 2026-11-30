@@ -71,6 +71,9 @@ type Options struct {
 	Lookups map[string]Lookup
 	// Sources are the metadata source choices; nil hides them.
 	Sources *SourceSettings
+	// Accounts turns sign-in on: every /api call then needs a signed-in
+	// device and a chosen profile. Nil leaves the API open (tests).
+	Accounts *Accounts
 	// Display holds the rating region; nil means the default (US).
 	Display *DisplaySettings
 	// Home reads Home's rows; nil disables GET /api/home. HomeLayout keeps
@@ -248,7 +251,11 @@ func (s *Server) Handler() http.Handler {
 		// GET only, so a wrong method on an API route still gets 405.
 		mux.Handle("GET /", s.opt.UI)
 	}
-	return mux
+	if s.opt.Accounts == nil {
+		return mux
+	}
+	s.accountRoutes(mux)
+	return s.guard(mux)
 }
 
 type dbStatus struct {

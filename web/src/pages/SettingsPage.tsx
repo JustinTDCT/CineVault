@@ -11,15 +11,19 @@ import { OverlayDesigner } from "../components/OverlayDesigner";
 import { DeleteLibrary, deletedSummary, keptSummary } from "../components/DeleteLibrary";
 import { Dialog } from "../components/Dialog";
 import type { Kept, MetadataKey, MetadataSources } from "../api";
+import { MyAccountSection, UsersSection } from "../components/AccountSettings";
+import { useOptionalProfile } from "./AuthGate";
 
 /** The groups of Settings, listed down the side as in Plex and Jellyfin. */
-const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string }[] = [
+const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: string; everyone?: boolean }[] = [
   { id: "general", label: "General", icon: "server", blurb: "This server: version, database and metadata" },
   { id: "libraries", label: "Libraries", icon: "folders", blurb: "Folders, scanning and adding libraries" },
   { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "cache", label: "CineVault Cache", icon: "cache", blurb: "Edition details, your subscription and sharing" },
-  { id: "about", label: "About", icon: "about", blurb: "This server, and where its information comes from" },
+  { id: "users", label: "Users", icon: "users", blurb: "Everyone who uses this server" },
+  { id: "account", label: "My account", icon: "user", blurb: "Your PIN and password", everyone: true },
+  { id: "about", label: "About", icon: "about", blurb: "This server, and where its information comes from", everyone: true },
 ];
 
 export function SettingsPage({
@@ -31,7 +35,10 @@ export function SettingsPage({
   libraries: Library[] | null;
   onLibrariesChanged?: () => void;
 }) {
-  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  // Members see their own account and About; admins see everything.
+  const who = useOptionalProfile();
+  const shown = SECTIONS.filter((s) => s.everyone || !who || who.profile.is_admin);
+  const current = shown.find((s) => s.id === section) ?? shown[0];
   // On phones the groups are a row that scrolls: keep the current one in view.
   const currentLink = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -45,7 +52,7 @@ export function SettingsPage({
         </h1>
       </div>
       <nav className="cv-settings-nav" aria-label="Settings">
-        {SECTIONS.map((s) => (
+        {shown.map((s) => (
           <a
             key={s.id}
             ref={s.id === current.id ? currentLink : undefined}
@@ -71,6 +78,10 @@ export function SettingsPage({
           <PlaybackSettings />
         ) : current.id === "cache" ? (
           <CacheSettingsSection />
+        ) : current.id === "users" ? (
+          <UsersSection />
+        ) : current.id === "account" ? (
+          <MyAccountSection />
         ) : (
           <AboutSection />
         )}

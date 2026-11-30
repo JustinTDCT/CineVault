@@ -461,10 +461,16 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** For a 401: "signin_required" or "profile_required". */
+    readonly code = "",
   ) {
     super(message);
   }
 }
+
+/** Fired on window when the server says this device must sign in again or
+ *  choose who's watching; the sign-in gate listens for it. */
+export const AUTH_EVENT = "cinevault:auth";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -480,7 +486,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = data && typeof data.error === "string" ? data.error : `The server answered ${res.status}.`;
-    throw new ApiError(msg, res.status);
+    const code = data && typeof data.code === "string" ? data.code : "";
+    if (res.status === 401 && code && !path.startsWith("/api/auth/")) {
+      window.dispatchEvent(new CustomEvent(AUTH_EVENT, { detail: code }));
+    }
+    throw new ApiError(msg, res.status, code);
   }
   return data as T;
 }
@@ -508,6 +518,43 @@ export interface BrowsePage {
   total: number;
   /** On the first page only: what the library can be filtered by. */
   facets?: Facets;
+}
+
+/** An account (never its password or PIN). */
+export interface User {
+  id: number;
+  kind: "owner" | "member" | "child" | "guest";
+  name: string;
+  email?: string;
+  is_admin: boolean;
+  has_pin: boolean;
+  disabled: boolean;
+  created_at: string;
+}
+
+/** GET /api/auth/state: what to show first. */
+export interface AuthState {
+  setup_needed: boolean;
+  signed_in: boolean;
+  profile?: User;
+}
+
+/** A profile on "Who's watching?". */
+export interface ProfileCard {
+  id: number;
+  name: string;
+  kind: User["kind"];
+  has_pin: boolean;
+}
+
+/** Making an account (or the owner, with the setup code). */
+export interface AccountForm {
+  code?: string;
+  name: string;
+  email: string;
+  password: string;
+  pin: string;
+  is_admin?: boolean;
 }
 
 /** One row of Home, as GET /api/home sends it. */
@@ -590,6 +637,23 @@ export const api = {
     q.set("limit", String(limit));
     return request<BrowsePage>("GET", `/api/libraries/${libraryId}/browse?${q}`);
   },
+  authState: () => request<AuthState>("GET", "/api/auth/state"),
+  setupOwner: (f: AccountForm) => request<AuthState>("POST", "/api/auth/setup", f),
+  signIn: (email: string, password: string) => request<AuthState>("POST", "/api/auth/login", { email, password }),
+  signOut: () => request<null>("POST", "/api/auth/logout"),
+  profiles: () => request<ProfileCard[]>("GET", "/api/auth/profiles"),
+  chooseProfile: (userId: number, pin: string) => request<AuthState>("POST", "/api/auth/profile", { user_id: userId, pin }),
+  switchProfile: () => request<null>("POST", "/api/auth/switch"),
+  users: () => request<User[]>("GET", "/api/users"),
+  createUser: (f: AccountForm) => request<User>("POST", "/api/users", f),
+  updateUser: (id: number, up: { name?: string; email?: string; is_admin?: boolean; disabled?: boolean }) =>
+    request<User>("PATCH", `/api/users/${id}`, up),
+  deleteUser: (id: number) => request<null>("DELETE", `/api/users/${id}`),
+  resetPassword: (id: number, password: string) => request<null>("PUT", `/api/users/${id}/password`, { password }),
+  resetPIN: (id: number, pin: string) => request<null>("PUT", `/api/users/${id}/pin`, { pin }),
+  me: () => request<User>("GET", "/api/me"),
+  changeMyPassword: (current: string, password: string) => request<null>("PUT", "/api/me/password", { current, password }),
+  changeMyPIN: (current: string, pin: string) => request<null>("PUT", "/api/me/pin", { current, pin }),
   home: () => request<HomeData>("GET", "/api/home"),
   homeLayout: () => request<HomeLayout>("GET", "/api/settings/home"),
   setHomeLayout: (l: HomeLayout) =>

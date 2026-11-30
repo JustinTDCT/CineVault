@@ -1,6 +1,6 @@
 # Feature spec: Accounts, households and sharing
 
-Status: Draft 2 · 29 Nov 2026 · decisions complete · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
+Status: Draft 3 · 29 Nov 2026 · decisions complete · phase 1 built (migration 0023) · Related: [feature list](../research/feature-master-list.md) rows USR-01, USR-02, USR-08, USR-12 to USR-14, REM-01, REM-04, REM-10, ADM-15 · [earlier version notes](../research/earlier-version-notes.md)
 
 ## Decisions log
 
@@ -16,6 +16,10 @@ Status: Draft 2 · 29 Nov 2026 · decisions complete · Related: [feature list](
 | 8 | Viewers in other countries? | **Each limit is checked in its own country's ratings, and a title must pass every one.** A title with no rating in that country counts as unrated (decision 7). |
 | 9 | Names in reports? | **Guests by name** (they're my accounts); **linked servers only as the link** ("Bob's server"). |
 | 10 | Who decides whether a viewer sees unrated titles? | **Both sides.** The sharing owner allows unrated titles **per shared library** (home movies yes, movies no). Each account has its own **Allow unrated items** switch, set only by someone above it (the owner, an admin, a parent; never a child, never the account itself if it has an age limit). An unrated title shows only when the library allows it **and** the viewer's account does. With the switch on, the parent takes responsibility for what unrated titles their child sees. |
+| 11 | Signing in at home? | **Every device signs in once** with email and password and stays signed in (30 days). It then **always opens on "Who's watching?"**, Netflix style: picking a profile needs that profile's PIN, so nobody can carry on as the previous person. The chosen profile lasts until the browser closes or 2 hours without use; "Switch profile" goes back to the picker. |
+| 12 | Sign-in name? | **Email and password.** |
+| 13 | Existing installs? | **The owner keeps everything:** the first account made on an existing server is the owner, with its watch progress, Home layout and settings. Making it needs the one-time setup code the server prints in its log, so nobody else on the network can claim the server first. |
+| 14 | How is it built? | **In layers, each tested on the server:** (1) owner, household members, sign-in, "Who's watching?" with PINs, every API call checked; (2) library permissions and age limits; (3) children and guests; (4) each person's own progress and Home layout. |
 
 ## 1. Goal
 
@@ -102,4 +106,4 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 ## 10. Open questions
 
-None. Decisions 7 to 10 settled the rest on 29 Nov 2026.
+None. Decisions 7 to 14 settled the rest on 29 Nov 2026.

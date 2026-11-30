@@ -29,6 +29,10 @@ const paths: Record<string, string> = {
   playback: "M3 5h18v14H3zM10 9l5 3-5 3z",
   cache: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4",
   key: "M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0115 7z",
+  users: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M16 3.5a4 4 0 010 7.5M18 14a5 5 0 014 5v2",
+  user: "M12 11a4 4 0 100-8 4 4 0 000 8zM4 21v-1a7 7 0 0114 0v1",
+  switch: "M7 7h13l-4-4M17 17H4l4 4",
+  signout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
 };
 
 export function Icon({ name, filled = false }: { name: MediaType | keyof typeof paths; filled?: boolean }) {

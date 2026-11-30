@@ -12,9 +12,13 @@ import { Toaster } from "./components/Toast";
 import { LibrariesContext } from "./components/Overlays";
 import { JobsProvider, useJobs } from "./components/Jobs";
 import { isActive, jobLine } from "./jobs";
+import { Avatar, useOptionalProfile } from "./pages/AuthGate";
 
 export function App() {
   const route = useRoute();
+  const who = useOptionalProfile();
+  // Without accounts (tests) everything shows, as before.
+  const admin = !who || who.profile.is_admin;
   const [libraries, setLibraries] = useState<Library[] | null>(null);
   const [error, setError] = useState("");
 
@@ -31,10 +35,10 @@ export function App() {
     loadLibraries();
   }, [loadLibraries]);
 
-  // With no libraries yet, Home is setup.
+  // With no libraries yet, Home is setup (for an admin; others can't add one).
   useEffect(() => {
-    if (route.page === "home" && libraries !== null && libraries.length === 0) navigate("/setup", true);
-  }, [route, libraries]);
+    if (admin && route.page === "home" && libraries !== null && libraries.length === 0) navigate("/setup", true);
+  }, [route, libraries, admin]);
 
   const currentLibraryId = route.page === "library" || route.page === "title" ? route.libraryId : null;
   const current = (yes: boolean) => (yes ? { "aria-current": "page" as const, className: "cv-nav-item is-current" } : { className: "cv-nav-item" });
@@ -60,16 +64,27 @@ export function App() {
               <NavBusy libraryId={l.id} />
             </a>
           ))}
-          <a {...linkTo("/setup")} {...current(route.page === "setup")}>
-            <Icon name="plus" />
-            <span className="cv-nav-add">Add library</span>
-          </a>
+          {admin ? (
+            <a {...linkTo("/setup")} {...current(route.page === "setup")}>
+              <Icon name="plus" />
+              <span className="cv-nav-add">Add library</span>
+            </a>
+          ) : null}
           <div className="cv-sidebar__spacer" />
           <BuildVersion />
-          <a {...linkTo("/settings")} {...current(route.page === "settings")}>
+          <a {...linkTo(admin ? "/settings" : "/settings/account")} {...current(route.page === "settings")}>
             <Icon name="settings" />
             Settings
           </a>
+          {who ? (
+            <div className="profile-chip">
+              <Avatar name={who.profile.name} id={who.profile.id} size="small" />
+              <span className="profile-chip__name">{who.profile.name}</span>
+              <button type="button" className="cv-btn cv-btn--icon cv-btn--small" title="Switch profile" aria-label="Switch profile" onClick={who.switchProfile}>
+                <Icon name="switch" />
+              </button>
+            </div>
+          ) : null}
         </nav>
 
         <main className="cv-main">
@@ -84,6 +99,12 @@ export function App() {
             </div>
           ) : route.page === "home" ? (
             <HomePage libraries={libraries} />
+          ) : route.page === "setup" && !admin ? (
+            <div className="cv-page">
+              <div className="cv-notice">
+                <p>Only an admin can add libraries.</p>
+              </div>
+            </div>
           ) : route.page === "setup" ? (
             <div className="cv-page">
               <SetupPage

@@ -21,6 +21,7 @@ import (
 
 	"github.com/JustinTDCT/CineVault/internal/artwork"
 	"github.com/JustinTDCT/CineVault/internal/audible"
+	"github.com/JustinTDCT/CineVault/internal/auth"
 	"github.com/JustinTDCT/CineVault/internal/cachesync"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/comic"
@@ -313,7 +314,32 @@ func run(log *slog.Logger) error {
 		log.Info("metadata: CINEVAULT_COMICVINE_KEY not set; comic series aren't matched to Comic Vine")
 	}
 
+	// Accounts (decisions 11–13): until the owner exists, a one-time setup
+	// code is printed here, and making the owner needs it.
+	var setupCode atomic.Value
+	setupCode.Store("")
+	{
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		n, err := database.CountUsers(c)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("count accounts: %w", err)
+		}
+		if n == 0 {
+			code, err := auth.NewSetupCode()
+			if err != nil {
+				return err
+			}
+			setupCode.Store(code)
+			log.Warn("no owner account yet: open the web app and make one with this setup code", "setup_code", code)
+		}
+	}
+	accounts := &server.Accounts{Store: database,
+		SetupCode: func() string { return setupCode.Load().(string) },
+		SetupDone: func() { setupCode.Store("") }}
+
 	api := server.New(server.Options{
+		Accounts:           accounts,
 		Version:            version,
 		Commit:             commit,
 		MetadataKeys:       keys,
@@ -403,6 +429,11 @@ func run(log *slog.Logger) error {
 		defer t.Stop()
 		for {
 			api.RetryNotFound(ctx)
+			if n, err := database.DeleteExpiredSessions(ctx); err != nil {
+				log.Warn("remove expired sign-ins", "error", err)
+			} else if n > 0 {
+				log.Info("removed expired sign-ins", "count", n)
+			}
 			select {
 			case <-t.C:
 			case <-ctx.Done():

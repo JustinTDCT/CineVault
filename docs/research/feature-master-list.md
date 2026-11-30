@@ -8,7 +8,7 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features + 19 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (29 Nov 2026):** 16 done · 3 built, not yet tested on the server · 24 partial · 133 not started · 7 not planned. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (29 Nov 2026):** 17 done · 3 built, not yet tested on the server · 27 partial · 129 not started · 7 not planned. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -135,8 +135,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
-| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  | **Not started** | — | Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access. Earlier notes: A registered owner account, shared accounts and sub-accounts with child safeguards. Library permissions per user, local and remote: None (hidden), View or Edit. |
-| USR-02 | Quick profile switching | Yes | Yes | In progress | 154 (Jellyfin) |  | **Not started** | — | Profiles to switch between, with PINs. Earlier notes: Fast user switching with a PIN (4 digits by default). |
+| USR-01 | Multiple users with per-user libraries and parental controls | Yes | Yes | Yes | — |  | **Partial** | Phase 1 (29 Nov, untested on the server): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account. | Phase 2: library permissions and age limits; phase 3: children and guests; phase 4: each person's own progress and Home. Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access. Earlier notes: A registered owner account, shared accounts and sub-accounts with child safeguards. Library permissions per user, local and remote: None (hidden), View or Edit. |
+| USR-02 | Quick profile switching | Yes | Yes | In progress | 154 (Jellyfin) |  | **Done** | Who's watching? on every device, a PIN for each profile, Switch profile in the side bar (29 Nov). | Avatars (USR-14). Earlier notes: Fast user switching with a PIN (4 digits by default). |
 | USR-03 | User groups **Gap** | — | Requested | Requested | 202 (Jellyfin) |  | **Not started** | — | User groups. |
 | USR-04 | Single sign-on (OIDC / OAuth) **Gap** | Partial | Requested | Planned | 1,191 (Jellyfin) | Centralized login is Emby's top tracked server request. | **Not started** | — | OIDC sign-in. |
 | USR-05 | LDAP | No | Paid | Plugin | — |  | **Not started** | — | LDAP. |
@@ -146,8 +146,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | USR-09 | Per-user interface language **Gap** | — | — | Requested | 219 (Jellyfin) |  | **Not started** | — | Interface languages (the app is English only). |
 | USR-10 | Works without a cloud account | No | Partial | Yes | — |  | **Done** | No account needed; the cache is optional and can be turned off. | — |
 | USR-11 | No tracking or telemetry | No | — | Yes | — |  | **Done** | No telemetry; the cache never logs who asked for what (spec §9). | — |
-| USR-12 | Password rules (length, complexity) and PIN length | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Comes with accounts (USR-01). |
-| USR-13 | Register the server to an owner account (for subscriptions) | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Register the server with the owner's account; subscriptions later go through it. |
+| USR-12 | Password rules (length, complexity) and PIN length | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Partial** | Passwords of 12 characters or more; PINs of 4 to 8 digits; wrong PINs and sign-ins lock for a while. | Rules set in Settings (length, complexity), per the earlier notes. |
+| USR-13 | Register the server to an owner account (for subscriptions) | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Partial** | The owner's account is made with a one-time setup code from the server's log. | Register the server with the owner's account; subscriptions later go through it. |
 | USR-14 | Avatars: built-in ones or your own upload | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Comes with accounts (USR-01). |
 | USR-15 | Per-user poster overlay layout that overrides the library's | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Partial** | Overlay layouts per library. | A per-user layout that overrides the library's. |
 
