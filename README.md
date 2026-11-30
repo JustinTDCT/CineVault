@@ -7,14 +7,16 @@ This is a fresh start (November 2026). Earlier work is preserved on these branch
 - `v2-archive`: the previous main branch, archived 26 Nov 2026
 - `v1-archive`: the earlier archive
 
-## Status (29 Nov 2026)
+## Status (30 Nov 2026)
 
 **Working and tested on the test server** (10.150.125.60, NVIDIA A2):
 - Movies with editions and versions, matched to TMDb; playback with direct play or NVENC HLS conversion, throttled so FFmpeg pauses 3 min ahead
 - TV shows with seasons and episodes (owned and missing)
 - Music, music videos, audiobooks (chapters, resume, speed), ebooks (EPUB/MOBI/AZW3 reader, PDF in the browser) and comics (CBZ natively; CBR/CB7/CBT need `libarchive-tools`; comics haven't been tested on the server yet)
+- Accounts, phases 1–4 (sign-in, Who's watching, members, children, guests, library access and age limits, each person's own progress and Home) and Require PIN to switch users (30 Nov)
+- Songs and music videos identified by their sound with fpcalc and AcoustID: 1,043 of 1,054 files matched on .60 (30 Nov)
 
-**Built 27 Nov 2026, not yet tested on the server:**
+**Built since 27 Nov 2026, newest first** (those tested on .60 are in the list above; Settings → Analysis and the library popup run on .60 but haven't been tried in full; space used and the new Add a library haven't been deployed yet):
 - **Music videos with MTV-style credits** (cache decision 11). Each scan matches music videos to MusicBrainz (no key needed, one request a second, 503s retried with back-off): the recording, its album and year, shown on the title page. The album is the artist's own earliest official album or EP with the song (one named after the song itself counts as a single); releases by "Various Artists" never count, because every compilation's copy of a song can be its own MusicBrainz recording. A file name with no artist isn't matched. Matched videos are looked up, synced and shared with the CineVault Cache like movies, keyed by the MusicBrainz recording. On subscribed servers, the cache's credits (artist, "song", album (year), label and director) fade in at the bottom right of the picture (not the black bars around it) from 0:01 for 10 seconds, and again for the last 10 seconds, held to the end. Without a subscription there's no overlay, but music videos are still shared when sharing is on. Migration 0011
 - **Lookups for every library** (migration 0012). Scans look albums up on MusicBrainz (release group, year, genres, cover from the Cover Art Archive), books and audiobooks on Open Library (work, author, first publication year, description, subjects, cover), falling back to Google Books, and Audible by ASIN when turned on (docs/decisions/0002) and comic series on Comic Vine (with `CINEVAULT_COMICVINE_KEY`: start year, publisher, description, cover). Lookups win over what the files say by default; a library's **Prefer what the files say** switch makes them only fill gaps. **Edit details** on a title page saves and locks the fields you change, and **Lock** stops every automatic change to a title. Matched albums, books, audiobooks and comics are looked up, synced and shared with the CineVault Cache like movies (kinds `album`, `book`, `audiobook`, `comic`).
 - **Better matching** (migration 0017, docs/decisions/0003). IDs in file and folder names (`{tmdb-272}`, `[tmdbid-272]`, `{imdb-tt0372784}`, `[imdbid-…]`, `{tvdb-…}`), `.plexmatch` and Kodi `.nfo` files match movies and shows exactly; so do the IDs taggers write into files (Picard's MusicBrainz tags, ComicInfo.xml's Comic Vine link, an audiobook's `metadata.opf`). A close title that isn't certain is held as "review" for Fix Match instead of "not found". Titles not found are looked up again weekly (a setting per library). Shows can follow another episode order: TMDb's episode groups, or TheTVDB's DVD, absolute and other orders with `CINEVAULT_TVDB_KEY`.
@@ -38,12 +40,14 @@ This is a fresh start (November 2026). Earlier work is preserved on these branch
 **Built, not yet tested on the server:** the CineVault Cache client (`internal/cachesync`, migration 0009): lookups after matching, the scheduled update check, the daily share of titles, greyed "Not in library" editions, "What's different in this cut", "Report a mistake", a "Medium confidence" label, and a Settings page. The cache's research worker now fills pending titles on its own (cache build step 4, 27 Nov 2026): *Alien* is published there, and shows up here at the next update check.
 
 **Next, in order** (the full picture is the CineVault columns of [docs/research/feature-master-list.md](docs/research/feature-master-list.md)):
-1. Try what's built on .60: matching (IDs in names, review, episode orders), Settings → Metadata, album joining, sorting and filters, Customize Home
-2. Accounts, households and sharing ([docs/specs/accounts-and-sharing.md](docs/specs/accounts-and-sharing.md)): owner, members, children, hidden guests, permissions and age limits, then HTTPS and linked servers
-3. Subtitles (external `.srt` files next to the video first)
-4. Search, then watched marks and favourites
-5. Collections ([docs/specs/collections-and-viewing-orders.md](docs/specs/collections-and-viewing-orders.md))
-6. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service
+1. Deploy and try on .60: space used per library (migration 0034, then scan each library once), the new Add a library, the library settings popup with several folders, Settings → Analysis
+2. Keep a title's progress and edits when its files move or are renamed within a library (MET-31)
+3. Remote access over HTTPS, then linked servers and play reports ([docs/specs/accounts-and-sharing.md](docs/specs/accounts-and-sharing.md) §5–§7)
+4. Subtitles (external `.srt` files next to the video first)
+5. Search, then watched marks and favourites
+6. Collections ([docs/specs/collections-and-viewing-orders.md](docs/specs/collections-and-viewing-orders.md))
+7. The analysis tasks shown as "Coming later": duplicate videos (pHash), intros and credits, seek-bar previews, chapter pictures, loudness, commercials
+8. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service
 
 ## Development quick start
 

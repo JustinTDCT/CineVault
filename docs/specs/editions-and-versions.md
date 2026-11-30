@@ -135,6 +135,8 @@ Per-edition processing then runs, because timelines differ between cuts:
 - seek-bar thumbnails
 - chapter images
 
+*As built (30 Nov 2026):* these are tasks on **Settings → Analysis**, each on or off for the server and overridable per library (README, migration 0033), shown as "Coming later" until built, next to finding duplicate videos (perceptual hashes), evening out loudness and finding commercials. Identifying songs by their sound (fpcalc and AcoustID) is the first task built.
+
 **c. Image data**, filled per edition with fallbacks:
 1. **Edition-specific artwork** from providers when it exists. Music is strong here: MusicBrainz models a release group (title) with multiple releases (editions), and the Cover Art Archive has per-release covers. Edition-specific art is rarer for movies and TV, so fanart.tv and similar sources are tried.
 2. **Fallback:** the title's poster with a generated edition ribbon (for example "DIRECTOR'S CUT"). **On by default** (decision 6). Settings → Display → "Edition ribbon on artwork" turns it off.
