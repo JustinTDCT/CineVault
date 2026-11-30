@@ -103,7 +103,7 @@ STATUS = {
     "MUS-09": ("X", "", "Comes with mobile apps (APP-03)."),
     "MUS-10": ("N", "", "A music-only app or view."),
     # Accounts & security
-    "USR-01": ("P", "Phase 1 (29 Nov, untested on the server): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account.", "Phase 2: library permissions and age limits; phase 3: children and guests; phase 4: each person's own progress and Home. Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access."),
+    "USR-01": ("P", "Phase 1 (29 Nov, tested on .60): owner with a setup code, household members, admins, email and password sign-in per device, every API call checked; Settings → Users and My account.", "Phase 2: library permissions and age limits; phase 3: children and guests; phase 4: each person's own progress and Home. Spec: docs/specs/accounts-and-sharing.md. Owner, household members, children and guests (hidden from the household); None/View/Edit per library; age limits by region (ratings are stored since 29 Nov). Needed before remote access."),
     "USR-02": ("D", "Who's watching? on every device, a PIN for each profile, Switch profile in the side bar (29 Nov).", "Avatars (USR-14)."),
     "USR-03": ("N", "", "User groups."),
     "USR-04": ("N", "", "OIDC sign-in."),
