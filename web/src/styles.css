@@ -2139,3 +2139,21 @@ img {
 .order-editor__grip { color: var(--ink-4); letter-spacing: -2px; }
 .order-editor__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .order-editor__section { flex: 1; min-width: 0; }
+
+/* Title page hero: the poster sits beside the top of the text, not its foot,
+   and a long name steps down in size instead of filling the screen. */
+.title-page .cv-hero__body {
+  align-items: flex-start;
+}
+.cv-hero-title--long {
+  font-size: clamp(52px, 6vw, 88px);
+  letter-spacing: 3px;
+}
+.cv-hero-title--longer {
+  font-size: clamp(40px, 4.4vw, 64px);
+  line-height: 0.92;
+  letter-spacing: 2px;
+}
+.cv-meta .edition-chip {
+  align-self: center;
+}

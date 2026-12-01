@@ -80,6 +80,25 @@ export function ownedEditions(t: Pick<Title, "editions">): Edition[] {
   return t.editions.filter((e) => !isUnowned(e));
 }
 
+/** The plain edition of each kind, which needs no label: a theatrical film, a broadcast episode. */
+const USUAL_EDITIONS = ["theatrical", "broadcast", "original", "unabridged", "standard", "official_video"];
+
+/** Whether an edition is the plain one, so naming it adds nothing. */
+export function isUsualEdition(e: Pick<Edition, "edition_type_id">): boolean {
+  return USUAL_EDITIONS.includes(e.edition_type_id);
+}
+
+/** An edition's name: the cache's wording when it has one. */
+export function editionName(e: Pick<Edition, "display_name" | "cache">): string {
+  return e.cache?.display_name || e.display_name;
+}
+
+/** Size step for a title-page heading, so a long name doesn't fill the screen. */
+export function heroTitleSize(name: string): "" | "long" | "longer" {
+  const n = name.trim().length;
+  return n > 34 ? "longer" : n > 18 ? "long" : "";
+}
+
 /** An edition's runtime in seconds: the measured file first, then the cache's figure. */
 export function editionRuntime(e: Edition): number {
   return e.runtime_seconds || (e.cache?.runtime_min ?? 0) * 60;

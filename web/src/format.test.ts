@@ -85,3 +85,19 @@ describe("stored images", () => {
     expect(sized(undefined, 500)).toBeUndefined();
   });
 });
+
+describe("editions on the title page", () => {
+  it("knows the plain editions", async () => {
+    const { isUsualEdition, editionName } = await import("./format");
+    expect(isUsualEdition({ edition_type_id: "theatrical" })).toBe(true);
+    expect(isUsualEdition({ edition_type_id: "extended" })).toBe(false);
+    expect(editionName({ display_name: "Extended", cache: { status: "published", display_name: "Extended Edition" } })).toBe("Extended Edition");
+    expect(editionName({ display_name: "Extended" })).toBe("Extended");
+  });
+  it("steps long names down", async () => {
+    const { heroTitleSize } = await import("./format");
+    expect(heroTitleSize("Aliens")).toBe("");
+    expect(heroTitleSize("The Fellowship of the Ring")).toBe("long");
+    expect(heroTitleSize("The Lord of the Rings: The Return of the King")).toBe("longer");
+  });
+});

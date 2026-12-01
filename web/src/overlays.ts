@@ -5,7 +5,7 @@
 // overlay shows and reads it from a title.
 
 import type { Title } from "./api";
-import { bestResolution, formatRuntime, ownedEditions } from "./format";
+import { bestResolution, editionName, formatRuntime, isUsualEdition, ownedEditions } from "./format";
 
 export const SPOTS = ["top_left", "top", "top_right", "left", "right", "bottom_left", "bottom", "bottom_right"] as const;
 export type Spot = (typeof SPOTS)[number];
@@ -212,8 +212,7 @@ export function overlayPieces(t: Title, it: OverlayItem, now = new Date()): Piec
       const owned = ownedEditions(t);
       if (owned.length > 1) return on(it, "count") ? [{ kind: "pill", text: `${owned.length} editions` }] : [];
       const e = owned[0];
-      const usual = ["theatrical", "broadcast", "original", "unabridged", "standard", "official_video"];
-      if (on(it, "name") && e && !usual.includes(e.edition_type_id)) return [{ kind: "pill", text: (e.cache?.display_name || e.display_name).toUpperCase() }];
+      if (on(it, "name") && e && !isUsualEdition(e)) return [{ kind: "pill", text: editionName(e).toUpperCase() }];
       return [];
     }
     case "year":

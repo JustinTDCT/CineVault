@@ -7,7 +7,10 @@ import { TitleMoreButton } from "../components/TitleMenu";
 import { Player, type PlayTarget } from "../components/Player";
 import {
   defaultEdition,
+  editionName,
   editionRuntime,
+  heroTitleSize,
+  isUsualEdition,
   fileName,
   formatRuntime,
   formatSize,
@@ -93,12 +96,14 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
 
   const edition = title.editions.find((e) => e.id === editionId) ?? title.editions[0];
   const isShow = title.media_type === "tv";
-  const runtime = title.runtime_minutes ? title.runtime_minutes * 60 : edition ? editionRuntime(edition) : 0;
   const isAlbum = title.media_type === "music";
   const isBook = title.media_type === "audiobook";
   const isEbook = title.media_type === "book";
   const isComic = title.media_type === "comic";
   const isMovie = !isShow && !isAlbum && !isBook && !isEbook && !isComic;
+  // A film's running time is the chosen edition's: an extended cut runs longer than TMDb's figure.
+  const editionSecs = edition ? editionRuntime(edition) : 0;
+  const runtime = isMovie && editionSecs ? editionSecs : title.runtime_minutes ? title.runtime_minutes * 60 : editionSecs;
   const facts = (
     isShow
       ? [title.year, showCounts(title), title.genres.join(" · ")]
@@ -115,7 +120,11 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
   ).filter(Boolean);
   const owned = ownedEditions(title);
   const best = edition && !isUnowned(edition) ? edition.versions.find((v) => !v.missing) : undefined;
-  const heading = owned.length === 1 && edition && !isUnowned(edition) ? title.name : `${title.name} · ${edition?.display_name ?? ""}`;
+  const heading = owned.length === 1 && edition && !isUnowned(edition) && isUsualEdition(edition) ? title.name : `${title.name} · ${edition ? editionName(edition) : ""}`;
+  // Name the edition on the button when there's a choice, or when it isn't the plain one.
+  const playName = isMovie && edition && (owned.length > 1 || !isUsualEdition(edition)) ? ` ${editionName(edition)}` : "";
+  const editionChip = isMovie && edition && !isUnowned(edition) && !isUsualEdition(edition) ? editionName(edition) : "";
+  const titleSize = heroTitleSize(title.name);
   const eyebrow = title.collection_name || (isMovie && owned.length > 1 ? `${owned.length} editions in your library` : "");
   const resume = isMovie ? resumeFor(title, progress) : undefined;
   const resumeHere = resume && edition && resume.edition.id === edition.id ? resume : undefined;
@@ -138,7 +147,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
           <Poster title={title} size="large" />
           <div className="cv-hero__text">
             {eyebrow ? <div className="cv-eyebrow">{eyebrow}</div> : null}
-            <h1 className="cv-hero-title">
+            <h1 className={`cv-hero-title${titleSize ? ` cv-hero-title--${titleSize}` : ""}`}>
               {pickLogo(title.cache_extra) ? <img className="title-logo" src={pickLogo(title.cache_extra)!.url} alt={title.name} /> : title.name}
             </h1>
             {facts.length || title.content_rating ? (
@@ -148,6 +157,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
                     {title.content_rating}
                   </span>
                 ) : null}
+                {editionChip ? <span className="cv-chip cv-chip--info edition-chip">{editionChip}</span> : null}
                 {facts.map((f) =>
                   f === title.artist && title.artist ? (
                     <a key={String(f)} className="cv-link" title={`Everything by ${title.artist} in this library`}
@@ -176,7 +186,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
                   <>
                     <button className="cv-btn cv-btn--primary" onClick={() => play({ versionId: resumeHere.versionId, heading, startAt: resumeHere.startAt })}>
                       <Icon name="play" filled />
-                      Resume{owned.length > 1 ? ` ${edition.cache?.display_name || edition.display_name}` : ""}
+                      Resume{playName}
                       {resumeHere.left ? <span className="cv-btn__note">{resumeHere.left}</span> : null}
                     </button>
                     <button className="cv-btn" disabled={!best} onClick={() => best && play({ versionId: best.id, heading })}>
@@ -186,7 +196,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
                 ) : (
                   <button className="cv-btn cv-btn--primary" disabled={!best} onClick={() => best && play({ versionId: best.id, heading })}>
                     <Icon name="play" filled />
-                    Play{owned.length > 1 ? ` ${edition.cache?.display_name || edition.display_name}` : ""}
+                    Play{playName}
                   </button>
                 )}
                 {edition && !isUnowned(edition) && !best ? <span className="cv-hint">The files for this edition are missing.</span> : null}
@@ -319,11 +329,12 @@ function Editions({
   const all = [...owned, ...unowned];
   const single = title.editions.length === 1;
   const missing = isUnowned(selected);
-  const heading = owned.length === 1 && !missing ? title.name : `${title.name} · ${selected.display_name}`;
+  const heading = owned.length === 1 && !missing && isUsualEdition(selected) ? title.name : `${title.name} · ${editionName(selected)}`;
   // Bar length: this edition's runtime over the longest one's.
   const runtimeOf = (e: Edition) => editionRuntime(e) || (e.cache?.runtime_min ?? 0) * 60;
   const longest = Math.max(1, ...all.map(runtimeOf));
   const sectionTitle = single ? "Your copy" : "Editions";
+  const singleNote = [editionName(selected), editionRuntime(selected) ? formatRuntime(editionRuntime(selected)) : ""].filter(Boolean).join(" · ");
   const sectionNote = `${owned.length} in your library${unowned.length ? `, ${unowned.length} more known` : ""} · bar = running time`;
   const short = (sec: number) => `${Math.round(sec / 60)} m`;
 
@@ -332,7 +343,7 @@ function Editions({
       <div className="editions-main">
         <h2 className="cv-section-title">
           {sectionTitle}
-          {single ? null : <span className="editions-hint">{sectionNote}</span>}
+          <span className="editions-hint">{single ? singleNote : sectionNote}</span>
         </h2>
         {single ? null : (
           <div className="cv-editions" role="radiogroup" aria-label="Edition">
