@@ -66,7 +66,7 @@ func fakeCache(t *testing.T) (*Client, *[]*http.Request) {
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return
 		}
-		json.NewEncoder(w).Encode(SyncResponse{Changed: []Changed{}, Pending: []Key{}, NotFound: []Key{}, Unchanged: len(req.Items)})
+		json.NewEncoder(w).Encode(SyncResponse{Changed: []Changed{}, Pending: []Key{}, NotFound: []Key{}, Unchanged: len(req.Items), Researching: 1})
 	}))
 	mux.HandleFunc("POST /v1/records", authed(func(w http.ResponseWriter, r *http.Request) {
 		var req RecordsRequest
@@ -167,6 +167,9 @@ func TestSyncAllBatches(t *testing.T) {
 	}
 	if res.Unchanged != len(items) || len(*seen) != 3 {
 		t.Errorf("unchanged %d over %d requests, want %d over 3", res.Unchanged, len(*seen), len(items))
+	}
+	if res.Researching != 3 {
+		t.Errorf("researching %d, want one per batch summed: 3", res.Researching)
 	}
 }
 

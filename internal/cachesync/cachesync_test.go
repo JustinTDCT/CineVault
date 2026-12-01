@@ -95,12 +95,13 @@ func (f *fakeStore) SaveSetting(_ context.Context, key string, v any) error {
 // fakeCache answers like the cache service: Aliens (679) is ready, Alien
 // (348) is being researched, anything else is unknown.
 type fakeCache struct {
-	mu         sync.Mutex
-	lookups    []string
-	syncs      int
-	contribute []cacheapi.ContributeRequest
-	changed    []cacheapi.Changed
-	status     int // forced status for every authed call
+	mu          sync.Mutex
+	lookups     []string
+	syncs       int
+	contribute  []cacheapi.ContributeRequest
+	changed     []cacheapi.Changed
+	researching int // titles the cache says it's researching again
+	status      int // forced status for every authed call
 }
 
 func (fc *fakeCache) server(t *testing.T) *httptest.Server {
@@ -145,7 +146,8 @@ func (fc *fakeCache) server(t *testing.T) *httptest.Server {
 		}
 		var req cacheapi.SyncRequest
 		json.NewDecoder(r.Body).Decode(&req)
-		json.NewEncoder(w).Encode(cacheapi.SyncResponse{Changed: fc.changed, Pending: []cacheapi.Key{}, NotFound: []cacheapi.Key{}, Unchanged: len(req.Items) - len(fc.changed)})
+		json.NewEncoder(w).Encode(cacheapi.SyncResponse{Changed: fc.changed, Pending: []cacheapi.Key{}, NotFound: []cacheapi.Key{},
+			Unchanged: len(req.Items) - len(fc.changed), Researching: fc.researching})
 	})
 	mux.HandleFunc("POST /v1/records", func(w http.ResponseWriter, r *http.Request) {
 		var req cacheapi.RecordsRequest
@@ -502,5 +504,39 @@ func TestTickChecksSoonWhileResearchIsPending(t *testing.T) {
 	s.tick(ctx, &backoff)
 	if fc.syncs != 1 {
 		t.Errorf("checked again with nothing pending: syncs %d", fc.syncs)
+	}
+}
+
+// Titles with a record that the cache is researching again keep the checks
+// at 15 minutes too, until it says none are (cache decision 25).
+func TestTickChecksSoonWhileResearchedAgain(t *testing.T) {
+	st := newStore(movie(1, 679, cacheapi.ContributeEdition{Edition: "theatrical", RuntimeMin: 137}))
+	s, fc, now := newService(t, st, "cvc_T")
+	ctx := context.Background()
+	st.SaveSetting(ctx, keyShareAt, -1)
+	backoff := 0
+	s.tick(ctx, &backoff) // first lookup: cached
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 0 {
+		t.Fatalf("checked with nothing waiting: %d syncs", fc.syncs)
+	}
+	// A daily check finds the title being researched again.
+	fc.researching = 1
+	*now = now.Add(24 * time.Hour)
+	s.tick(ctx, &backoff)
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 2 {
+		t.Fatalf("after 16 minutes with research going on: %d syncs, want 2", fc.syncs)
+	}
+	// Research done: back to daily.
+	fc.researching = 0
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 3 {
+		t.Errorf("after research finished: %d syncs, want 3", fc.syncs)
 	}
 }

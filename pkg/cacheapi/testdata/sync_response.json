@@ -8,5 +8,6 @@
   "pending": [ { "kind": "movie", "tmdb_id": 348 }, { "kind": "album", "mbid": "1d0e3a7f-6c2b-4e8a-9f1d-2b3c4d5e6f70" },
                { "kind": "audiobook", "olid": "OL45883W" } ],
   "not_found": [],
-  "unchanged": 0
+  "unchanged": 0,
+  "researching": 2
 }

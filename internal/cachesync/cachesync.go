@@ -100,7 +100,8 @@ type Service struct {
 	cur atomic.Pointer[connection]
 
 	// settled is set when the last check left no title waiting on the
-	// cache's research. Until then checks come every PendingInterval.
+	// cache's research: none pending, none being researched again. Until
+	// then checks come every PendingInterval.
 	settled atomic.Bool
 }
 
@@ -307,12 +308,14 @@ func (s *Service) SaveSettings(ctx context.Context, st Settings) error {
 
 // CheckResult summarises one check.
 type CheckResult struct {
-	Looked    int    `json:"looked_up"`
-	Applied   int    `json:"applied"`
-	Pending   int    `json:"pending"`
-	NotFound  int    `json:"not_found"`
-	Unchanged int    `json:"unchanged"`
-	Error     string `json:"error,omitempty"`
+	Looked    int `json:"looked_up"`
+	Applied   int `json:"applied"`
+	Pending   int `json:"pending"`
+	NotFound  int `json:"not_found"`
+	Unchanged int `json:"unchanged"`
+	// Researching is titles with a record the cache is researching again.
+	Researching int    `json:"researching,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // ErrBusy means a check is already running.
@@ -339,7 +342,7 @@ func (s *Service) Check(ctx context.Context) (CheckResult, error) {
 	}()
 
 	err := s.check(ctx, &res)
-	s.settled.Store(err == nil && res.Pending == 0)
+	s.settled.Store(err == nil && res.Pending == 0 && res.Researching == 0)
 	_ = s.Store.SaveSetting(ctx, keyLastCheck, s.now().UTC())
 	msg := ""
 	if err != nil {
@@ -385,6 +388,7 @@ func (s *Service) check(ctx context.Context, res *CheckResult) error {
 	}
 	res.Unchanged += resp.Unchanged
 	res.Pending += len(resp.Pending)
+	res.Researching += resp.Researching
 	for _, k := range resp.Pending {
 		if it, ok := byKey[k]; ok && it.State != StatePending {
 			_ = s.Store.SetCacheState(ctx, it.TitleID, StatePending, time.Time{}, "")

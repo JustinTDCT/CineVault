@@ -281,6 +281,10 @@ type SyncResponse struct {
 	Pending   []Key     `json:"pending"`
 	NotFound  []Key     `json:"not_found"`
 	Unchanged int       `json:"unchanged"`
+	// Researching counts the titles listed that have a record and are
+	// being researched again: a newer record may come soon, so the server
+	// checks sooner (cache decision 25). Omitted when 0.
+	Researching int `json:"researching,omitempty"`
 }
 
 // Changed is a title whose record is newer than the one the server has

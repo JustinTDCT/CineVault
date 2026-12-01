@@ -236,7 +236,7 @@ This section isn't legal advice. It needs confirming with each provider and with
 - **V1:**
   - cache lookup with fallback
   - item cache states
-  - batched update checks with a user-set interval and "Check now"; every 15 minutes instead while any title waits on research (the user's interval applies once none do; Manual stays manual)
+  - batched update checks with a user-set interval and "Check now"; every 15 minutes instead while any title waits on research, including titles with a record that the cache is researching again (sync's `researching` count, cache decision 25); the user's interval applies once none do; Manual stays manual
   - AI edition research with sources, confidence and human review
   - edition tabs and short difference lines
   - greyed unowned editions

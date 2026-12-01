@@ -158,6 +158,7 @@ func (c *Client) SyncAll(ctx context.Context, items []SyncItem) (SyncResponse, e
 		all.Pending = append(all.Pending, r.Pending...)
 		all.NotFound = append(all.NotFound, r.NotFound...)
 		all.Unchanged += r.Unchanged
+		all.Researching += r.Researching
 	}
 	return all, nil
 }
