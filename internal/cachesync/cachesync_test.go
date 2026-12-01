@@ -473,3 +473,34 @@ func TestMasterSwitchOff(t *testing.T) {
 		t.Errorf("after restart: enabled=%v %v", s2.Enabled(), err)
 	}
 }
+
+// A title waiting on the cache's research is checked again within 15
+// minutes, not at the next daily check; once nothing waits, the day applies.
+func TestTickChecksSoonWhileResearchIsPending(t *testing.T) {
+	st := newStore(movie(2, 348, cacheapi.ContributeEdition{Edition: "directors_cut", RuntimeMin: 116}))
+	s, fc, now := newService(t, st, "cvc_T")
+	ctx := context.Background()
+	st.SaveSetting(ctx, keyShareAt, -1)
+
+	backoff := 0
+	s.tick(ctx, &backoff)
+	if st.find(2).State != StatePending {
+		t.Fatalf("state %q after the first tick", st.find(2).State)
+	}
+	*now = now.Add(10 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 0 {
+		t.Fatalf("checked after 10 minutes: syncs %d", fc.syncs)
+	}
+	*now = now.Add(6 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 1 {
+		t.Fatalf("after 16 minutes: syncs %d, want 1", fc.syncs)
+	}
+	// That sync left nothing pending: back to the daily check.
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 1 {
+		t.Errorf("checked again with nothing pending: syncs %d", fc.syncs)
+	}
+}

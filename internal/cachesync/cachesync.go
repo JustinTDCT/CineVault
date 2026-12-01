@@ -98,7 +98,15 @@ type Service struct {
 	running bool
 
 	cur atomic.Pointer[connection]
+
+	// settled is set when the last check left no title waiting on the
+	// cache's research. Until then checks come every PendingInterval.
+	settled atomic.Bool
 }
+
+// PendingInterval is how often to check while titles wait on research, so a
+// finished record shows up soon rather than at the next daily check.
+const PendingInterval = 15 * time.Minute
 
 // connection is the client in use and whether the cache is turned on. It is
 // replaced whole when Settings change, so running calls keep the one they
@@ -331,6 +339,7 @@ func (s *Service) Check(ctx context.Context) (CheckResult, error) {
 	}()
 
 	err := s.check(ctx, &res)
+	s.settled.Store(err == nil && res.Pending == 0)
 	_ = s.Store.SaveSetting(ctx, keyLastCheck, s.now().UTC())
 	msg := ""
 	if err != nil {
@@ -437,6 +446,9 @@ func (s *Service) LookupNew(ctx context.Context) {
 			_ = s.Store.SaveSetting(ctx, keyLastError, describe(err))
 			return
 		}
+	}
+	if res.Pending > 0 {
+		s.settled.Store(false)
 	}
 	if res.Applied+res.Pending+res.NotFound > 0 {
 		s.Log.Info("cache lookups", "cached", res.Applied, "pending", res.Pending, "not_found", res.NotFound)
@@ -581,6 +593,9 @@ func (s *Service) tick(ctx context.Context, backoff *int) {
 		var last time.Time
 		_, _ = s.Store.Setting(ctx, keyLastCheck, &last)
 		wait := every
+		if !s.settled.Load() {
+			wait = min(wait, PendingInterval)
+		}
 		if *backoff > 0 { // after a failure: 5 min, 10, 20 ... up to the interval
 			wait = min(every, time.Duration(5*math.Pow(2, float64(*backoff-1)))*time.Minute)
 		}
