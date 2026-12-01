@@ -305,7 +305,7 @@ func (r Record) Validate() error {
 
 		switch e.Status {
 		case EditionWithdrawn:
-			if e.RuntimeMin != 0 || e.DifferenceShort != "" || len(e.DifferenceFull) > 0 || e.ContentRating != nil {
+			if e.RuntimeMin != 0 || e.DifferenceShort != "" || len(e.DifferenceFull) > 0 || e.ContentRating != nil || len(e.Facts) > 0 {
 				return fmt.Errorf("withdrawn edition %q carries facts", e.Edition)
 			}
 			continue
@@ -330,6 +330,25 @@ func (r Record) Validate() error {
 		case ConfidenceHigh, ConfidenceMedium, ConfidenceLow:
 		default:
 			return fmt.Errorf("edition %q: unknown confidence %q", e.Edition, e.Confidence)
+		}
+		for name, f := range e.Facts {
+			switch name {
+			case FactExists, FactDifferences:
+			case FactRuntime:
+				if e.RuntimeMin == 0 {
+					return fmt.Errorf("edition %q: a runtime fact without a runtime", e.Edition)
+				}
+			default:
+				return fmt.Errorf("edition %q: unknown fact %q", e.Edition, name)
+			}
+			switch f.Status {
+			case FactAuthoritative, FactConfirmed, FactSingle:
+			default:
+				return fmt.Errorf("edition %q fact %s: unknown status %q", e.Edition, name, f.Status)
+			}
+			if err := checkSources("edition "+e.Edition+" fact "+name, f.Sources); err != nil {
+				return err
+			}
 		}
 		for i, d := range e.DifferenceFull {
 			switch d.Change {

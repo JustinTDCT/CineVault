@@ -1,4 +1,4 @@
-import type { Chapter, Edition, Episode, Season, Title, Track, Version } from "./api";
+import type { Chapter, Edition, EditionCache, Episode, Season, Title, Track, Version } from "./api";
 
 /** How many edition labels a card shows before "Show all" (Editions spec §7). */
 export const CARD_EDITION_LIMIT = 3;
@@ -97,6 +97,35 @@ export function editionName(e: Pick<Edition, "display_name" | "cache">): string 
 export function heroTitleSize(name: string): "" | "long" | "longer" {
   const n = name.trim().length;
   return n > 34 ? "longer" : n > 18 ? "long" : "";
+}
+
+/** A row of the Cache panel's fact list: what the fact is, how well it's backed, and by whom. */
+export interface FactRow {
+  fact: "exists" | "runtime" | "differences";
+  what: string;
+  word: string;
+  status: "authoritative" | "confirmed" | "single";
+  sources: string[];
+  hint: string;
+}
+
+const FACT_WORDS: Record<FactRow["status"], { word: string; hint: string }> = {
+  authoritative: { word: "Settled", hint: "A source that's authoritative for this kind of fact backs it." },
+  confirmed: { word: "Confirmed", hint: "Two or more independent sources agree." },
+  single: { word: "One source", hint: "One independent source so far. It's confirmed when a second agrees." },
+};
+
+/** The Cache's fact statuses for an edition, in a fixed order (cache decision 24). */
+export function factRows(c: Pick<EditionCache, "facts" | "runtime_min">): FactRow[] {
+  const out: FactRow[] = [];
+  for (const fact of ["exists", "runtime", "differences"] as const) {
+    const f = c.facts?.[fact];
+    const w = f ? FACT_WORDS[f.status] : undefined;
+    if (!f || !w || (fact === "runtime" && !c.runtime_min)) continue;
+    const what = fact === "exists" ? "This edition exists" : fact === "runtime" ? `Runtime ${formatRuntime((c.runtime_min ?? 0) * 60)}` : "What's different";
+    out.push({ fact, what, word: w.word, status: f.status, sources: f.sources ?? [], hint: w.hint });
+  }
+  return out;
 }
 
 /** An edition's runtime in seconds: the measured file first, then the cache's figure. */

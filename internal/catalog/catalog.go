@@ -269,6 +269,9 @@ type EditionCache struct {
 	DifferenceShort string          `json:"difference_short,omitempty"`
 	DifferenceFull  json.RawMessage `json:"difference_full,omitempty"` // [{change, text, sources}]
 	Confidence      string          `json:"confidence,omitempty"`
+	// Facts is how well each fact is backed (cache decision 24):
+	// {"runtime": {"status": "confirmed", "sources": ["s2"]}}.
+	Facts json.RawMessage `json:"facts,omitempty"`
 }
 
 // Version is one file of an edition, such as a 4K or 1080p copy.

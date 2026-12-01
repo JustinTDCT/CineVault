@@ -71,7 +71,7 @@ func (d *DB) SaveMatch(ctx context.Context, titleID int64, m tmdb.Movie) error {
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE editions SET cache_display_name = NULL, cache_runtime_min = NULL, cache_runtime_sources = NULL,
-			       cache_difference_short = NULL, cache_difference_full = NULL, cache_confidence = NULL, cache_status = NULL,
+			       cache_difference_short = NULL, cache_difference_full = NULL, cache_confidence = NULL, cache_status = NULL, cache_facts = NULL,
 			       from_cache = false
 			WHERE title_id = $1`, titleID); err != nil {
 			return err

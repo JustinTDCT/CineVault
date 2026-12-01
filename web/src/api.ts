@@ -252,6 +252,14 @@ export interface EditionCache {
   difference_short?: string;
   difference_full?: { change: "added" | "removed" | "changed" | "extended" | "shortened"; text: string; sources: string[] }[];
   confidence?: "high" | "medium" | "low";
+  /** How well each fact is backed (cache decision 24). Absent on older records. */
+  facts?: Partial<Record<"exists" | "runtime" | "differences", CacheFact>>;
+}
+
+/** One fact's backing: settled by an authoritative source, confirmed by two or more, or one source. */
+export interface CacheFact {
+  status: "authoritative" | "confirmed" | "single";
+  sources?: string[];
 }
 
 export interface CacheSource {

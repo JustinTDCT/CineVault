@@ -31,8 +31,8 @@ const (
 	sqlApplyEdition = `
 		INSERT INTO editions (title_id, edition_type_id, from_cache, cache_display_name, cache_runtime_min,
 		                      cache_runtime_sources, cache_difference_short, cache_difference_full,
-		                      cache_confidence, cache_status)
-		SELECT $1, $2, true, NULLIF($4, ''), NULLIF($5::integer, 0), $6, NULLIF($7, ''), $8, NULLIF($9, ''), 'published'
+		                      cache_confidence, cache_status, cache_facts)
+		SELECT $1, $2, true, NULLIF($4, ''), NULLIF($5::integer, 0), $6, NULLIF($7, ''), $8, NULLIF($9, ''), 'published', $10
 		WHERE EXISTS (SELECT 1 FROM edition_types WHERE id = $2) -- skip editions newer than our Edition List
 		  AND ($3 OR EXISTS (SELECT 1 FROM editions WHERE title_id = $1 AND edition_type_id = $2))
 		ON CONFLICT (title_id, edition_type_id) DO UPDATE SET
@@ -40,7 +40,8 @@ const (
 		    cache_runtime_sources = EXCLUDED.cache_runtime_sources,
 		    cache_difference_short = EXCLUDED.cache_difference_short,
 		    cache_difference_full = EXCLUDED.cache_difference_full,
-		    cache_confidence = EXCLUDED.cache_confidence, cache_status = 'published'`
+		    cache_confidence = EXCLUDED.cache_confidence, cache_status = 'published',
+		    cache_facts = EXCLUDED.cache_facts`
 
 	// A withdrawn edition keeps what it had and is marked "No longer verified".
 	sqlWithdrawEdition = `UPDATE editions SET cache_status = 'withdrawn' WHERE title_id = $1 AND edition_type_id = $2`
@@ -197,8 +198,14 @@ func (d *DB) ApplyRecord(ctx context.Context, titleID int64, rec cacheapi.Record
 				return err
 			}
 		}
+		var facts []byte // how well each fact is backed (cache decision 24); NULL for older records
+		if len(e.Facts) > 0 {
+			if facts, err = json.Marshal(e.Facts); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, sqlApplyEdition, titleID, e.Edition, placeholders, e.DisplayName, e.RuntimeMin,
-			e.RuntimeSources, e.DifferenceShort, full, e.Confidence); err != nil {
+			e.RuntimeSources, e.DifferenceShort, full, e.Confidence, facts); err != nil {
 			return err
 		}
 	}

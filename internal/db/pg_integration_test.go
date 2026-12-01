@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -729,7 +730,8 @@ func TestIntegrationCacheRecords(t *testing.T) {
 		Editions: []cacheapi.Edition{
 			{Edition: "theatrical", Status: cacheapi.EditionPublished, RuntimeMin: 117, RuntimeSources: []string{"s1"}, Confidence: "high"},
 			{Edition: "directors_cut", Status: cacheapi.EditionPublished, RuntimeMin: 116, DifferenceShort: "Adds the cocoon scene.",
-				DifferenceFull: []cacheapi.Difference{{Change: "added", Text: "The cocoon scene.", Sources: []string{"s1"}}}, Confidence: "high"},
+				DifferenceFull: []cacheapi.Difference{{Change: "added", Text: "The cocoon scene.", Sources: []string{"s1"}}}, Confidence: "high",
+				Facts: map[string]cacheapi.Fact{cacheapi.FactRuntime: {Status: cacheapi.FactConfirmed, Sources: []string{"s1"}}}},
 			{Edition: "edition_from_the_future", Status: cacheapi.EditionPublished, RuntimeMin: 120},
 		},
 		Sources: []cacheapi.Source{{ID: "s1", Name: "TMDb", URL: "https://www.themoviedb.org/movie/348"}},
@@ -755,6 +757,10 @@ func TestIntegrationCacheRecords(t *testing.T) {
 	}
 	if dc.FromCache || len(dc.Versions) != 1 || dc.Cache == nil || dc.Cache.DifferenceShort != "Adds the cocoon scene." || len(dc.Cache.DifferenceFull) == 0 {
 		t.Errorf("owned edition = %+v cache %+v", dc, dc.Cache)
+	}
+	// Fact statuses (cache decision 24) are kept; an older record has none.
+	if dc.Cache == nil || !strings.Contains(string(dc.Cache.Facts), `"confirmed"`) || theatrical.Cache.Facts != nil {
+		t.Errorf("facts: owned %s, placeholder %s", dc.Cache.Facts, theatrical.Cache.Facts)
 	}
 	// Placeholders aren't shared as owned.
 	if items, _ := d.CacheItems(ctx); len(items[0].Owned) != 1 || items[0].Version != 3 || items[0].State != "cached" {

@@ -95,6 +95,8 @@ For each title, the cache server does the following.
 
 **4. Attach sources and confidence** to every fact. Each entry records which sources it came from and a confidence level: high, medium or low.
 
+*Since 1 Dec 2026 (cache decision 24):* each fact also carries a status, sent as `facts` on the edition: **settled** (a source authoritative for that kind of fact backs it, e.g. BBFC for a runtime, movie-censorship.com for what's different), **confirmed** (two or more independent sources agree; one owner's sites count once) or **one source**. Facts that sources disagree on are held for review and not sent. The title page lists each fact with its status and sources in the Cache panel (migration 0037).
+
 **5. Review:**
 - High-confidence entries publish automatically.
 - Low-confidence entries go to a human review queue before they are served.

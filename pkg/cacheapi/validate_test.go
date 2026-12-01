@@ -38,6 +38,13 @@ func TestRecordValidateRejects(t *testing.T) {
 		{"out of order", func(r *Record) { r.Editions[0], r.Editions[2] = r.Editions[2], r.Editions[0] }, "out of Edition List order"},
 		{"listed twice", func(r *Record) { r.Editions[1] = r.Editions[0] }, "listed twice"},
 		{"runtime without a source", func(r *Record) { r.Editions[0].RuntimeSources = nil }, "runtime without a source"},
+		{"unknown fact", func(r *Record) { r.Editions[0].Facts["rating"] = Fact{Status: FactSingle} }, "unknown fact"},
+		{"unknown fact status", func(r *Record) { r.Editions[0].Facts[FactExists] = Fact{Status: "disputed"} }, "unknown status"},
+		{"fact from an unknown source", func(r *Record) { r.Editions[0].Facts[FactExists] = Fact{Status: FactSingle, Sources: []string{"s9"}} }, "unknown source"},
+		{"runtime fact without a runtime", func(r *Record) {
+			r.Editions[0].RuntimeMin, r.Editions[0].RuntimeSources = 0, nil
+		}, "runtime fact without a runtime"},
+		{"withdrawn with facts", func(r *Record) { r.Editions[1].Facts = map[string]Fact{FactExists: {Status: FactSingle}} }, "carries facts"},
 		{"sources without a runtime", func(r *Record) { r.Editions[0].RuntimeMin = 0 }, "without a runtime"},
 		{"unknown source", func(r *Record) { r.Editions[2].RuntimeSources = []string{"s9"} }, "unknown source"},
 		{"difference without a source", func(r *Record) { r.Editions[2].DifferenceFull[0].Sources = nil }, "no source"},

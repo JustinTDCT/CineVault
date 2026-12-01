@@ -23,7 +23,11 @@
       "status": "published",
       "runtime_min": 137,
       "runtime_sources": ["s1"],
-      "confidence": "high"
+      "confidence": "high",
+      "facts": {
+        "exists": { "status": "authoritative", "sources": ["s1"] },
+        "runtime": { "status": "authoritative", "sources": ["s1"] }
+      }
     },
     {
       "edition": "directors_cut",
@@ -41,7 +45,12 @@
         { "change": "changed", "text": "Example note about a changed scene.", "sources": ["s2"] }
       ],
       "confidence": "high",
-      "reviewed": true
+      "reviewed": true,
+      "facts": {
+        "exists": { "status": "confirmed", "sources": ["s2", "s3"] },
+        "runtime": { "status": "confirmed", "sources": ["s2", "s3"] },
+        "differences": { "status": "single", "sources": ["s2"] }
+      }
     }
   ],
   "sources": [

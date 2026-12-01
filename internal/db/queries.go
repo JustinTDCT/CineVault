@@ -346,7 +346,7 @@ const (
 		       e.from_cache, COALESCE(e.cache_status, ''), COALESCE(e.cache_display_name, ''),
 		       COALESCE(e.cache_runtime_min, 0), COALESCE(e.cache_runtime_sources, '{}'),
 		       COALESCE(e.cache_difference_short, ''), COALESCE(e.cache_difference_full, '[]'::jsonb),
-		       COALESCE(e.cache_confidence, ''),
+		       COALESCE(e.cache_confidence, ''), COALESCE(e.cache_facts, '{}'::jsonb),
 		       COALESCE(v.id, 0), COALESCE(v.path, ''), COALESCE(v.size_bytes, 0),
 		       COALESCE(v.label, ''), COALESCE(v.container, ''), COALESCE(v.video_codec, ''),
 		       COALESCE(v.width, 0), COALESCE(v.height, 0), COALESCE(v.hdr, ''),

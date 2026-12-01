@@ -194,7 +194,32 @@ type Edition struct {
 
 	Confidence string `json:"confidence,omitempty"`
 	Reviewed   bool   `json:"reviewed,omitempty"` // checked by a person
+
+	// Facts says how well each served fact is backed (cache decision 24),
+	// keyed FactExists, FactRuntime or FactDifferences. Records from before
+	// that decision, and editions entered by hand, have none.
+	Facts map[string]Fact `json:"facts,omitempty"`
 }
+
+// Fact is how well one of an edition's facts is backed.
+type Fact struct {
+	Status  string   `json:"status"`            // FactAuthoritative, FactConfirmed or FactSingle
+	Sources []string `json:"sources,omitempty"` // IDs in the record's sources
+}
+
+// Edition facts with a status (cache decision 24).
+const (
+	FactExists      = "exists"
+	FactRuntime     = "runtime"
+	FactDifferences = "differences"
+)
+
+// A fact's status. Disputed and unproven facts are never served.
+const (
+	FactAuthoritative = "authoritative" // a source authoritative for this fact backs it
+	FactConfirmed     = "confirmed"     // two or more independent sources agree
+	FactSingle        = "single"        // one source
+)
 
 // Difference is one entry in an edition's full difference notes.
 type Difference struct {

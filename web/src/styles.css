@@ -2157,3 +2157,37 @@ img {
 .cv-meta .edition-chip {
   align-self: center;
 }
+
+/* How well each of an edition's facts is backed (cache decision 24). */
+.cache-facts {
+  list-style: none;
+  margin: 10px 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.fact-status {
+  display: inline-block;
+  min-width: 92px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-right: 6px;
+}
+.fact-authoritative {
+  background: rgba(126, 224, 161, 0.14);
+  color: var(--added);
+}
+.fact-confirmed {
+  background: rgba(126, 224, 161, 0.08);
+  color: var(--added);
+}
+.fact-single {
+  background: rgba(255, 207, 92, 0.12);
+  color: var(--caution);
+}

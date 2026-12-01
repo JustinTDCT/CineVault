@@ -9,6 +9,7 @@ import {
   defaultEdition,
   editionName,
   editionRuntime,
+  factRows,
   heroTitleSize,
   isUsualEdition,
   fileName,
@@ -436,6 +437,7 @@ function EditionCacheInfo({ title, edition }: { title: Title; edition: Edition }
         </span>
       ));
   const allSources = [...new Set([...(c.runtime_sources ?? []), ...full.flatMap((d) => d.sources)])];
+  const facts = withdrawn ? [] : factRows(c);
 
   return (
     <section className={withdrawn ? "cv-panel cache-info cache-info-withdrawn" : "cv-panel cache-info"} aria-label="What's different in this cut">
@@ -468,8 +470,21 @@ function EditionCacheInfo({ title, edition }: { title: Title; edition: Edition }
           })}
         </dl>
       ) : null}
+      {facts.length ? (
+        <ul className="cache-facts" aria-label="How well this is backed">
+          {facts.map((f) => (
+            <li key={f.fact}>
+              <span className={`fact-status fact-${f.status}`} title={f.hint}>
+                {f.word}
+              </span>{" "}
+              {f.what}
+              {f.sources.length ? <span className="cache-cite"> · {cites(f.sources)}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="cv-hint cache-meta">
-        {c.runtime_min ? <>Runtime {formatRuntime(c.runtime_min * 60)}. </> : null}
+        {c.runtime_min && !facts.some((f) => f.fact === "runtime") ? <>Runtime {formatRuntime(c.runtime_min * 60)}. </> : null}
         {allSources.length ? <>Sources: {cites(allSources)} · </> : null}
         CineVault Cache
         {canReport && !reporting ? (

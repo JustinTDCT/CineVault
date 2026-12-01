@@ -91,7 +91,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 		var e catalog.Edition
 		var v catalog.Version
 		var ec catalog.EditionCache
-		var cacheSources, diffFull, castJSON, creditsJSON, extraJSON, ratingsJSON []byte
+		var cacheSources, diffFull, cacheFacts, castJSON, creditsJSON, extraJSON, ratingsJSON []byte
 		var p catalog.TitleProgress
 		if err := rows.Scan(
 			&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.SortName, &t.Year, &t.TMDbID,
@@ -104,7 +104,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.CacheState, &t.CacheWithdrawn, &cacheSources,
 			&e.ID, &e.EditionTypeID, &e.DisplayName, &e.ShortLabel, &e.RuntimeSeconds,
 			&e.FromCache, &ec.Status, &ec.DisplayName, &ec.RuntimeMin, &ec.RuntimeSources,
-			&ec.DifferenceShort, &diffFull, &ec.Confidence,
+			&ec.DifferenceShort, &diffFull, &ec.Confidence, &cacheFacts,
 			&v.ID, &v.Path, &v.SizeBytes, &v.Label, &v.Container, &v.VideoCodec,
 			&v.Width, &v.Height, &v.HDR, &v.AudioCodec, &v.AudioChannels,
 			&v.DurationSeconds, &v.Bitrate, &v.EditionLocked, &v.Missing,
@@ -175,6 +175,9 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			if ec.Status != "" {
 				if len(diffFull) > 2 {
 					ec.DifferenceFull = json.RawMessage(diffFull)
+				}
+				if len(cacheFacts) > 2 {
+					ec.Facts = json.RawMessage(cacheFacts)
 				}
 				e.Cache = &ec
 			}

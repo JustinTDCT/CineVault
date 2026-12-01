@@ -50,3 +50,25 @@ describe("timeAgo", () => {
     expect(timeAgo("0001-01-01T00:00:00Z", now)).toBe("");
   });
 });
+
+describe("fact rows (cache decision 24)", () => {
+  it("lists served facts in order with their words", async () => {
+    const { factRows } = await import("./format");
+    const rows = factRows({
+      runtime_min: 263,
+      facts: {
+        differences: { status: "authoritative", sources: ["s2"] },
+        runtime: { status: "confirmed", sources: ["s3", "s4"] },
+        exists: { status: "single" },
+      },
+    });
+    expect(rows.map((r) => `${r.fact}:${r.word}`)).toEqual(["exists:One source", "runtime:Confirmed", "differences:Settled"]);
+    expect(rows[1].what).toBe("Runtime 4 h 23 min");
+    expect(rows[0].sources).toEqual([]);
+  });
+  it("skips a runtime fact without a runtime and records without facts", async () => {
+    const { factRows } = await import("./format");
+    expect(factRows({ facts: { runtime: { status: "confirmed" } } })).toEqual([]);
+    expect(factRows({ runtime_min: 120 })).toEqual([]);
+  });
+});
