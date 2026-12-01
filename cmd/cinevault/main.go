@@ -353,9 +353,28 @@ func run(log *slog.Logger) error {
 			log.Warn("no owner account yet: open the web app and make one with this setup code", "setup_code", code)
 		}
 	}
+	// When a chosen profile goes back to "Who's watching?" (Settings →
+	// Users), kept in memory: it's read on every request.
+	const settingProfileLock = "profile_lock"
+	var profileLock atomic.Pointer[auth.ProfileLock]
+	{
+		l := auth.DefaultProfileLock
+		if _, err := database.Setting(context.Background(), settingProfileLock, &l); err != nil {
+			log.Warn("profile lock setting", "error", err)
+		}
+		profileLock.Store(&l)
+	}
 	accounts := &server.Accounts{Store: database,
 		SetupCode: func() string { return setupCode.Load().(string) },
-		SetupDone: func() { setupCode.Store("") }}
+		SetupDone: func() { setupCode.Store("") },
+		Lock:      func(context.Context) auth.ProfileLock { return *profileLock.Load() },
+		SaveLock: func(ctx context.Context, l auth.ProfileLock) error {
+			if err := database.SaveSetting(ctx, settingProfileLock, l); err != nil {
+				return err
+			}
+			profileLock.Store(&l)
+			return nil
+		}}
 
 	// Settings → Analysis: each task on or off for the server ("analysis"
 	// setting), libraries override it. Identifying songs and music videos

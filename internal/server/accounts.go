@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -62,9 +63,31 @@ type Accounts struct {
 	SetupCode func() string
 	SetupDone func()
 	Now       func() time.Time
+	// Lock and SaveLock are when a chosen profile goes back to "Who's
+	// watching?" (nil: two hours, no asking in new tabs).
+	Lock     func(ctx context.Context) auth.ProfileLock
+	SaveLock func(ctx context.Context, l auth.ProfileLock) error
 	// pins and signIns slow guessing: 5 wrong PINs lock that profile on
 	// that device for 5 minutes; 10 failed sign-ins lock that email for 15.
 	pins, signIns *auth.Limiter
+}
+
+func (a *Accounts) lock(ctx context.Context) auth.ProfileLock {
+	if a.Lock == nil {
+		return auth.DefaultProfileLock
+	}
+	return a.Lock(ctx)
+}
+
+// idleFor is how long a profile session lasts without use: the lock time,
+// but never under the old two hours for a child who needs a grown-up's PIN
+// to leave, whose profile a lock never takes away.
+func (a *Accounts) idleFor(ctx context.Context, u *catalog.User) time.Duration {
+	d := a.lock(ctx).Idle()
+	if u != nil && u.Kind == catalog.UserChild && u.SwitchNeedsPIN && d < auth.ProfileIdle {
+		return auth.ProfileIdle
+	}
+	return d
 }
 
 func (a *Accounts) now() time.Time {
@@ -156,7 +179,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 						wh.profile, wh.profileSum = &u, sum
 						// Kept alive by use: at most one write a minute.
 						if now := a.now(); now.Sub(p.LastSeenAt) > time.Minute {
-							_ = a.Store.TouchSessions(ctx, wh.deviceSum, sum, now.Add(auth.DeviceSessionLength), now.Add(auth.ProfileIdle))
+							_ = a.Store.TouchSessions(ctx, wh.deviceSum, sum, now.Add(auth.DeviceSessionLength), now.Add(a.idleFor(ctx, wh.profile)))
 						}
 					}
 				}
@@ -243,6 +266,8 @@ type AuthState struct {
 	// chosen.
 	SignedIn bool          `json:"signed_in"`
 	Profile  *catalog.User `json:"profile,omitempty"`
+	// Lock is when the web app goes back to "Who's watching?".
+	Lock auth.ProfileLock `json:"lock"`
 }
 
 func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
@@ -253,7 +278,49 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wh := requestWho(r)
-	writeJSON(w, http.StatusOK, AuthState{SetupNeeded: n == 0, SignedIn: wh.deviceSum != nil, Profile: wh.profile})
+	writeJSON(w, http.StatusOK, AuthState{SetupNeeded: n == 0, SignedIn: wh.deviceSum != nil, Profile: wh.profile, Lock: a.lock(r.Context())})
+}
+
+// getProfileLock and putProfileLock are /api/settings/profile-lock
+// {"idle_minutes", "every_tab"} (admins).
+func (s *Server) getProfileLock(w http.ResponseWriter, r *http.Request) {
+	if s.opt.Accounts == nil {
+		writeError(w, http.StatusNotFound, "Accounts are off on this server")
+		return
+	}
+	writeJSON(w, http.StatusOK, s.opt.Accounts.lock(r.Context()))
+}
+
+func (s *Server) putProfileLock(w http.ResponseWriter, r *http.Request) {
+	a := s.opt.Accounts
+	if a == nil || a.SaveLock == nil {
+		writeError(w, http.StatusNotFound, "Accounts are off on this server")
+		return
+	}
+	l := a.lock(r.Context())
+	var body struct {
+		IdleMinutes *int  `json:"idle_minutes"`
+		EveryTab    *bool `json:"every_tab"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || (body.IdleMinutes == nil && body.EveryTab == nil) {
+		writeError(w, http.StatusBadRequest, `Send {"idle_minutes": 0|5|10|15|30|60|120|240, "every_tab": true|false}`)
+		return
+	}
+	if body.IdleMinutes != nil {
+		if !slices.Contains(auth.LockChoices, *body.IdleMinutes) {
+			writeError(w, http.StatusBadRequest, "idle_minutes is 0 (never), 5, 10, 15, 30, 60, 120 or 240")
+			return
+		}
+		l.IdleMinutes = *body.IdleMinutes
+	}
+	if body.EveryTab != nil {
+		l.EveryTab = *body.EveryTab
+	}
+	if err := a.SaveLock(r.Context(), l); err != nil {
+		s.internalError(w, "save the profile lock", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, l)
 }
 
 type accountForm struct {
@@ -346,7 +413,7 @@ func (s *Server) startProfile(w http.ResponseWriter, r *http.Request, deviceSum 
 	if err != nil {
 		return err
 	}
-	if err := a.Store.CreateProfileSession(r.Context(), sum, deviceSum, u.ID, a.now().Add(auth.ProfileIdle)); err != nil {
+	if err := a.Store.CreateProfileSession(r.Context(), sum, deviceSum, u.ID, a.now().Add(a.idleFor(r.Context(), &u))); err != nil {
 		return err
 	}
 	setCookie(w, r, profileCookie, tok, 0)

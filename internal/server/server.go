@@ -237,6 +237,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/collections/{id}/orders/{order}", s.saveCollectionOrder)
 	mux.HandleFunc("DELETE /api/collections/{id}/orders/{order}", s.deleteCollectionOrder)
 	mux.HandleFunc("PUT /api/collections/{id}/choice", s.chooseCollectionOrder)
+	mux.HandleFunc("GET /api/settings/profile-lock", s.getProfileLock)
+	mux.HandleFunc("PUT /api/settings/profile-lock", s.putProfileLock)
 	mux.HandleFunc("GET /api/settings/collections", s.getCollectionSettings)
 	mux.HandleFunc("PUT /api/settings/collections", s.putCollectionSettings)
 	mux.HandleFunc("PUT /api/settings/analysis", s.putAnalysis)

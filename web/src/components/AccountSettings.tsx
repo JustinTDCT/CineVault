@@ -4,6 +4,8 @@ import { RATING_REGIONS } from "../regions";
 import { Avatar, useOptionalProfile } from "../pages/AuthGate";
 import { Dialog } from "./Dialog";
 import { toast } from "./Toast";
+import { Row, Switch } from "./SettingRow";
+import { LOCK_CHOICES, type ProfileLock } from "../profileLock";
 
 const KIND_LABELS: Record<User["kind"], string> = { owner: "Owner", member: "Member", child: "Child", guest: "Guest" };
 
@@ -50,6 +52,7 @@ export function UsersSection() {
         Who's watching, with no sign-in of their own. Guests sign in on their own devices and never show on yours. Admins change libraries and
         settings; Access… sets which libraries anyone else sees, and their age limit.
       </p>
+      {me?.is_admin || owner ? <ProfileLockRows /> : null}
       {problem ? (
         <div className="cv-notice cv-notice--error" role="alert">
           <p>{problem}</p>
@@ -602,5 +605,52 @@ function ChangeSecret({ what }: { what: "pin" | "password" }) {
         <button className="cv-btn">{pin ? "Change PIN" : "Change password"}</button>
       </div>
     </form>
+  );
+}
+
+/** Settings → Users → Who's watching: when a chosen profile goes back to
+ *  "Who's watching?" (decision 11). */
+function ProfileLockRows() {
+  const [lock, setLock] = useState<ProfileLock | null>(null);
+  useEffect(() => {
+    api.profileLock().then(setLock, () => setLock(null));
+  }, []);
+  if (!lock) return null;
+  async function save(change: Partial<ProfileLock>) {
+    const before = lock;
+    setLock({ ...lock!, ...change });
+    try {
+      setLock(await api.setProfileLock(change));
+    } catch (e) {
+      setLock(before);
+      toast((e as Error).message, true);
+    }
+  }
+  return (
+    <>
+      <Row
+        label="Back to Who's watching after"
+        note="No use in any CineVault tab in this browser for this long, and nothing playing, goes back to Who's watching, like a screen lock. Closing the browser always does. A child who needs a grown-up's PIN to switch stays on their profile."
+      >
+        <select
+          className="cv-select"
+          aria-label="Back to Who's watching after"
+          value={lock.idle_minutes}
+          onChange={(e) => save({ idle_minutes: Number(e.target.value) })}
+        >
+          {LOCK_CHOICES.map(([m, label]) => (
+            <option key={m} value={m}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row
+        label="Ask in every new tab"
+        note="A new CineVault tab starts on Who's watching, even while another tab has someone chosen; that tab carries on. Opening a title in a new tab asks too. Works with the time above."
+      >
+        <Switch on={lock.every_tab} label="Ask in every new tab" onChange={(v) => save({ every_tab: v })} />
+      </Row>
+    </>
   );
 }

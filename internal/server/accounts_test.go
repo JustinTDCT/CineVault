@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JustinTDCT/CineVault/internal/auth"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 )
 
@@ -759,5 +760,61 @@ func TestOwnHomeLayout(t *testing.T) {
 	owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 3})
 	if code, _ := owner.do("PUT", "/api/me/home", map[string]any{"rows": []map[string]any{{"id": "continue", "on": true}}}); code != 403 {
 		t.Fatalf("child saves a layout: %d", code)
+	}
+}
+
+// Settings → Users → Who's watching: the lock time and asking in every new
+// tab, sent with the sign-in state; a chosen profile's session lasts the
+// lock time on the server.
+func TestProfileLock(t *testing.T) {
+	store := newMemAccounts()
+	code := "K7QM-2XRP"
+	lock := auth.DefaultProfileLock
+	now := time.Now().Truncate(time.Second)
+	s := New(Options{
+		Libraries: &fakeLibraries{},
+		Accounts: &Accounts{Store: store, SetupCode: func() string { return code }, SetupDone: func() { code = "" },
+			Now:      func() time.Time { return now },
+			Lock:     func(context.Context) auth.ProfileLock { return lock },
+			SaveLock: func(_ context.Context, l auth.ProfileLock) error { lock = l; return nil }},
+		IsDir: func(string) bool { return true },
+		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	owner := newClient(t, srv)
+	if code, body := owner.do("POST", "/api/auth/setup", map[string]any{"code": code, "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"}); code != 201 {
+		t.Fatalf("setup: %d %s", code, body)
+	}
+	if _, body := owner.do("GET", "/api/auth/state", nil); !strings.Contains(body, `"idle_minutes": 120`) || !strings.Contains(body, `"every_tab": false`) {
+		t.Fatalf("default lock in the state: %s", body)
+	}
+	if code, body := owner.do("PUT", "/api/settings/profile-lock", map[string]any{"idle_minutes": 10, "every_tab": true}); code != 200 || lock.IdleMinutes != 10 || !lock.EveryTab {
+		t.Fatalf("save: %d %s %+v", code, body, lock)
+	}
+	for _, bad := range []map[string]any{{"idle_minutes": 7}, {"idle_minutes": -1}, {}} {
+		if code, _ := owner.do("PUT", "/api/settings/profile-lock", bad); code != 400 {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+	// A profile chosen now lasts 10 minutes on the server.
+	if code, body := owner.do("POST", "/api/auth/switch", nil); code != 200 && code != 204 {
+		t.Fatalf("switch: %d %s", code, body)
+	}
+	if code, body := owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 1, "pin": "4821"}); code != 200 {
+		t.Fatalf("choose: %d %s", code, body)
+	}
+	for _, p := range store.profiles {
+		if p.ExpiresAt.Sub(now) != 10*time.Minute {
+			t.Errorf("profile session lasts %v", p.ExpiresAt.Sub(now))
+		}
+	}
+	// Members can't change it.
+	if memberAllowed(httptest.NewRequest("PUT", "/api/settings/profile-lock", nil)) {
+		t.Error("a member may change the lock")
+	}
+	if (auth.ProfileLock{}).Idle() != auth.DeviceSessionLength {
+		t.Error("never still has an end")
 	}
 }

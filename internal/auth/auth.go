@@ -36,10 +36,37 @@ const (
 	// DeviceSessionLength is how long a signed-in device stays signed in
 	// without being used.
 	DeviceSessionLength = 30 * 24 * time.Hour
-	// ProfileIdle is how long a chosen profile lasts without use; it also
-	// ends when the browser closes.
+	// ProfileIdle is how long a chosen profile lasts without use unless
+	// the server sets another (ProfileLock); it also ends when the browser
+	// closes.
 	ProfileIdle = 2 * time.Hour
 )
+
+// ProfileLock is Settings → Users → Who's watching: when a chosen profile
+// goes back to "Who's watching?" (decision 11).
+type ProfileLock struct {
+	// IdleMinutes: after this long with no use in any tab (nothing playing);
+	// 0 never (only closing the browser ends it).
+	IdleMinutes int `json:"idle_minutes"`
+	// EveryTab: a new tab asks again, even while another tab has a profile.
+	EveryTab bool `json:"every_tab"`
+}
+
+// DefaultProfileLock is two hours, as before the setting existed.
+var DefaultProfileLock = ProfileLock{IdleMinutes: 120}
+
+// LockChoices are the minutes Settings offers (0: never).
+var LockChoices = []int{5, 10, 15, 30, 60, 120, 240, 0}
+
+// Idle is how long a profile session lasts without use on the server.
+// "Never" still has an end, a device session's length, so a lost cookie
+// doesn't last for ever.
+func (l ProfileLock) Idle() time.Duration {
+	if l.IdleMinutes <= 0 {
+		return DeviceSessionLength
+	}
+	return time.Duration(l.IdleMinutes) * time.Minute
+}
 
 var b64 = base64.RawStdEncoding
 

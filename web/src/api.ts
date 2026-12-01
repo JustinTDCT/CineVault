@@ -1,3 +1,4 @@
+import type { ProfileLock } from "./profileLock";
 import type { Layout } from "./overlays";
 import { viewParams, type BrowseView } from "./browse";
 // Types mirror the Go JSON in internal/catalog and internal/server.
@@ -674,6 +675,8 @@ export interface AuthState {
   setup_needed: boolean;
   signed_in: boolean;
   profile?: User;
+  /** When the app goes back to "Who's watching?" (Settings → Users). */
+  lock?: ProfileLock;
 }
 
 /** A profile on "Who's watching?". */
@@ -819,6 +822,8 @@ export const api = {
     return request<BrowsePage>("GET", `/api/libraries/${libraryId}/browse?${q}`);
   },
   authState: () => request<AuthState>("GET", "/api/auth/state"),
+  profileLock: () => request<ProfileLock>("GET", "/api/settings/profile-lock"),
+  setProfileLock: (l: Partial<ProfileLock>) => request<ProfileLock>("PUT", "/api/settings/profile-lock", l),
   setupOwner: (f: AccountForm) => request<AuthState>("POST", "/api/auth/setup", f),
   signIn: (email: string, password: string) => request<AuthState>("POST", "/api/auth/login", { email, password }),
   signOut: () => request<null>("POST", "/api/auth/logout"),

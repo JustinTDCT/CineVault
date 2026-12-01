@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, AUTH_EVENT, type AuthState, type MyAccess, type ProfileCard, type User } from "../api";
+import { DEFAULT_LOCK, askInThisTab, lastActive, lockApplies, somethingPlaying, tabProfile, timeToLock } from "../profileLock";
 
 /** Who's watching, for the rest of the app: the chosen profile, and how to
  *  switch or sign out. */
@@ -89,6 +90,59 @@ export function AuthGate({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
+  // Settings → Users → Who's watching (decision 11): a new tab may ask
+  // again, and every tab goes back to "Who's watching?" after the lock time
+  // with no use in any of them and nothing playing.
+  const lock = state?.lock ?? DEFAULT_LOCK;
+  const profile = state?.profile;
+  const [pickedHere, setPickedHere] = useState(() => tabProfile.get());
+  const chosen = useCallback((s: AuthState) => {
+    if (s.profile) {
+      tabProfile.set(s.profile.id);
+      setPickedHere(String(s.profile.id));
+      lastActive.set(Date.now());
+    }
+    setState(s);
+  }, []);
+  useEffect(() => {
+    // Without "every new tab", a tab that opens on a profile counts as
+    // having picked it, so turning the setting on later doesn't ask in it.
+    if (profile && !lock.every_tab && pickedHere !== String(profile.id)) {
+      tabProfile.set(profile.id);
+      setPickedHere(String(profile.id));
+    }
+  }, [profile, lock.every_tab, pickedHere]);
+  useEffect(() => {
+    if (!profile || !lockApplies(profile) || lock.idle_minutes <= 0) return;
+    let last = 0;
+    const used = () => {
+      const now = Date.now();
+      if (now - last > 5000) {
+        last = now;
+        lastActive.set(now);
+      }
+    };
+    used();
+    const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"];
+    for (const e of events) window.addEventListener(e, used, { passive: true });
+    const timer = window.setInterval(async () => {
+      const now = Date.now();
+      if (somethingPlaying()) {
+        lastActive.set(now);
+        return;
+      }
+      if (timeToLock(lock, profile, lastActive.get(now), now, false)) {
+        window.clearInterval(timer);
+        await api.switchProfile().catch(() => {});
+        refresh();
+      }
+    }, 15_000);
+    return () => {
+      for (const e of events) window.removeEventListener(e, used);
+      window.clearInterval(timer);
+    };
+  }, [profile, lock, refresh]);
+
   if (error && !state) {
     return (
       <Screen title="CineVault">
@@ -105,11 +159,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     case "loading":
       return <div className="gate" aria-busy="true" />;
     case "setup":
-      return <SetupOwner onDone={setState} />;
+      return <SetupOwner onDone={chosen} />;
     case "signin":
       return <SignIn onDone={refresh} />;
     case "profiles":
-      return <WhoIsWatching onChosen={setState} onSignOut={signOut} />;
+      return <WhoIsWatching onChosen={chosen} onSignOut={signOut} />;
+  }
+  // "Every new tab": this tab hasn't picked anyone yet. The profile stays
+  // chosen in other tabs; picking here needs a PIN as always.
+  if (askInThisTab(lock, profile, pickedHere)) {
+    return <WhoIsWatching onChosen={chosen} onSignOut={signOut} />;
   }
   return (
     <ProfileContext.Provider value={{ profile: state!.profile!, access, switchProfile, signOut }}>
