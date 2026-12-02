@@ -346,6 +346,11 @@ type Subscription struct {
 	Status      string    `json:"status"` // active, lapsed or cancelled
 	ServerLabel string    `json:"server_label,omitempty"`
 	ExpiresAt   time.Time `json:"expires_at,omitzero"`
+	// RecordsChangedAt is when the cache last published any record, for
+	// any title (cache decision 26). A server whose last check is older
+	// checks now; one time for the whole cache, so it says nothing about
+	// which titles anyone has. Zero when the cache doesn't say.
+	RecordsChangedAt time.Time `json:"records_changed_at,omitzero"`
 }
 
 // ServiceStatus is the reply to the unauthenticated status call.

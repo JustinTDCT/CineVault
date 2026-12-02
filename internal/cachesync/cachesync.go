@@ -103,6 +103,10 @@ type Service struct {
 	// cache's research: none pending, none being researched again. Until
 	// then checks come every PendingInterval.
 	settled atomic.Bool
+
+	// lastProbe is when tick last asked the cache whether anything was
+	// published since the last check (cache decision 26). Only tick uses it.
+	lastProbe time.Time
 }
 
 // PendingInterval is how often to check while titles wait on research, so a
@@ -603,7 +607,19 @@ func (s *Service) tick(ctx context.Context, backoff *int) {
 		if *backoff > 0 { // after a failure: 5 min, 10, 20 ... up to the interval
 			wait = min(every, time.Duration(5*math.Pow(2, float64(*backoff-1)))*time.Minute)
 		}
-		if now.Sub(last) >= wait {
+		due := now.Sub(last) >= wait
+		// Between checks, a cheap probe every 15 minutes: when the cache has
+		// published anything since the last check (a title researched again,
+		// a correction), check now rather than at the next interval.
+		if !due && *backoff == 0 && wait > PendingInterval && now.Sub(s.lastProbe) >= PendingInterval {
+			s.lastProbe = now
+			if c := s.conn(); c.client != nil {
+				if sub, err := c.client.Subscription(ctx); err == nil && sub.RecordsChangedAt.After(last) {
+					due = true
+				}
+			}
+		}
+		if due {
 			res, err := s.Check(ctx)
 			switch {
 			case errors.Is(err, ErrBusy):

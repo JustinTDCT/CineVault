@@ -100,8 +100,10 @@ type fakeCache struct {
 	syncs       int
 	contribute  []cacheapi.ContributeRequest
 	changed     []cacheapi.Changed
-	researching int // titles the cache says it's researching again
-	status      int // forced status for every authed call
+	researching int       // titles the cache says it's researching again
+	changedAt   time.Time // when the cache last published anything
+	probes      int       // subscription calls
+	status      int       // forced status for every authed call
 }
 
 func (fc *fakeCache) server(t *testing.T) *httptest.Server {
@@ -169,7 +171,12 @@ func (fc *fakeCache) server(t *testing.T) *httptest.Server {
 			w.Write([]byte(`{"error":{"code":"token_invalid","message":"This token isn't valid."}}`))
 			return
 		}
-		w.Write([]byte(`{"status":"active","server_label":"Test"}`))
+		fc.probes++
+		if fc.changedAt.IsZero() {
+			w.Write([]byte(`{"status":"active","server_label":"Test"}`))
+			return
+		}
+		json.NewEncoder(w).Encode(cacheapi.Subscription{Status: "active", ServerLabel: "Test", RecordsChangedAt: fc.changedAt})
 	})
 	mux.HandleFunc("POST /v1/contribute", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
@@ -538,5 +545,43 @@ func TestTickChecksSoonWhileResearchedAgain(t *testing.T) {
 	s.tick(ctx, &backoff)
 	if fc.syncs != 3 {
 		t.Errorf("after research finished: %d syncs, want 3", fc.syncs)
+	}
+}
+
+// Research started after the last check (the cache's own batch) is noticed
+// by the 15-minute probe: the cache's last publish is newer than the last
+// check, so it checks then (cache decision 26).
+func TestProbeChecksWhenTheCachePublished(t *testing.T) {
+	st := newStore(movie(1, 679, cacheapi.ContributeEdition{Edition: "theatrical", RuntimeMin: 137}))
+	s, fc, now := newService(t, st, "cvc_T")
+	ctx := context.Background()
+	st.SaveSetting(ctx, keyShareAt, -1)
+	backoff := 0
+	s.tick(ctx, &backoff) // first lookup: cached, settled
+	start := *now
+
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 0 || fc.probes == 0 {
+		t.Fatalf("nothing published: %d syncs, %d probes", fc.syncs, fc.probes)
+	}
+	probes := fc.probes
+	*now = now.Add(5 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.probes != probes {
+		t.Errorf("probed again after 5 minutes")
+	}
+
+	fc.changedAt = start.Add(20 * time.Minute)
+	*now = now.Add(11 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 1 {
+		t.Fatalf("after a publish: %d syncs, want 1", fc.syncs)
+	}
+	// Checked since: the same publish doesn't trigger another check.
+	*now = now.Add(16 * time.Minute)
+	s.tick(ctx, &backoff)
+	if fc.syncs != 1 {
+		t.Errorf("checked again for the same publish: %d syncs", fc.syncs)
 	}
 }

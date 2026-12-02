@@ -236,7 +236,7 @@ This section isn't legal advice. It needs confirming with each provider and with
 - **V1:**
   - cache lookup with fallback
   - item cache states
-  - batched update checks with a user-set interval and "Check now"; every 15 minutes instead while any title waits on research, including titles with a record that the cache is researching again (sync's `researching` count, cache decision 25); the user's interval applies once none do; Manual stays manual
+  - batched update checks with a user-set interval and "Check now"; every 15 minutes instead while any title waits on research, including titles with a record that the cache is researching again (sync's `researching` count, cache decision 25); the user's interval applies once none do. Between checks the server also asks every 15 minutes when the cache last published anything (`records_changed_at` on `/v1/subscription`, one time for the whole cache, cache decision 26) and checks at once when that's newer than its last check, so research started on the cache's side arrives within 15 minutes. Manual stays manual
   - AI edition research with sources, confidence and human review
   - edition tabs and short difference lines
   - greyed unowned editions
