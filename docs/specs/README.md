@@ -2,8 +2,8 @@
 
 | Spec | Status | Summary |
 |---|---|---|
-| [Editions & Versions](editions-and-versions.md) | Draft 4, decisions complete | One item per movie or album, with multiple cuts (editions) and qualities (versions) merged together and chosen at play time. |
-| [Collections & Viewing Orders](collections-and-viewing-orders.md) | Draft 2, decisions complete | Server-wide collections that mix movies and TV, with multiple custom orders and placeholders for titles not owned. |
-| [CineVault Cache (subscription)](cinevault-cache-subscription.md) | Draft 2, 4 open questions | Free core plus a paid metadata cache that researches editions and what each one changes. |
-| [Accounts, households and sharing](accounts-and-sharing.md) | Draft 2, decisions complete | Owner, household, children and hidden guest accounts; linking to a friend's server, where the owner's limits and the friend's household limits both apply, search spans both, and video streams straight from the owner's server. |
+| [Editions & Versions](editions-and-versions.md) | Draft 4, decisions complete, built | One item per movie or album, with multiple cuts (editions) and qualities (versions) merged together and chosen at play time. |
+| [Collections & Viewing Orders](collections-and-viewing-orders.md) | Draft 2, decisions complete, phase 1 built | Server-wide collections that mix movies and TV, with multiple custom orders and placeholders for titles not owned. |
+| [CineVault Cache (subscription)](cinevault-cache-subscription.md) | Draft 2, 4 open questions, client built and running | Free core plus a paid metadata cache that researches editions and what each one changes. |
+| [Accounts, households and sharing](accounts-and-sharing.md) | Draft 3, decisions complete, phases 1–4 built | Owner, household, children and hidden guest accounts; linking to a friend's server, where the owner's limits and the friend's household limits both apply, search spans both, and video streams straight from the owner's server. |
 | [Transcoding devices](transcoding-devices.md) | Draft 1, partly built | Choosing the GPU, integrated graphics or CPU for conversion; how playback decides between direct play and HLS. |

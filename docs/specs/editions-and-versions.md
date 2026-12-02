@@ -1,6 +1,6 @@
 # Feature spec: Editions & Versions (merge and choose at play)
 
-Status: Draft 4 · 26 Nov 2026 · Master list ref: LIB-11 ("Multiple versions or cuts of one movie") · All open questions resolved
+Status: Draft 4 · 26 Nov 2026, as-built notes to 2 Dec · Master list ref: LIB-11 ("Multiple versions or cuts of one movie") · All open questions resolved
 
 ## Decisions log
 
@@ -99,6 +99,8 @@ Edition names are never free text at the point of labeling a file. Each entry in
 - **Permissions:** only admins can add, edit or hide entries. Other users choose from the list.
 - **Export/import:** the list can be exported or imported as a file, for backups and for moving to another server.
 
+*As built (2 Dec 2026):* the built-in list is `pkg/editionlist`, shared with the CineVault Cache and kept in step with the migrations by a database test. It is at **version 5** (migration 0038): albums' and books' "Special Edition", "(With DVD)" and "CD/DVD" are aliases of Deluxe/Expanded, and books' "2nd ed.", "second edition" and "New edition" of Revised (cache decision 30).
+
 ## 5. Merge flow
 
 1. Multi-select two or more items and click **Merge**, or open a title and click **Add copy…**.
@@ -171,6 +173,8 @@ This applies to every media type: movies, TV shows, albums, audiobooks and books
 - **Choosing a version within an edition is automatic:** the best version this device can direct play within current bandwidth, respecting the user's quality limit. A "Choose version…" option is always available.
 - **Titles with one edition** play immediately. The picker appears only when there are several versions and the setting "Always ask which version" is on.
 - **Continue Watching** shows the edition, for example "Aliens · Director's Cut · 48 min left". Resuming from Continue Watching never asks, because the edition is already known.
+
+*As built (1 Dec 2026), the title page:* a non-plain edition shows as a chip by the title, the play button names it ("Play Extended"), "Your copy" gives the edition and its running time, and a film's running time is the chosen edition's. Long titles step down in size so the page isn't filled by the name. The Cache panel lists each edition fact's status from the cache (settled, confirmed or one source; migration 0037).
 
 ## 9. Watch state (decision 2: per edition)
 

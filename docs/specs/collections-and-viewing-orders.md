@@ -1,6 +1,6 @@
 # Feature spec: Collections & Viewing Orders
 
-Status: Draft 2 · 26 Nov 2026 · Related: [Editions & Versions](editions-and-versions.md) · All open questions resolved
+Status: Draft 2 · 26 Nov 2026 · phase 1 built (migrations 0035, 0036; §13a) · Related: [Editions & Versions](editions-and-versions.md) · All open questions resolved
 
 ## Decisions log
 
