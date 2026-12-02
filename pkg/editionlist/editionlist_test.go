@@ -103,6 +103,10 @@ func TestMentions(t *testing.T) {
 		{"black_and_white", "A Black & White version was released.", true},
 		{"directors_cut", "Produced by DCU Films.", false}, // "dc" only as a whole word
 		{"remastered", "", false},
+		{"deluxe", "The Better Life (2010 Special Edition)", true},
+		{"deluxe", "Away From the Sun (With DVD)", true},
+		{"revised", "The Hobbit, 2nd ed.", true},
+		{"revised", "New Ed edition", true},
 	}
 	for _, c := range cases {
 		e, ok := Lookup(c.id)
@@ -119,13 +123,13 @@ func TestMentions(t *testing.T) {
 // going up. After changing the list on purpose, bump Version and put the new
 // hash here.
 func TestVersionPinned(t *testing.T) {
-	const want = "956b5f42eaa62cf26d2fcbcfbcf35dda38c9760d2bbbf1454371a37bc2846049"
+	const want = "ee5f67fc93a48adf7baaa915710b55c52f56b468ac7a1fa964d843da9d62f243"
 	b, err := json.Marshal(All())
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(b)
-	if got := hex.EncodeToString(sum[:]); Version != 4 || got != want {
+	if got := hex.EncodeToString(sum[:]); Version != 5 || got != want {
 		t.Fatalf("Edition List changed (hash %s, Version %d): bump Version and update this test", got, Version)
 	}
 }

@@ -21,7 +21,7 @@ import (
 // alias, version 4 is migration 0021: Spatial/Surround, Illustrated, and
 // Deluxe and Anniversary for books), so a cache record can say which list it
 // was written against.
-const Version = 4
+const Version = 5
 
 // Media types, as used by libraries and titles.
 const (

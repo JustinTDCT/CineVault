@@ -1,6 +1,6 @@
 package editionlist
 
-// builtin is the built-in Edition List as migrations 0001, 0004, 0019 and 0021 leave it
+// builtin is the built-in Edition List as migrations 0001, 0004, 0019, 0021 and 0038 leave it
 // (0004 also adds musicvideo and comic to some 0001 entries). A migration
 // that changes built-in entries must change this list and Version too;
 // TestIntegrationEditionListMatchesPackage (internal/db) checks they agree.
@@ -27,7 +27,7 @@ var builtin = []Entry{
 	{ID: "widescreen", DisplayName: "Widescreen", ShortLabel: "Widescreen", MediaTypes: []string{"tv"}, Aliases: []string{"widescreen", "16x9", "16:9"}, SortOrder: 220, IsDefault: false},
 	{ID: "original", DisplayName: "Original", ShortLabel: "Original", MediaTypes: []string{"music", "book", "comic"}, Aliases: []string{"original"}, SortOrder: 300, IsDefault: true},
 	{ID: "remaster", DisplayName: "Remaster", ShortLabel: "Remaster", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"remaster", "remastered"}, SortOrder: 310, IsDefault: false},
-	{ID: "deluxe", DisplayName: "Deluxe/Expanded", ShortLabel: "Deluxe", MediaTypes: []string{"music", "book"}, Aliases: []string{"deluxe", "deluxe edition", "expanded", "expanded edition", "bonus track version", "bonus tracks", "bonus disc", "bonus disc edition", "super deluxe", "legacy edition", "collector's edition", "collectors edition"}, SortOrder: 320, IsDefault: false},
+	{ID: "deluxe", DisplayName: "Deluxe/Expanded", ShortLabel: "Deluxe", MediaTypes: []string{"music", "book"}, Aliases: []string{"deluxe", "deluxe edition", "expanded", "expanded edition", "bonus track version", "bonus tracks", "bonus disc", "bonus disc edition", "super deluxe", "legacy edition", "collector's edition", "collectors edition", "special edition", "with dvd", "cd dvd"}, SortOrder: 320, IsDefault: false},
 	{ID: "anniversary", DisplayName: "Anniversary", ShortLabel: "Anniversary", MediaTypes: []string{"music", "book"}, Aliases: []string{"anniversary", "anniversary edition"}, SortOrder: 330, IsDefault: false},
 	{ID: "mono", DisplayName: "Mono", ShortLabel: "Mono", MediaTypes: []string{"music"}, Aliases: []string{"mono"}, SortOrder: 340, IsDefault: false},
 	{ID: "stereo", DisplayName: "Stereo", ShortLabel: "Stereo", MediaTypes: []string{"music"}, Aliases: []string{"stereo"}, SortOrder: 350, IsDefault: false},
@@ -41,7 +41,7 @@ var builtin = []Entry{
 	{ID: "abridged", DisplayName: "Abridged", ShortLabel: "Abridged", MediaTypes: []string{"audiobook"}, Aliases: []string{"abridged"}, SortOrder: 510, IsDefault: false},
 	{ID: "dramatized", DisplayName: "Dramatized", ShortLabel: "Dramatized", MediaTypes: []string{"audiobook"}, Aliases: []string{"dramatized", "dramatised", "full cast"}, SortOrder: 520, IsDefault: false},
 	{ID: "alternate_narrator", DisplayName: "Alternate Narrator", ShortLabel: "Alt Narrator", MediaTypes: []string{"audiobook"}, Aliases: []string{"alternate narrator"}, SortOrder: 530, IsDefault: false},
-	{ID: "revised", DisplayName: "Revised", ShortLabel: "Revised", MediaTypes: []string{"book", "comic"}, Aliases: []string{"revised", "revised edition"}, SortOrder: 610, IsDefault: false},
+	{ID: "revised", DisplayName: "Revised", ShortLabel: "Revised", MediaTypes: []string{"book", "comic"}, Aliases: []string{"revised", "revised edition", "2nd edition", "2nd ed", "2d ed", "second edition", "new edition", "new ed"}, SortOrder: 610, IsDefault: false},
 	{ID: "annotated", DisplayName: "Annotated", ShortLabel: "Annotated", MediaTypes: []string{"book", "comic"}, Aliases: []string{"annotated"}, SortOrder: 620, IsDefault: false},
 	{ID: "omnibus", DisplayName: "Collected/Omnibus", ShortLabel: "Omnibus", MediaTypes: []string{"book", "comic"}, Aliases: []string{"omnibus", "collected", "collected edition"}, SortOrder: 630, IsDefault: false},
 	{ID: "illustrated", DisplayName: "Illustrated", ShortLabel: "Illustrated", MediaTypes: []string{"book"}, Aliases: []string{"illustrated", "illustrated edition"}, SortOrder: 640, IsDefault: false},
