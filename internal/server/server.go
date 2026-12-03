@@ -100,6 +100,9 @@ type Options struct {
 	// sources have. Nil ArtStore turns art editing off.
 	ArtStore ArtStore
 	Artwork  ArtFinder
+	// Files moves files between editions and titles by hand; nil turns it
+	// off.
+	Files FileMover
 	// Images keeps every picture pages show on this server; nil sends the
 	// sources' own addresses.
 	Images *imagecache.Store
@@ -258,6 +261,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/kept", s.forgetKept)
 	mux.HandleFunc("PATCH /api/titles/{id}", s.editTitle)
 	mux.HandleFunc("GET /api/titles/{id}", s.getTitle)
+	s.routeFiles(mux)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)

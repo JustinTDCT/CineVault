@@ -34,6 +34,7 @@ import { EbookFormats } from "./EbookFormats";
 import { ComicIssues } from "./ComicIssues";
 import { linkTo } from "../router";
 import { Icon } from "../components/Icon";
+import { MergeOffers } from "../components/FileMoves";
 
 export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: number }) {
   const [title, setTitle] = useState<Title | null | undefined>(undefined);
@@ -205,6 +206,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             ) : null}
             <MatchNote title={title} />
             <CacheNote title={title} />
+            <MergeOffers key={`${title.id}-${reloads}`} title={title} onChanged={() => setReloads((n) => n + 1)} />
             <div className="title-tools">
               <TitleEditor key={`${title.id}-${reloads}`} title={title} onChanged={() => setReloads((n) => n + 1)} />
               <TitleMoreButton title={title} onChanged={() => setReloads((n) => n + 1)} />

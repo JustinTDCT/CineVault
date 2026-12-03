@@ -112,6 +112,8 @@ Edition names are never free text at the point of labeling a file. Each entry in
    - A warning when files under one edition differ in runtime by more than about 3 minutes.
 4. **Preview, then confirm.** Undo is available right after merging, and **Split** is available at any time. Any version or edition can be moved to its own title or into another title, keeping metadata on both sides.
 
+*As built (3 Dec 2026, films and music videos; migration 0039):* the review screen is **Edit… → Files** on a title: one row per file with its **Edition** and **Belongs to** (this title, another title found by name, or a title of its own), applied on Save. Multi-select **Merge** and **Add copy…** aren't built; instead two titles in one library matched to the same TMDb ID show a **Same film?** offer on both title pages, with Merge (the moving file's edition chosen there) and Keep apart (`titles_kept_apart`). The title with more files is kept (else the older); the primary metadata is the kept title's, and the other's is kept in the undo record rather than offered as a choice. A split copies the title, match and edited fields included, and the two are kept apart. A title emptied by a move is removed: progress and plays follow the files, its file name becomes a `title_aliases` entry for the kept title, and collection entries made by hand move over. Every change is a batch (`file_move_batches`, `file_moves`) undone from its message's **Undo** while its files are still where it put them; a removed title comes back from a snapshot with its ID, editions, art, file names and collection entries. The runtime warning (step 3) isn't shown. TV episodes, albums, audiobooks and books aren't covered yet (albums already join automatically by MusicBrainz release group).
+
 ## 6. Indexing & prefill
 
 When a file is scanned, CineVault fills in three things before the user touches it.
@@ -145,6 +147,8 @@ Per-edition processing then runs, because timelines differ between cuts:
 3. **User override:** upload or pick replacement art per edition.
 
 **Manual decisions are locked.** Rescans, drive swaps and path changes never re-merge or re-split what the user arranged. Files are tracked by content fingerprint (size plus partial hash), not by path.
+
+*As built (3 Dec 2026):* a moved file is locked (`versions.edition_locked`): a scan that reads it again keeps its edition and title, and removes the edition (and title) it made from the file's name if nothing else is in it. Locks follow the path, not the fingerprint yet: a file renamed or moved to another folder is filed from its name again (MET-31).
 
 ## 7. Library cards: badge and edition listing
 

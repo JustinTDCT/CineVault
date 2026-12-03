@@ -210,6 +210,22 @@ const (
 		    explicit_shared  = CASE WHEN versions.size_bytes = EXCLUDED.size_bytes THEN versions.explicit_shared END,
 		    missing_since    = NULL`
 
+	// After UpsertVersion: when the file kept an edition a person chose,
+	// the edition $1 the scan found from the name is removed if nothing is
+	// in it (and the cache didn't make it), then its title if that left it
+	// with no editions at all.
+	sqlDropScanLeftovers = `
+		WITH gone AS (
+		    DELETE FROM editions e
+		    WHERE e.id = $1 AND NOT e.from_cache
+		      AND e.id <> (SELECT edition_id FROM versions WHERE path = $2)
+		      AND NOT EXISTS (SELECT 1 FROM versions v WHERE v.edition_id = e.id)
+		    RETURNING e.title_id
+		)
+		DELETE FROM titles t USING gone
+		WHERE t.id = gone.title_id
+		  AND NOT EXISTS (SELECT 1 FROM editions e WHERE e.title_id = t.id AND e.id <> $1)`
+
 	sqlSetMissing = `
 		UPDATE versions SET missing_since = now()
 		WHERE id = ANY($1::bigint[]) AND missing_since IS NULL`

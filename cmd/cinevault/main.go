@@ -484,6 +484,7 @@ func run(log *slog.Logger) error {
 		},
 		Fix:      fixer,
 		ArtStore: database,
+		Files:    database,
 		Images:   images,
 		Artwork:  art,
 		AfterMatch: func() {

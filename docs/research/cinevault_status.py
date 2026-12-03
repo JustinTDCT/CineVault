@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "30 Nov 2026"
+UPDATED = "3 Dec 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
@@ -30,7 +30,7 @@ STATUS = {
     "LIB-08": ("N", "", "Podcast feeds: subscribe by RSS, download new episodes."),
     "LIB-09": ("N", "", "Internet radio stations by stream URL."),
     "LIB-10": ("N", "", "Comes with the photo library (LIB-03): convert HEIC for browsers."),
-    "LIB-11": ("D", "Editions and versions per movie, from the Edition List (version 5, 2 Dec); the cache knows cuts. The title page shows a non-plain edition as a chip, Play Extended and the chosen edition's running time, and each edition fact's status from the cache (settled, confirmed, one source) in the Cache panel (1 Dec).", "Pick the version per device (transcoding-devices spec)."),
+    "LIB-11": ("D", "Editions and versions per movie, from the Edition List (version 5, 2 Dec); the cache knows cuts. The title page shows a non-plain edition as a chip, Play Extended and the chosen edition's running time, and each edition fact's status from the cache (settled, confirmed, one source) in the Cache panel (1 Dec). Files filed by hand (3 Dec, untested on the server): Edit → Files sets each file's edition and the title it belongs to (another title, or one of its own), kept through scans; a \"Same film?\" offer merges two titles matched to the same film; every change can be undone.", "Pick the version per device (transcoding-devices spec). Merge and split for TV episodes and albums; a library-wide list of titles to merge."),
     "LIB-12": ("D", "Missing and upcoming episodes listed with each show.", "A switch to hide missing episodes."),
     "LIB-13": ("N", "", "Local extras folders (Trailers, Behind The Scenes, Deleted Scenes) and online trailers."),
     "LIB-14": ("N", "", "Split one-file albums by their CUE sheet."),

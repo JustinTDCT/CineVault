@@ -247,6 +247,11 @@ func (d *DB) UpsertVersion(ctx context.Context, editionID int64, v scan.NewVersi
 	if err != nil {
 		return err
 	}
+	// A file a person filed by hand stays where they put it; the edition (and
+	// a title) the scan made for it from its name is removed if it's empty.
+	if _, err := d.Pool.Exec(ctx, sqlDropScanLeftovers, editionID, v.Path); err != nil {
+		return err
+	}
 	// A file a deleted library kept things for gets them back.
 	return d.restoreKept(ctx, editionID, v.Path, v.Fingerprint)
 }

@@ -1,0 +1,81 @@
+package catalog
+
+import "errors"
+
+// Moving files by hand (editions spec §5): a file's edition set, a file
+// moved into another title or split off into its own, and two titles that
+// are the same film merged. Each change can be undone.
+
+// MediaTypesWithFileMoves are the media types whose files can be moved:
+// one file per copy, with no episodes, tracks or chapters to carry along.
+var MediaTypesWithFileMoves = map[string]bool{"movie": true, "musicvideo": true}
+
+// MoveRefused is a move that can't be made, with the reason in plain words.
+type MoveRefused struct{ Reason string }
+
+func (e MoveRefused) Error() string { return e.Reason }
+
+// ErrMoveRefused matches any MoveRefused with errors.Is.
+var ErrMoveRefused = errors.New("move refused")
+
+// Is lets errors.Is(err, ErrMoveRefused) find a MoveRefused.
+func (e MoveRefused) Is(target error) bool { return target == ErrMoveRefused }
+
+// MoveRequest is one change to where files are filed.
+type MoveRequest struct {
+	// TitleID is the title the files are in now.
+	TitleID int64
+	// VersionIDs are the files to move; none means all of the title's
+	// files (a merge).
+	VersionIDs []int64
+	// IntoTitleID is where they go: TitleID itself to change only their
+	// edition, another title in the same library, or 0 for a new title of
+	// their own (a split).
+	IntoTitleID int64
+	// EditionTypeID is the edition the files become; "" keeps each file's.
+	EditionTypeID string
+	// UserID is who made the change; 0 for none.
+	UserID int64
+}
+
+// MoveResult is a change made: BatchID undoes it, TitleID is where the
+// files are now (or, after an undo, where they went back to).
+type MoveResult struct {
+	BatchID int64 `json:"batch_id,omitempty"`
+	TitleID int64 `json:"title_id"`
+	// Removed is true when the change emptied the title the files came
+	// from and it was removed (merged away).
+	Removed bool `json:"removed,omitempty"`
+}
+
+// MergeFile is one file of a title offered for merging.
+type MergeFile struct {
+	VersionID       int64   `json:"version_id"`
+	EditionTypeID   string  `json:"edition_type_id"`
+	Edition         string  `json:"edition"`
+	Label           string  `json:"label,omitempty"`
+	DurationSeconds float64 `json:"duration_seconds,omitempty"`
+}
+
+// MergeSide is one of the two titles in a merge offer.
+type MergeSide struct {
+	TitleID int64       `json:"title_id"`
+	Name    string      `json:"name"`
+	Year    int         `json:"year,omitempty"`
+	Files   []MergeFile `json:"files"`
+}
+
+// MergeOffer is two titles in one library matched to the same film: Lose's
+// files would move into Keep (the title with more files, else the older).
+type MergeOffer struct {
+	Keep MergeSide `json:"keep"`
+	Lose MergeSide `json:"lose"`
+}
+
+// MoveTarget is a title a file can be moved into.
+type MoveTarget struct {
+	TitleID  int64    `json:"title_id"`
+	Name     string   `json:"name"`
+	Year     int      `json:"year,omitempty"`
+	Editions []string `json:"editions"`
+}

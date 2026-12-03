@@ -3,15 +3,18 @@ import { useEffect, useSyncExternalStore } from "react";
 // Short messages after an action ("Matched to TMDb"), at the bottom of the
 // window, one at a time. Screen readers hear them through role="status".
 
-type ToastMessage = { id: number; text: string; problem?: boolean };
+/** A button on a message, such as Undo. */
+export type ToastAction = { label: string; run: () => void };
+
+type ToastMessage = { id: number; text: string; problem?: boolean; action?: ToastAction };
 
 let current: ToastMessage | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
-/** Shows a message for a few seconds. */
-export function toast(text: string, problem = false) {
-  current = { id: nextId++, text, problem };
+/** Shows a message for a few seconds (longer with a button). */
+export function toast(text: string, problem = false, action?: ToastAction) {
+  current = { id: nextId++, text, problem, action };
   listeners.forEach((l) => l());
 }
 
@@ -29,7 +32,7 @@ export function Toaster() {
         current = null;
         listeners.forEach((l) => l());
       }
-    }, msg.problem ? 8000 : 4000);
+    }, msg.problem || msg.action ? 10000 : 4000);
     return () => window.clearTimeout(t);
   }, [msg]);
   return (
@@ -37,6 +40,20 @@ export function Toaster() {
       {msg ? (
         <div key={msg.id} className={`cv-toast${msg.problem ? " is-problem" : ""}`}>
           {msg.text}
+          {msg.action ? (
+            <button
+              type="button"
+              className="cv-toast__action"
+              onClick={() => {
+                const run = msg.action!.run;
+                current = null;
+                listeners.forEach((l) => l());
+                run();
+              }}
+            >
+              {msg.action.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

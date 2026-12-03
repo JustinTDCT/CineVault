@@ -635,6 +635,63 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** An entry of the Edition List (GET /api/edition-types). */
+export interface EditionType {
+  id: string;
+  display_name: string;
+  short_label: string;
+  media_types: string[];
+  sort_order: number;
+  is_default: boolean;
+  hidden?: boolean;
+}
+
+/** A change to where files are filed (editions spec §5); batch_id undoes it. */
+export interface MoveResult {
+  batch_id?: number;
+  /** Where the files are now; after an undo, where they went back to. */
+  title_id: number;
+  /** The title the files came from was emptied and removed (merged away). */
+  removed?: boolean;
+}
+
+export interface MergeFile {
+  version_id: number;
+  edition_type_id: string;
+  edition: string;
+  label?: string;
+  duration_seconds?: number;
+}
+
+export interface MergeSide {
+  title_id: number;
+  name: string;
+  year?: number;
+  files: MergeFile[];
+}
+
+/** Two titles in a library matched to the same film: lose's files would move into keep. */
+export interface MergeOffer {
+  keep: MergeSide;
+  lose: MergeSide;
+}
+
+/** A title files can move into, with the editions it has files for. */
+export interface MoveTarget {
+  title_id: number;
+  name: string;
+  year?: number;
+  editions: string[];
+}
+
+/** POST /api/titles/{id}/files/move: into left out keeps the files in the
+ *  title, 0 splits them off; version_ids left out moves them all. */
+export interface MoveFiles {
+  version_ids?: number[];
+  into?: number;
+  edition?: string;
+}
+
 /** A page of a library, from GET /api/libraries/{id}/browse. */
 export interface FacetCount {
   value: string;
@@ -934,6 +991,12 @@ export const api = {
     if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
     return data as { url: string };
   },
+  editionTypes: (mediaType: string) => request<EditionType[]>("GET", `/api/edition-types?media_type=${encodeURIComponent(mediaType)}`),
+  moveFiles: (titleId: number, m: MoveFiles) => request<MoveResult>("POST", `/api/titles/${titleId}/files/move`, m),
+  undoMove: (titleId: number, batchId: number) => request<MoveResult>("POST", `/api/titles/${titleId}/moves/${batchId}/undo`),
+  mergeOffers: (titleId: number) => request<MergeOffer[]>("GET", `/api/titles/${titleId}/merge-offers`),
+  moveTargets: (titleId: number, q: string) => request<MoveTarget[]>("GET", `/api/titles/${titleId}/move-targets?q=${encodeURIComponent(q)}`),
+  keepApart: (titleId: number, other: number) => request<null>("POST", `/api/titles/${titleId}/keep-apart`, { other }),
   editTitle: (titleId: number, e: TitleEdit) => request<null>("PATCH", `/api/titles/${titleId}`, e),
   setLocks: (titleId: number, l: TitleLocks) => request<TitleLocks>("PUT", `/api/titles/${titleId}/locks`, l),
   setOverlays: (libraryId: number, layout: Layout | null) => request<Library>("PUT", `/api/libraries/${libraryId}/overlays`, layout ?? null),

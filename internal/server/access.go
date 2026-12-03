@@ -138,7 +138,8 @@ func titleEditRoute(r *http.Request) bool {
 	case http.MethodGet:
 		return sub == "match" || sub == "art" || sub == "episode-orders"
 	case http.MethodPost:
-		return sub == "match" || sub == "refresh" || sub == "art/upload"
+		return sub == "match" || sub == "refresh" || sub == "art/upload" || sub == "files/move" || sub == "keep-apart" ||
+			(strings.HasPrefix(sub, "moves/") && strings.HasSuffix(sub, "/undo"))
 	case http.MethodPut:
 		return sub == "art" || sub == "locks" || sub == "episode-order"
 	case http.MethodDelete:

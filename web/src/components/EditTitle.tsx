@@ -4,6 +4,9 @@ import { fieldLabel, formatSize, itemNoun, matchSource, sized } from "../format"
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { toast } from "./Toast";
+import { applyFilePlans, FilesPanel } from "./FileMoves";
+import { canMoveFiles, planProblem, plannedMoves, startPlans, type FilePlan } from "../fileMoves";
+import { navigate } from "../router";
 
 // The Edit dialog, as Plex's: sections down the side, a padlock by every
 // field (changing a field locks it, so lookups and the CineVault Cache leave
@@ -122,7 +125,7 @@ export function locksAfter(t: Title, padlocks: Set<string>, e: TitleEdit, art: {
   return [...out].sort();
 }
 
-type Section = "general" | "tags" | "poster" | "background" | "info" | "advanced";
+type Section = "general" | "tags" | "poster" | "background" | "files" | "info" | "advanced";
 
 /** What the picker will do on Save. */
 type ArtChange = { kind: "keep" } | { kind: "url"; url: string } | { kind: "file"; file: File; preview: string } | { kind: "reset" };
@@ -135,6 +138,7 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
   const [art, setArt] = useState<Record<ArtKind, ArtChange>>({ poster: { kind: "keep" }, background: { kind: "keep" } });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [plans, setPlans] = useState<Record<number, FilePlan>>(() => startPlans(title));
 
   const set = (f: string, v: string) => {
     setDraft((d) => ({ ...d, [f]: v }));
@@ -154,6 +158,12 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
     if (problems.length) {
       setError(problems.join(" "));
       setSection("general");
+      return;
+    }
+    const filesProblem = planProblem(title, plans);
+    if (filesProblem) {
+      setError(filesProblem);
+      setSection("files");
       return;
     }
     setSaving(true);
@@ -180,9 +190,12 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
       if (locked !== !!title.locked || fields.join() !== before.join()) {
         await api.setLocks(title.id, { locked, fields });
       }
-      toast(`${draft.name.trim() || title.name} is saved.`);
-      onSaved();
+      const moving = plannedMoves(title, plans).length > 0;
+      const goTo = moving ? await applyFilePlans(title, plans) : undefined;
+      if (!moving) toast(`${draft.name.trim() || title.name} is saved.`);
       onClose();
+      if (goTo) navigate(`/libraries/${title.library_id}/titles/${goTo}`);
+      else onSaved();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -195,6 +208,7 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
     { id: "tags", label: "Tags", icon: "tag" },
     { id: "poster", label: title.media_type === "music" || title.media_type === "book" || title.media_type === "audiobook" || title.media_type === "comic" ? "Cover" : "Poster", icon: "image" },
     { id: "background", label: "Background", icon: "image" },
+    ...(canMoveFiles(title.media_type) ? [{ id: "files" as Section, label: "Files", icon: "folders" }] : []),
     { id: "info", label: "Info", icon: "about" },
     { id: "advanced", label: "Advanced", icon: "settings" },
   ];
@@ -259,6 +273,8 @@ export function EditTitleDialog({ title, onClose, onSaved }: { title: Title; onC
             </div>
           ) : section === "poster" || section === "background" ? (
             <ArtPicker key={section} title={title} kind={section} change={art[section]} onChange={(c) => setArt((a) => ({ ...a, [section]: c }))} />
+          ) : section === "files" ? (
+            <FilesPanel title={title} plans={plans} onChange={setPlans} />
           ) : section === "info" ? (
             <Info title={title} />
           ) : (
