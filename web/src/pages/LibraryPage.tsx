@@ -8,7 +8,7 @@ import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
 import { PosterCard } from "../components/PosterCard";
 import { OverlayDesigner } from "../components/OverlayDesigner";
-import { groupByArtist, itemNoun, matchSource } from "../format";
+import { groupByArtist, itemNoun, libraryKind, matchSource } from "../format";
 
 /** The files each kind of library is read from, for a scan that found none. */
 export const FILE_TYPES: Record<string, string> = {
@@ -219,7 +219,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           <h1 className="cv-page-title">{library?.name ?? "Library"}</h1>
           {total !== null ? (
             <p className="cv-sub">
-              {total} {itemNoun(library?.media_type, total)}
+              {total} {itemNoun(library ? libraryKind(library) : undefined, total)}
               {filtering(view) ? " matching the filters" : library && admin ? <> in {library.paths.join(", ")}</> : null}
               {from ? (
                 <>
@@ -298,7 +298,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           ) : total === 0 && filtering(view) ? (
             <div className="empty">
               <p>
-                No {itemNoun(library?.media_type, 2)} match these filters.{" "}
+                No {itemNoun(library ? libraryKind(library) : undefined, 2)} match these filters.{" "}
                 <button type="button" className="cv-linkish" onClick={() => show({ ...view, genres: [], ratings: [], yearFrom: 0, yearTo: 0 })}>
                   Clear filters
                 </button>
@@ -308,10 +308,10 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
             <div className="empty">
               <p>
                 {busy
-                  ? `No ${itemNoun(library?.media_type, 2)} found yet. They show up here as the scan finds them.`
+                  ? `No ${itemNoun(library ? libraryKind(library) : undefined, 2)} found yet. They show up here as the scan finds them.`
                   : admin
-                    ? `No ${itemNoun(library?.media_type, 2)} here yet. Scan the library to find the files in its folders.`
-                    : `No ${itemNoun(library?.media_type, 2)} here for you yet.`}
+                    ? `No ${itemNoun(library ? libraryKind(library) : undefined, 2)} here yet. Scan the library to find the files in its folders.`
+                    : `No ${itemNoun(library ? libraryKind(library) : undefined, 2)} here for you yet.`}
               </p>
             </div>
           ) : grouped ? (

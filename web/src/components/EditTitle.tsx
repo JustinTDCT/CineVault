@@ -482,7 +482,7 @@ function ArtPicker({ title, kind, change, onChange }: { title: Title; kind: ArtK
       {choices && options.length === 0 && change.kind !== "file" ? (
         <p className="cv-sub art__empty">
           {matchSource(titleKind(title)) && title.match_status === "matched"
-            ? `${matchSource(titleKind(title))} has no ${kind === "poster" ? "other covers" : "backgrounds"} for this ${itemNoun(title.media_type, 1)}.`
+            ? `${matchSource(titleKind(title))} has no ${kind === "poster" ? "other covers" : "backgrounds"} for this ${itemNoun(titleKind(title), 1)}.`
             : `No ${kind}s to choose from.`}{" "}
           Choose an image, drop one here or enter a URL.
         </p>
@@ -536,7 +536,7 @@ function Info({ title }: { title: Title }) {
   return (
     <dl className="edit-info">
       <dt>Kind</dt>
-      <dd>{itemNoun(title.media_type, 1)}</dd>
+      <dd>{itemNoun(titleKind(title), 1)}</dd>
       <dt>Matched</dt>
       <dd>
         {title.match_status === "matched" ? `Yes, on ${title.match_source || matchSource(titleKind(title)) || "its source"}` : title.match_status.replace("_", " ")}

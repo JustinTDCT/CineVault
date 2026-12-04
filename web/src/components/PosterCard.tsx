@@ -9,8 +9,9 @@ import { PosterOverlays, useLayout } from "./Overlays";
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
   // Each candidate is tried in turn; one that fails to load is skipped.
   const [failed, setFailed] = useState(0);
-  // Music videos have no posters: a still from the video, in 16:9.
-  const wide = title.media_type === "musicvideo";
+  // Music videos, personal videos and adult clips have no posters: a still
+  // from the video, in 16:9.
+  const wide = stillsOnly(title);
   const square = title.media_type === "music" || title.media_type === "audiobook";
   const shape = wide ? " poster-wide" : square ? " poster-square" : "";
   // Cards get a copy sized for them (sharp on high-density screens too).
@@ -38,11 +39,20 @@ export function Poster({ title, size = "card" }: { title: Title; size?: "card" |
   );
 }
 
-/** Art to show, best first: a still for music videos; for albums, books,
- *  audiobooks and comics the looked-up cover (the server leaves it out when
- *  the library prefers its files), then the file's own; a movie's poster. */
+/** Titles whose art is a still from their video: music videos, and films
+ *  in libraries that aren't looked up online (personal videos, adult clips). */
+export function stillsOnly(title: Pick<Title, "media_type" | "library_kind">): boolean {
+  return title.media_type === "musicvideo" || title.library_kind === "personal" || title.library_kind === "adult_clip";
+}
+
+/** Art to show, best first: a still for music videos, personal videos and
+ *  adult clips (after any art set by hand); for albums, books, audiobooks
+ *  and comics the looked-up cover (the server leaves it out when the
+ *  library prefers its files), then the file's own; a movie's poster, then
+ *  a still from its file when it has none (not matched yet). */
 export function artCandidates(title: Title): string[] {
   if (title.media_type === "musicvideo") return [thumbUrl(title)].filter(Boolean) as string[];
+  if (title.media_type === "movie") return [title.poster_url, thumbUrl(title)].filter(Boolean) as string[];
   const fileCover = ["music", "audiobook", "book", "comic"].includes(title.media_type) ? coverUrl(title) : undefined;
   return [title.poster_url, fileCover].filter(Boolean) as string[];
 }
@@ -75,12 +85,11 @@ export function PosterCard({
   const owned = ownedEditions(title);
   const multi = owned.length > 1;
   const { shown, hidden } = editionListing(owned, expanded);
-  const shape =
-    title.media_type === "musicvideo"
-      ? " cv-card__art--still"
-      : title.media_type === "music" || title.media_type === "audiobook"
-        ? " cv-card__art--square"
-        : "";
+  const shape = stillsOnly(title)
+    ? " cv-card__art--still"
+    : title.media_type === "music" || title.media_type === "audiobook"
+      ? " cv-card__art--square"
+      : "";
   const meta =
     title.media_type === "tv"
       ? [title.year, showCounts(title)].filter(Boolean).join(" · ")

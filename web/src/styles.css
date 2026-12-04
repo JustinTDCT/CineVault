@@ -2270,3 +2270,20 @@ img {
 .picture-viewer__info dd { margin: 0; }
 .picture-viewer__warn { display: block; margin-top: 4px; color: var(--caution); font-size: 13px; }
 @media (max-width: 760px) { .picture-viewer { grid-template-columns: 1fr; } .picture-viewer__info { display: none; } }
+
+/* A title card with no art: never underlined, and long names cut off
+   rather than spilling out of the card. */
+.cv-card__art,
+.cv-card__art:hover,
+.poster-blank {
+  text-decoration: none;
+}
+.poster-blank {
+  overflow: hidden;
+}
+.poster-blank > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}

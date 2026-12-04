@@ -3,7 +3,7 @@ import { api, type HomeData, type HomeLayout, type HomeRow, type Library, type T
 import { PosterCard } from "../components/PosterCard";
 import { Icon } from "../components/Icon";
 import { linkTo } from "../router";
-import { isUnowned, itemNoun, ownedEditions } from "../format";
+import { isUnowned, itemNoun, libraryKind, ownedEditions } from "../format";
 import { progressCaption, progressFraction } from "../home";
 import { Dialog } from "../components/Dialog";
 import { useOptionalProfile } from "./AuthGate";
@@ -145,7 +145,7 @@ function HomeRowView({
                   <Icon name={l.media_type} /> {l.name}
                 </div>
                 <div className="cv-caption">
-                  {`${c.titles} ${itemNoun(l.media_type, c.titles)}`}
+                  {`${c.titles} ${itemNoun(libraryKind(l), c.titles)}`}
                   {c.multi_edition && (l.media_type === "movie" || l.media_type === "tv") ? ` · ${c.multi_edition} with more than one edition` : ""}
                 </div>
               </a>

@@ -341,7 +341,8 @@ export function groupByArtist<T extends Pick<Title, "artist">>(titles: T[]): { a
   return groups;
 }
 
-/** What a library calls its items: "movies", "shows", "music videos". */
+/** What a library (by kind or media type) calls its items: "movies",
+ *  "shows", "music videos", "clips". */
 export function itemNoun(mediaType: string | undefined, count: number): string {
   const one = count === 1;
   switch (mediaType) {
@@ -357,6 +358,12 @@ export function itemNoun(mediaType: string | undefined, count: number): string {
       return one ? "book" : "books";
     case "comic":
       return "series";
+    case "picture":
+      return one ? "picture" : "pictures";
+    case "personal":
+      return one ? "video" : "videos";
+    case "adult_clip":
+      return one ? "clip" : "clips";
     default:
       return one ? "movie" : "movies";
   }

@@ -40,3 +40,21 @@ describe("library kinds", () => {
     expect(KINDS.find((k) => k.type === "personal")?.label).toBe("Personal videos");
   });
 });
+
+describe("art and names for clips", () => {
+  it("uses a still for clips and personal videos, and after the poster for films", async () => {
+    const { artCandidates, stillsOnly } = await import("./components/PosterCard");
+    const { itemNoun } = await import("./format");
+    const v = { id: 9, path: "/c/a.mp4", size_bytes: 1, edition_locked: false, missing: false };
+    const ed = [{ id: 1, edition_type_id: "theatrical", display_name: "Theatrical", short_label: "", versions: [v] }];
+    const clip = { id: 1, library_id: 1, media_type: "movie", library_kind: "adult_clip", name: "x", editions: ed } as never;
+    const film = { id: 2, library_id: 1, media_type: "movie", name: "y", poster_url: "/api/images/p.jpg", editions: ed } as never;
+    expect(stillsOnly(clip)).toBe(true);
+    expect(stillsOnly(film)).toBe(false);
+    expect(artCandidates(clip)).toEqual(["/api/versions/9/thumb"]);
+    expect(artCandidates(film)).toEqual(["/api/images/p.jpg", "/api/versions/9/thumb"]);
+    expect(itemNoun("adult_clip", 2)).toBe("clips");
+    expect(itemNoun("personal", 1)).toBe("video");
+    expect(itemNoun("adult_movie", 2)).toBe("movies");
+  });
+});
