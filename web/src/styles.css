@@ -2303,3 +2303,4 @@ img {
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
+.access-warn { color: var(--warn); }

@@ -405,6 +405,9 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const adult = (l: Library) => l.kind === "adult_clip" || l.kind === "adult_movie";
   const level = (l: Library) =>
     adult(l) && user.kind === "child" ? "none" : (draft?.libraries[String(l.id)] ?? (adult(l) ? "none" : (view?.default_level ?? "view")));
+  // Adult titles count as 18+, so a lower limit empties an adult library.
+  const limitAge = draft?.age_limit ? view?.scale.find((r) => r.rating === draft.age_limit)?.age : undefined;
+  const limitUnder18 = limitAge !== undefined && limitAge < 18;
   const [switchPIN, setSwitchPIN] = useState(user.switch_needs_pin);
   const [expires, setExpires] = useState(user.expires_at ? new Date(Date.parse(user.expires_at) - 1000).toISOString().slice(0, 10) : "");
   const setLevel = (id: number, l: "none" | "view" | "edit") =>
@@ -442,6 +445,9 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
                 <span>
                   {l.name}
                   {adult(l) ? <span className="cv-caption"> · 18+{user.kind === "child" ? ", never for children" : ", hidden until you choose View"}</span> : null}
+                  {adult(l) && user.kind !== "child" && level(l) !== "none" && limitUnder18 ? (
+                    <span className="cv-caption access-warn"> · Their age limit ({draft?.age_limit}) hides everything here; set No limit to show it.</span>
+                  ) : null}
                 </span>
                 <div className="access-levels" role="radiogroup" aria-label={`${l.name}: access`}>
                   {(view.can_edit ? (["none", "view", "edit"] as const) : (["none", "view"] as const)).map((x) => (
