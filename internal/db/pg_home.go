@@ -60,8 +60,8 @@ func (d *DB) ids(ctx context.Context, sql string, args ...any) ([]int64, error) 
 // own library rows and Continue still show them to whoever may see them.
 const notPrivate = `NOT EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND pl.kind IN ('personal', 'adult_clip', 'adult_movie', 'picture'))`
 
-// onHome keeps titles of libraries shown on Home (Spotlight, Recently
-// added): each library's own choice, or its kind's default (private kinds
+// onHome keeps titles of libraries shown on Home (Spotlight, Continue,
+// Recently added; its own row is left out in the server): each library's own choice, or its kind's default (private kinds
 // off, as notPrivate).
 const onHome = `EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND COALESCE(pl.on_home, pl.kind NOT IN ('personal', 'adult_clip', 'adult_movie', 'picture')))`
 
@@ -82,7 +82,7 @@ func (d *DB) ContinueTitles(ctx context.Context, limit int, f catalog.TitleFilte
 	// More than needed, since some turn out finished.
 	args := []any{limit * 6, catalog.Person(ctx)}
 	ids, err := d.ids(ctx, `SELECT pp.title_id FROM playback_progress pp JOIN titles t ON t.id = pp.title_id
-		WHERE pp.user_id IS NOT DISTINCT FROM $2::bigint AND `+filtered(f, &args)+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
+		WHERE pp.user_id IS NOT DISTINCT FROM $2::bigint AND `+filtered(f, &args)+` AND `+onHome+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
 	}

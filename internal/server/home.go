@@ -153,7 +153,8 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 				n = 4
 			}
 			v.LibraryID, v.Total = id, counts[id].Titles
-			if v.Total == 0 || viewer.Level(id) == catalog.AccessNone {
+			// A library with Show on Home off keeps its row off Home too.
+			if v.Total == 0 || viewer.Level(id) == catalog.AccessNone || !lib.OnHome {
 				continue
 			}
 			v.Titles, _, err = s.opt.Libraries.BrowseTitles(ctx, id, catalog.BrowseQuery{
@@ -181,6 +182,9 @@ func (s *Server) layoutView(layout catalog.HomeLayout, libs []catalog.Library) H
 	}
 	for _, l := range libs {
 		names[catalog.LibraryRowID(l.ID)] = l.Name
+		if !l.OnHome {
+			names[catalog.LibraryRowID(l.ID)] += " (hidden: Show on Home is off in its settings)"
+		}
 	}
 	out := HomeLayoutView{Rows: []HomeLayoutRow{}}
 	for _, r := range layout.Rows {

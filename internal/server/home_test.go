@@ -29,12 +29,13 @@ func (f *fakeHome) SpotlightTitles(_ context.Context, _ time.Time, n int, _ cata
 	return nil, nil
 }
 func (f *fakeHome) LibraryCounts(context.Context, catalog.TitleFilter) (map[int64]catalog.LibraryCount, error) {
-	return map[int64]catalog.LibraryCount{1: {Titles: 3, MultiEdition: 1}}, nil
+	return map[int64]catalog.LibraryCount{1: {Titles: 3, MultiEdition: 1}, 3: {Titles: 29}}, nil
 }
 
 func homeServer() (*Server, *fakeLibraries, *fakeHome, *catalog.HomeLayout) {
 	store := &fakeLibraries{libs: []catalog.Library{
-		{ID: 1, Name: "Movies", MediaType: "movie"}, {ID: 2, Name: "Empty", MediaType: "music"}}}
+		{ID: 1, Name: "Movies", MediaType: "movie", OnHome: true}, {ID: 2, Name: "Empty", MediaType: "music", OnHome: true},
+		{ID: 3, Name: "Adult Clips", MediaType: "movie", Kind: "adult_clip"}}}
 	home := &fakeHome{}
 	var saved catalog.HomeLayout
 	s := New(Options{
@@ -62,7 +63,8 @@ func TestHome(t *testing.T) {
 	for _, r := range page.Rows {
 		rows = append(rows, r.ID)
 	}
-	// The empty library has no row; its tile still counts it.
+	// The empty library has no row; its tile still counts it. Adult Clips
+	// has Show on Home off, so no row either.
 	if strings.Join(rows, " ") != "spotlight continue recent library:1 libraries" {
 		t.Errorf("rows %v", rows)
 	}

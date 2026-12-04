@@ -191,8 +191,8 @@ export function LibraryFields({
         label="Show on Home"
         note={
           showsOnHome(form)
-            ? "Its titles can show in Home's Spotlight and Recently added (each person still sees only what they're allowed)."
-            : `Its titles stay out of Home's Spotlight and Recently added${offHomeByDefault(form.kind) ? ", as for every library of this kind unless you turn this on" : ""}. Its own row and Continue still show them.`
+            ? "Its row and titles can show on Home: Spotlight, Continue, Recently added (each person still sees only what they're allowed)."
+            : `Nothing from it shows on Home: no row of its own, nothing in Spotlight, Continue or Recently added${offHomeByDefault(form.kind) ? ". That's the default for this kind of library" : ""}. It's still in the side menu.`
         }
       >
         <Switch on={showsOnHome(form)} label="Show on Home" onChange={(v) => set({ onHome: v })} />
