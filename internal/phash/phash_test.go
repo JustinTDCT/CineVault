@@ -146,6 +146,12 @@ func (h *fakeHasher) Quick(_ context.Context, path string, _ float64) ([]uint64,
 	}
 	return []uint64{1, 2, 3}, nil
 }
+func (h *fakeHasher) Still(_ context.Context, path string) (uint64, error) {
+	if path == "/bad.jpg" {
+		return 0, errors.New("the picture can't be read")
+	}
+	return 42, nil
+}
 func (h *fakeHasher) Deep(_ context.Context, _ string, d, step float64) ([]uint64, error) {
 	atomic.AddInt32(&h.deep, 1)
 	return make([]uint64, int(d/step)), nil
@@ -188,5 +194,21 @@ func TestWorker(t *testing.T) {
 	defer cancel()
 	if n, _ := w.RunOnce(ctx, 10); n != 0 || w.Status().Waiting == "" {
 		t.Errorf("hashed %d while scans ran (%+v)", n, w.Status())
+	}
+}
+
+// A picture gets one hash and never a deep scan.
+func TestWorkerStill(t *testing.T) {
+	st := &fakeStore{jobs: []Job{{VersionID: 1, Path: "/a.jpg", Still: true, NeedQuick: true}, {VersionID: 2, Path: "/bad.jpg", Still: true, NeedQuick: true}}}
+	h := &fakeHasher{}
+	w := &Worker{Store: st, Hasher: h}
+	if n, err := w.RunOnce(context.Background(), 10); n != 2 || err != nil {
+		t.Fatal(n, err)
+	}
+	if r := st.saved[0]; len(r.Quick) != 1 || r.Quick[0] != 42 || r.Deep != nil || h.deep != 0 {
+		t.Errorf("still %+v", r)
+	}
+	if r := st.saved[1]; r.Err == nil || r.Quick != nil {
+		t.Errorf("unreadable %+v", r)
 	}
 }

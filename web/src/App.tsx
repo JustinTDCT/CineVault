@@ -3,6 +3,7 @@ import { api, type Library } from "./api";
 import { linkTo, navigate, useRoute } from "./router";
 import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { PicturesView } from "./components/PicturesView";
 import { TitlePage } from "./pages/TitlePage";
 import { SetupPage } from "./pages/SetupPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -125,6 +126,10 @@ export function App() {
           ) : route.page === "settings" ? (
             <div className="cv-page">
               <SettingsPage section={route.section} libraries={libraries} onLibrariesChanged={loadLibraries} />
+            </div>
+          ) : route.page === "library" && libraries?.find((l) => l.id === route.libraryId)?.media_type === "picture" ? (
+            <div className="cv-page">
+              <PicturesView key={route.libraryId} library={libraries.find((l) => l.id === route.libraryId)!} />
             </div>
           ) : route.page === "library" ? (
             <div className="cv-page">

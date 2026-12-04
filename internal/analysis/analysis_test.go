@@ -28,7 +28,7 @@ func TestOn(t *testing.T) {
 
 func TestByKind(t *testing.T) {
 	s := Settings{PHash: false}
-	if got := s.ByKind(PHash); len(got) != len(Video) || got["movie"] || got["adult_clip"] {
+	if got := s.ByKind(PHash); len(got) != len(PHashKinds) || got["movie"] || got["picture"] {
 		t.Fatalf("by kind %v", got)
 	}
 	if !On(s, Overrides{PHash: true}, PHash) || On(Settings{}, Overrides{PHashDeep: false}, PHashDeep) || On(Settings{}, nil, PHashDeep) {

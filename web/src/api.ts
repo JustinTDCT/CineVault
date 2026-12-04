@@ -3,7 +3,7 @@ import type { Layout } from "./overlays";
 import { viewParams, type BrowseView } from "./browse";
 // Types mirror the Go JSON in internal/catalog and internal/server.
 
-export type MediaType = "movie" | "tv" | "music" | "musicvideo" | "audiobook" | "book" | "comic";
+export type MediaType = "movie" | "tv" | "music" | "musicvideo" | "audiobook" | "book" | "comic" | "picture";
 
 /** A kind of library: its media type, or for films personal videos, adult
  *  clips or adult movies. Adult kinds are always 18+; personal videos and
@@ -715,6 +715,33 @@ export interface MoveFiles {
   edition?: string;
 }
 
+/** One picture in a Pictures library (GET /api/libraries/{id}/pictures). */
+export interface Picture {
+  title_id: number;
+  version_id: number;
+  name: string;
+  /** Its folder in the library ("" for the top). */
+  folder: string;
+  format: string;
+  width?: number;
+  height?: number;
+  size_bytes: number;
+  /** When it was taken, as the camera's clock showed it (no time zone). */
+  taken_at: string;
+  /** No date inside the picture: taken_at is the file's date. */
+  taken_from_file?: boolean;
+  camera?: string;
+  orientation?: number;
+  latitude?: number;
+  longitude?: number;
+  /** The nearest town ("Toronto, Ontario, Canada"), from CineVault's own copy of GeoNames. */
+  place?: string;
+  /** The heading it's under for the sort asked for. */
+  group: string;
+}
+
+export type PictureSort = "taken" | "type" | "place" | "folder" | "name";
+
 /** A page of a library, from GET /api/libraries/{id}/browse. */
 export interface FacetCount {
   value: string;
@@ -902,6 +929,11 @@ export const api = {
     more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean> } = {},
   ) => request<Library>("POST", "/api/libraries", { name, kind, paths, ...more }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
+  pictures: (libraryId: number, sort: PictureSort, asc: boolean, offset: number, limit: number) =>
+    request<{ total: number; items: Picture[] }>(
+      "GET",
+      `/api/libraries/${libraryId}/pictures?sort=${sort}&order=${asc ? "asc" : "desc"}&offset=${offset}&limit=${limit}`,
+    ),
   /** A page of a library from a letter on ("" for the start). */
   browse: (libraryId: number, view: BrowseView, offset: number, limit: number) => {
     const q = viewParams(view);

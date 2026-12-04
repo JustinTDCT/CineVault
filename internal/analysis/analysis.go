@@ -60,12 +60,16 @@ const (
 // Video is the library kinds whose files are videos.
 var Video = []string{"movie", "tv", "musicvideo", "personal", "adult_clip", "adult_movie"}
 
+// PHashKinds are the kinds of library whose files get perceptual hashes:
+// videos, and pictures (one hash each, never a deep scan).
+var PHashKinds = append(append([]string{}, Video...), "picture")
+
 // films are the kinds that are films underneath.
 var films = []string{"movie", "personal", "adult_clip", "adult_movie"}
 
 // Tasks is every task, in the order Settings shows them.
 var Tasks = []Task{
-	{ID: PHash, MediaTypes: Video, Default: true, Built: true, Gather: true, Options: []Option{{ID: PHashDeep}}},
+	{ID: PHash, MediaTypes: PHashKinds, Default: true, Built: true, Gather: true, Options: []Option{{ID: PHashDeep}}},
 	{ID: Frames, MediaTypes: Video, Default: true, Gather: true},
 	{ID: Duplicates, MediaTypes: Video, Default: true, Needs: PHash},
 	{ID: Intros, MediaTypes: append([]string{"tv"}, films...), Default: true, Needs: Frames},

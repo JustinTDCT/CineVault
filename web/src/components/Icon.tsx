@@ -23,6 +23,7 @@ const paths: Record<string, string> = {
   lines: "M4 6h16M4 12h16M4 18h10",
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
   image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9.5h.01",
+  picture: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9.5h.01",
   lock: "M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 017 0V11",
   unlock: "M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 016.8-1.2",
   play: "M7 4l13 8-13 8z",

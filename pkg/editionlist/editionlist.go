@@ -19,9 +19,10 @@ import (
 // entry is added or changed (version 1 was migration 0001, version 2 added
 // 0004's music video editions, version 3 is migration 0019's "remixed"
 // alias, version 4 is migration 0021: Spatial/Surround, Illustrated, and
-// Deluxe and Anniversary for books), so a cache record can say which list it
-// was written against.
-const Version = 5
+// Deluxe and Anniversary for books, version 5 is migration 0038's aliases,
+// version 6 is migration 0042: pictures, whose one edition is Original), so
+// a cache record can say which list it was written against.
+const Version = 6
 
 // Media types, as used by libraries and titles.
 const (
@@ -32,10 +33,11 @@ const (
 	Audiobook  = "audiobook"
 	Book       = "book"
 	Comic      = "comic"
+	Picture    = "picture"
 )
 
 // MediaTypes lists every media type in display order.
-var MediaTypes = []string{Movie, TV, Music, MusicVideo, Audiobook, Book, Comic}
+var MediaTypes = []string{Movie, TV, Music, MusicVideo, Audiobook, Book, Comic, Picture}
 
 // Entry is one built-in edition.
 type Entry struct {

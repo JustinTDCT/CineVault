@@ -25,7 +25,7 @@ var builtin = []Entry{
 	{ID: "broadcast", DisplayName: "Broadcast", ShortLabel: "Broadcast", MediaTypes: []string{"tv"}, Aliases: []string{"broadcast"}, SortOrder: 5, IsDefault: true},
 	{ID: "original_aspect", DisplayName: "Original Aspect (4:3)", ShortLabel: "4:3", MediaTypes: []string{"tv"}, Aliases: []string{"4x3", "4:3", "original aspect"}, SortOrder: 210, IsDefault: false},
 	{ID: "widescreen", DisplayName: "Widescreen", ShortLabel: "Widescreen", MediaTypes: []string{"tv"}, Aliases: []string{"widescreen", "16x9", "16:9"}, SortOrder: 220, IsDefault: false},
-	{ID: "original", DisplayName: "Original", ShortLabel: "Original", MediaTypes: []string{"music", "book", "comic"}, Aliases: []string{"original"}, SortOrder: 300, IsDefault: true},
+	{ID: "original", DisplayName: "Original", ShortLabel: "Original", MediaTypes: []string{"music", "book", "comic", "picture"}, Aliases: []string{"original"}, SortOrder: 300, IsDefault: true},
 	{ID: "remaster", DisplayName: "Remaster", ShortLabel: "Remaster", MediaTypes: []string{"music", "musicvideo"}, Aliases: []string{"remaster", "remastered"}, SortOrder: 310, IsDefault: false},
 	{ID: "deluxe", DisplayName: "Deluxe/Expanded", ShortLabel: "Deluxe", MediaTypes: []string{"music", "book"}, Aliases: []string{"deluxe", "deluxe edition", "expanded", "expanded edition", "bonus track version", "bonus tracks", "bonus disc", "bonus disc edition", "super deluxe", "legacy edition", "collector's edition", "collectors edition", "special edition", "with dvd", "cd dvd"}, SortOrder: 320, IsDefault: false},
 	{ID: "anniversary", DisplayName: "Anniversary", ShortLabel: "Anniversary", MediaTypes: []string{"music", "book"}, Aliases: []string{"anniversary", "anniversary edition"}, SortOrder: 330, IsDefault: false},

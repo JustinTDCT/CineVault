@@ -39,6 +39,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
 	"github.com/JustinTDCT/CineVault/internal/openlibrary"
 	"github.com/JustinTDCT/CineVault/internal/phash"
+	"github.com/JustinTDCT/CineVault/internal/picture"
 	"github.com/JustinTDCT/CineVault/internal/probe"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
@@ -428,7 +429,7 @@ func run(log *slog.Logger) error {
 		var p phash.Plan
 		for _, l := range libs {
 			k := l.TheKind()
-			if !slices.Contains(analysis.Video, k) || !analysis.On(c, l.Analysis, analysis.PHash) {
+			if !slices.Contains(analysis.PHashKinds, k) || !analysis.On(c, l.Analysis, analysis.PHash) {
 				continue
 			}
 			p.Quick = append(p.Quick, l.ID)
@@ -532,9 +533,11 @@ func run(log *slog.Logger) error {
 				return nil
 			},
 		},
-		Fix:             fixer,
-		ArtStore:        database,
-		Files:           database,
+		Fix:      fixer,
+		ArtStore: database,
+		Files:    database,
+		Pictures: &server.Pictures{List: database.Pictures, File: database.PictureFile,
+			Render: &picture.Renderer{FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.CacheDir, "pictures")}},
 		Images:          images,
 		Artwork:         art,
 		AfterJob:        hashes.Wake,

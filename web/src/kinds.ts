@@ -10,6 +10,14 @@ export const KINDS: { type: LibraryKind; label: string; name: string; folder: st
   { type: "comic", label: "Comics", name: "Comics", folder: "/media/comics", naming: "Aliens - Book One/Aliens - Book One - 1.cbr" },
   { type: "musicvideo", label: "Music videos", name: "Music Videos", folder: "/media/musicvideos", naming: "Alice In Chains - No Excuses (MTV Unplugged).mp4" },
   {
+    type: "picture",
+    label: "Pictures",
+    name: "Pictures",
+    folder: "/media/pictures",
+    naming: "Trips/2024 Lisbon/IMG_2041.HEIC",
+    note: "Photos and other pictures, read from the files alone and never looked up online: sorted by when and where they were taken, their type or folder. Kept off Home's shared rows and out of the CineVault Cache.",
+  },
+  {
     type: "personal",
     label: "Personal videos",
     name: "Personal Videos",

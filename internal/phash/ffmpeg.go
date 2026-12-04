@@ -67,11 +67,24 @@ func (f FFmpeg) Quick(ctx context.Context, path string, duration float64) ([]uin
 	return out, nil
 }
 
+// Still hashes a picture (its first frame, for an animated GIF).
+func (f FFmpeg) Still(ctx context.Context, path string) (uint64, error) {
+	g, err := f.frame(ctx, path, -1)
+	if err != nil {
+		return 0, fmt.Errorf("the picture can't be read: %s", firstLine(err.Error()))
+	}
+	return Hash(g), nil
+}
+
 func (f FFmpeg) frame(ctx context.Context, path string, t float64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := f.command(ctx, "-nostdin", "-v", "error", "-ss", strconv.FormatFloat(t, 'f', 3, 64), "-i", path,
-		"-map", "0:v:0", "-frames:v", "1", "-an", "-sn", "-dn", "-vf", scale, "-f", "rawvideo", "-")
+	args := []string{"-nostdin", "-v", "error"}
+	if t >= 0 {
+		args = append(args, "-ss", strconv.FormatFloat(t, 'f', 3, 64))
+	}
+	args = append(args, "-i", path, "-map", "0:v:0", "-frames:v", "1", "-an", "-sn", "-dn", "-vf", scale, "-f", "rawvideo", "-")
+	cmd := f.command(ctx, args...)
 	b, err := cmd.Output()
 	if len(b) < Size*Size {
 		if err == nil {

@@ -47,16 +47,16 @@ func (d *DB) PHashDue(ctx context.Context, plan phash.Plan, limit int) ([]phash.
 	q, deep := planArgs(plan)
 	rows, err := d.Pool.Query(ctx, `
 		SELECT v.id, v.path, v.size_bytes, COALESCE(v.duration_seconds, 0)::float8,
-		       `+sqlPHashNeedQuick+`, `+sqlPHashNeedDeep+`
+		       `+sqlPHashNeedQuick+`, `+sqlPHashNeedDeep+` AND t.media_type <> 'picture', t.media_type = 'picture'
 		`+sqlPHashScope+` AND `+sqlPHashWanted+` AND NOT COALESCE(`+sqlPHashResting+`, false)
 		ORDER BY COALESCE(p.queued, false) DESC, v.id
-		LIMIT $4`, q, deep, analysis.Video, limit)
+		LIMIT $4`, q, deep, analysis.PHashKinds, limit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (phash.Job, error) {
 		var j phash.Job
-		return j, r.Scan(&j.VersionID, &j.Path, &j.SizeBytes, &j.Duration, &j.NeedQuick, &j.NeedDeep)
+		return j, r.Scan(&j.VersionID, &j.Path, &j.SizeBytes, &j.Duration, &j.NeedQuick, &j.NeedDeep, &j.Still)
 	})
 }
 
@@ -108,7 +108,7 @@ func (d *DB) QueuePHash(ctx context.Context, libraryID, titleID int64, deep bool
 		  AND (x.version_id IS NULL OR x.quick IS NULL OR x.size_bytes <> v.size_bytes OR x.state = 'failed'
 		       OR ($3 AND x.deep IS NULL))
 		ON CONFLICT (version_id) DO UPDATE SET queued = true, want_deep = p.want_deep OR EXCLUDED.want_deep`,
-		libraryID, titleID, deep, analysis.Video)
+		libraryID, titleID, deep, analysis.PHashKinds)
 	if err != nil {
 		return 0, err
 	}
@@ -137,6 +137,6 @@ func (d *DB) PHashCounts(ctx context.Context, plan phash.Plan) (PHashCounts, err
 		       count(*) FILTER (WHERE p.deep IS NOT NULL AND p.size_bytes = v.size_bytes),
 		       count(*) FILTER (WHERE p.state = 'failed' AND p.size_bytes = v.size_bytes),
 		       count(*) FILTER (WHERE `+sqlPHashWanted+` AND NOT COALESCE(`+sqlPHashResting+`, false))
-		`+sqlPHashScope, q, deep, analysis.Video).Scan(&c.Files, &c.Hashed, &c.Deep, &c.Failed, &c.Waiting)
+		`+sqlPHashScope, q, deep, analysis.PHashKinds).Scan(&c.Files, &c.Hashed, &c.Deep, &c.Failed, &c.Waiting)
 	return c, err
 }

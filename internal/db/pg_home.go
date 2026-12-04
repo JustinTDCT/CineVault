@@ -55,10 +55,10 @@ func (d *DB) ids(ctx context.Context, sql string, args ...any) ([]int64, error) 
 
 // filtered appends the viewer's access filter to a query whose titles are t,
 // with args already holding the query's own arguments.
-// notPrivate leaves out titles of personal and adult libraries, which
+// notPrivate leaves out titles of personal, adult and picture libraries, which
 // stay out of shared places (Home's spotlight and Recently added); their
 // own library rows and Continue still show them to whoever may see them.
-const notPrivate = `NOT EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND pl.kind IN ('personal', 'adult_clip', 'adult_movie'))`
+const notPrivate = `NOT EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND pl.kind IN ('personal', 'adult_clip', 'adult_movie', 'picture'))`
 
 func filtered(f catalog.TitleFilter, args *[]any) string {
 	a := accessWhere(f, func(v any) string {

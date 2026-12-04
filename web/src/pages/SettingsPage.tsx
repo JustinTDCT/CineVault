@@ -124,6 +124,12 @@ export const ATTRIBUTIONS: { name: string; url: string; what: string; note?: str
   { name: "Audible", url: "https://www.audible.com", what: "Audiobooks with an Audible ID in their files, when turned on" },
   { name: "TheTVDB", url: "https://thetvdb.com", what: "Shows' DVD, absolute and other episode orders, when a key is set" },
   { name: "Comic Vine", url: "https://comicvine.gamespot.com", what: "Comic information" },
+  {
+    name: "GeoNames",
+    url: "https://www.geonames.org",
+    what: "Place names for where pictures were taken",
+    note: "Built into CineVault (CC BY 4.0), so photo positions are never sent anywhere.",
+  },
 ];
 
 function AboutSection() {

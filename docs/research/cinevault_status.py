@@ -22,7 +22,7 @@ STATUS = {
     # Library & media types
     "LIB-01": ("D", "Movies and TV with seasons and episodes, matched to TMDb.", ""),
     "LIB-02": ("P", "Albums matched to MusicBrainz, covers, album joining, a play queue.", "Artist pages, playlists, shuffle and gapless playback (MUS rows)."),
-    "LIB-03": ("N", "", "A photo library type: scan images, EXIF dates, albums by folder, a viewer."),
+    "LIB-03": ("T", "Pictures (4 Dec, untested on the server): a library kind read from the files alone (EXIF date, camera, GPS with the nearest town from a built-in GeoNames copy; the file's date marked \"No date\" when the picture has none), sorted and grouped by date, place, type, folder or name, a full-screen viewer, collections as albums, pHash per picture.", "Duplicate pictures from the hashes; RAW previews from their embedded JPEGs; editing dates and places by hand; slideshows."),
     "LIB-04": ("T", "Personal videos (4 Dec): a library kind named from its files, never looked up online, kept off Home's spotlight and Recently added and out of the cache. Adult clips (never looked up) and Adult movies (TMDb with adult titles) too, always 18+, hidden until given access and never shown to children.", "Dates from the files (recorded-on), and folders as albums or events."),
     "LIB-05": ("T", "Matched to MusicBrainz recordings, MTV-style credits for subscribers.", "Test on .60; check the duplicate music-video titles."),
     "LIB-06": ("P", "EPUB, MOBI, AZW3 and FB2 reader, PDFs in the browser, CBZ comics.", "Test comics on the server; CBR, CB7 and CBT need libarchive-tools installed."),

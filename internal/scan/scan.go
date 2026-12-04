@@ -17,6 +17,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/ebook"
 	"github.com/JustinTDCT/CineVault/internal/mediainfo"
+	"github.com/JustinTDCT/CineVault/internal/picture"
 	"github.com/JustinTDCT/CineVault/internal/progress"
 )
 
@@ -145,6 +146,8 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		exts = AudioExtensions
 	case "comic":
 		exts = comic.Extensions
+	case "picture":
+		exts = picture.Extensions()
 	case "book":
 		exts = map[string]bool{}
 		for ext := range ebook.Formats {
@@ -237,6 +240,8 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		add = s.addEbookFile
 	case "comic":
 		add = s.addComicFile
+	case "picture":
+		add = s.addPictureFile
 	}
 	seen := map[string]bool{}
 	inodes := make(map[string]uint64, len(files))

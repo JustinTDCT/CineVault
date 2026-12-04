@@ -15,6 +15,8 @@ type Job struct {
 	Duration  float64
 	NeedQuick bool
 	NeedDeep  bool
+	// Still is a picture: one hash of the whole image, never a deep scan.
+	Still bool
 }
 
 // Result is what hashing a file found. Quick and Deep are nil when not
@@ -46,6 +48,8 @@ type Store interface {
 // Hasher reads a file's frames and hashes them.
 type Hasher interface {
 	Quick(ctx context.Context, path string, duration float64) ([]uint64, error)
+	// Still hashes a picture.
+	Still(ctx context.Context, path string) (uint64, error)
 	Deep(ctx context.Context, path string, duration, step float64) ([]uint64, error)
 }
 
@@ -209,6 +213,15 @@ func (w *Worker) RunOnce(ctx context.Context, limit int) (int, error) {
 
 func (w *Worker) hash(ctx context.Context, j Job) Result {
 	r := Result{VersionID: j.VersionID, SizeBytes: j.SizeBytes, Duration: j.Duration}
+	if j.Still {
+		w.set(func(s *Status) { s.Current, s.Deep = j.Path, false })
+		h, err := w.Hasher.Still(ctx, j.Path)
+		r.Quick, r.Err = []uint64{h}, err
+		if err != nil {
+			r.Quick = nil
+		}
+		return r
+	}
 	if j.NeedQuick {
 		w.set(func(s *Status) { s.Current, s.Deep = j.Path, false })
 		r.Quick, r.Err = w.Hasher.Quick(ctx, j.Path, j.Duration)

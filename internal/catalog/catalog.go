@@ -14,7 +14,7 @@ import (
 
 // MediaTypes are the kinds of content CineVault supports. A library's Kind
 // is its media type or, for films, one of the kinds below.
-var MediaTypes = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic"}
+var MediaTypes = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic", "picture"}
 
 // Library kinds that are films underneath (media type "movie").
 const (
@@ -24,7 +24,7 @@ const (
 )
 
 // Kinds are every kind of library, in the order they're offered.
-var Kinds = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic", KindPersonal, KindAdultClip, KindAdultMovie}
+var Kinds = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic", KindPersonal, KindAdultClip, KindAdultMovie, "picture"}
 
 // KindMediaType is a kind's media type, or "" for no such kind.
 func KindMediaType(kind string) string {
@@ -44,13 +44,17 @@ func KindMediaType(kind string) string {
 func AdultKind(kind string) bool { return kind == KindAdultClip || kind == KindAdultMovie }
 
 // LookedUpOnline says whether a kind's titles are matched to online sources
-// (personal videos and adult clips aren't).
-func LookedUpOnline(kind string) bool { return kind != KindPersonal && kind != KindAdultClip }
+// (personal videos, adult clips and pictures aren't).
+func LookedUpOnline(kind string) bool {
+	return kind != KindPersonal && kind != KindAdultClip && kind != "picture"
+}
 
 // PrivateKind says whether a kind's titles stay out of shared places:
 // Home's spotlight and Recently added, TMDb collections and the CineVault
 // Cache (lookups, sharing and reports).
-func PrivateKind(kind string) bool { return kind == KindPersonal || AdultKind(kind) }
+func PrivateKind(kind string) bool {
+	return kind == KindPersonal || kind == "picture" || AdultKind(kind)
+}
 
 // AdultAge is the age every title of an adult kind counts as.
 const AdultAge = 18

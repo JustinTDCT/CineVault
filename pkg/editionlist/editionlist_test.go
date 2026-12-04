@@ -44,7 +44,7 @@ func isMediaType(m string) bool {
 func TestEveryMediaTypeHasOneDefault(t *testing.T) {
 	want := map[string]string{
 		Movie: "theatrical", TV: "broadcast", Music: "original", MusicVideo: "official_video",
-		Audiobook: "unabridged", Book: "original", Comic: "original",
+		Audiobook: "unabridged", Book: "original", Comic: "original", Picture: "original",
 	}
 	for _, m := range MediaTypes {
 		n := 0
@@ -123,13 +123,13 @@ func TestMentions(t *testing.T) {
 // going up. After changing the list on purpose, bump Version and put the new
 // hash here.
 func TestVersionPinned(t *testing.T) {
-	const want = "ee5f67fc93a48adf7baaa915710b55c52f56b468ac7a1fa964d843da9d62f243"
+	const want = "c83879c3947fb230529e190769c704da1f0f9f1d123784c79642757d171c972f"
 	b, err := json.Marshal(All())
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(b)
-	if got := hex.EncodeToString(sum[:]); Version != 5 || got != want {
+	if got := hex.EncodeToString(sum[:]); Version != 6 || got != want {
 		t.Fatalf("Edition List changed (hash %s, Version %d): bump Version and update this test", got, Version)
 	}
 }

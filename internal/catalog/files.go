@@ -1,6 +1,9 @@
 package catalog
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 // Moving files by hand (editions spec §5): a file's edition set, a file
 // moved into another title or split off into its own, and two titles that
@@ -78,4 +81,35 @@ type MoveTarget struct {
 	Name     string   `json:"name"`
 	Year     int      `json:"year,omitempty"`
 	Editions []string `json:"editions"`
+}
+
+// Picture is one picture in a Pictures page.
+type Picture struct {
+	TitleID       int64     `json:"title_id"`
+	VersionID     int64     `json:"version_id"`
+	Name          string    `json:"name"`
+	Folder        string    `json:"folder"`
+	Format        string    `json:"format"`
+	Width         int       `json:"width,omitempty"`
+	Height        int       `json:"height,omitempty"`
+	SizeBytes     int64     `json:"size_bytes"`
+	TakenAt       time.Time `json:"taken_at"`
+	TakenFromFile bool      `json:"taken_from_file,omitempty"`
+	Camera        string    `json:"camera,omitempty"`
+	Orientation   int       `json:"orientation,omitempty"`
+	Latitude      *float64  `json:"latitude,omitempty"`
+	Longitude     *float64  `json:"longitude,omitempty"`
+	Place         string    `json:"place,omitempty"`
+	// Group is the heading it's under for the sort asked for: "July 2024",
+	// "JPEG", "Toronto, Ontario, Canada", a folder, or a letter.
+	Group string `json:"group"`
+}
+
+// PictureFile is a picture's file and how to show it, for its image.
+type PictureFile struct {
+	Path        string
+	Format      string
+	Orientation int
+	LibraryID   int64
+	TitleID     int64
 }
