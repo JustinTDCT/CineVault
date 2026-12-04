@@ -238,13 +238,15 @@ func label(ts []Track) {
 			parts = append(parts, extra)
 		}
 		t.Label = strings.Join(parts, " · ")
-		count[t.Label]++
+		count[sameKey(*t)]++
 	}
+	// Tracks that read the same are numbered, among those inside the file
+	// or among the files beside it (the player says which is which).
 	n := map[string]int{}
 	for i := range ts {
-		if l := ts[i].Label; count[l] > 1 {
-			n[l]++
-			ts[i].Label = fmt.Sprintf("%s (%d)", l, n[l])
+		if k := sameKey(ts[i]); count[k] > 1 {
+			n[k]++
+			ts[i].Label = fmt.Sprintf("%s (%d)", ts[i].Label, n[k])
 		}
 	}
 }
@@ -268,6 +270,8 @@ func extraTitle(title string, said []string) string {
 	}
 	return t
 }
+
+func sameKey(t Track) string { return fmt.Sprint(t.External, t.Label) }
 
 func hasWord(s, w string) bool {
 	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return !(r >= 'a' && r <= 'z') }) {

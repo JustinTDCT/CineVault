@@ -141,3 +141,11 @@ func TestVTT(t *testing.T) {
 		t.Errorf("picture track: %v", err)
 	}
 }
+
+func TestLabelsNumberOnlyWithinASource(t *testing.T) {
+	ts := []Track{{ID: "s0", Language: "eng"}, {ID: "x0", Language: "eng", External: true}}
+	label(ts)
+	if ts[0].Label != "English" || ts[1].Label != "English" {
+		t.Errorf("%q %q", ts[0].Label, ts[1].Label)
+	}
+}

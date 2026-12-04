@@ -68,7 +68,10 @@ export function Player({
   const [offset, setOffset] = useState(0);
   const [cueStyle, setCueStyle] = useState<SubtitleStyle>(() => readStored(STYLE_KEY, DEFAULT_STYLE));
   const resumeAt = useRef<number | undefined>(target.startAt);
-  const trackEl = useRef<HTMLTrackElement>(null);
+  // Every text track is a <track> (only the chosen one loads), so the
+  // browser's own ⋮ → Captions menu lists them too, in full screen as well.
+  const trackEls = useRef(new Map<string, HTMLTrackElement>());
+  const chosenRef = useRef("");
   const originals = useRef(new WeakMap<TextTrackCue, [number, number]>());
   const chosenTrack = tracks.find((t) => t.id === chosen);
 
@@ -116,13 +119,14 @@ export function Player({
       cue.endTime = Math.max(0, o[1] + by);
     }
   }, []);
+  chosenRef.current = chosen;
   useEffect(() => {
-    const el = trackEl.current;
+    for (const [id, t] of trackEls.current) t.track.mode = id === chosen ? "showing" : "disabled";
+    const el = trackEls.current.get(chosen);
     if (!el || !chosenTrack?.text) {
       setSubStatus("");
       return;
     }
-    el.track.mode = "showing";
     setSubStatus(el.readyState === 2 ? "" : "Loading subtitles…");
     const onLoad = () => {
       setSubStatus("");
@@ -138,7 +142,21 @@ export function Player({
   }, [chosenTrack, shift]);
   const offsetRef = useRef(0);
   offsetRef.current = offset;
-  useEffect(() => shift(trackEl.current?.track ?? null, offset), [offset, shift]);
+  useEffect(() => shift(trackEls.current.get(chosen)?.track ?? null, offset), [offset, shift, chosen]);
+  // A choice made in the browser's own menu becomes ours.
+  useEffect(() => {
+    const list = videoRef.current?.textTracks;
+    if (!list) return;
+    const onChange = () => {
+      let showing = "";
+      for (const [id, t] of trackEls.current) if (t.track.mode === "showing") showing = id;
+      const cur = chosenRef.current;
+      const curIsText = !cur || tracks.find((t) => t.id === cur)?.text;
+      if (showing !== cur && (showing || curIsText)) choose(tracks.find((t) => t.id === showing));
+    };
+    list.addEventListener("change", onChange);
+    return () => list.removeEventListener("change", onChange);
+  }, [tracks, choose]);
 
   // Keep the credits in the picture's corner as the player resizes, goes
   // full screen or learns the video's size.
@@ -326,17 +344,21 @@ export function Player({
           onEnded?.();
         }}
       >
-        {chosenTrack?.text ? (
-          <track
-            key={chosenTrack.id}
-            ref={trackEl}
-            kind="subtitles"
-            src={api.subtitleURL(target.versionId, chosenTrack.id)}
-            srcLang={chosenTrack.language?.slice(0, 2) || undefined}
-            label={chosenTrack.label}
-            default
-          />
-        ) : null}
+        {tracks
+          .filter((t) => t.text)
+          .map((t) => (
+            <track
+              key={t.id}
+              ref={(el) => {
+                if (el) trackEls.current.set(t.id, el);
+                else trackEls.current.delete(t.id);
+              }}
+              kind="subtitles"
+              src={api.subtitleURL(target.versionId, t.id)}
+              srcLang={t.language?.slice(0, 2) || undefined}
+              label={t.external ? `${t.label} (file)` : t.label}
+            />
+          ))}
       </video>
       {target.credits ? <MusicVideoCredits credits={target.credits} visible={showCredits} place={creditsPlace} /> : null}
       </div>
