@@ -1,9 +1,9 @@
-import type { AnalysisSettings, AnalysisTask, Library, LibraryKind } from "./api";
+import type { AnalysisTask, Library, LibraryKind } from "./api";
 
 // Settings → Analysis: what each task is called, what it does, and what
 // turning it off changes. The server owns which tasks exist, what they
-// apply to and what they need. Choices are made for the server, for each
-// kind of library and for each library; the closest wins.
+// apply to and what they need. Choices are made for the server, and each
+// library can make its own.
 
 export interface TaskText {
   label: string;
@@ -99,34 +99,17 @@ export function serverOn(tasks: AnalysisTask[], id: string): boolean {
   return false;
 }
 
-/** A choice for a kind of library: its own, else the server's. */
-export function kindOn(settings: Pick<AnalysisSettings, "tasks" | "types">, kind: LibraryKind, id: string): boolean {
-  const own = settings.types?.[kind]?.[id];
-  return own ?? serverOn(settings.tasks, id);
+/** Whether a task runs for a library: its own choice, else the server's. */
+export function effective(task: AnalysisTask, lib: Library): boolean {
+  return lib.analysis?.[task.id] ?? task.on;
 }
 
-/** Whether a task runs for a library: its own choice, else its kind's,
- *  else the server's. */
-export function effective(task: AnalysisTask, lib: Library, types?: AnalysisSettings["types"]): boolean {
-  const own = lib.analysis?.[task.id];
-  return own ?? types?.[kindOf(lib)]?.[task.id] ?? task.on;
-}
-
-/** The kinds and libraries that choose differently from the server, for
- *  the Analysis page ("Off for Movies; On in Kids Music"). */
-export function overrideNote(task: AnalysisTask, libraries: Library[], types?: AnalysisSettings["types"], labels?: Record<string, string>): string {
+/** The libraries that choose differently from the server, for the
+ *  Analysis page ("Off in Kids Music"). */
+export function overrideNote(task: AnalysisTask, libraries: Library[]): string {
   const parts: string[] = [];
   for (const on of [true, false]) {
-    if (on === task.on) continue;
-    const kinds = Object.entries(types ?? {})
-      .filter(([k, o]) => task.media_types.includes(k as LibraryKind) && o[task.id] === on)
-      .map(([k]) => labels?.[k] ?? k);
-    if (kinds.length) parts.push(`${on ? "On" : "Off"} for ${kinds.join(", ")}`);
-  }
-  for (const on of [true, false]) {
-    const libs = libraries
-      .filter((l) => task.media_types.includes(kindOf(l)) && l.analysis?.[task.id] === on && on !== (types?.[kindOf(l)]?.[task.id] ?? task.on))
-      .map((l) => l.name);
+    const libs = libraries.filter((l) => task.media_types.includes(kindOf(l)) && l.analysis?.[task.id] === on && on !== task.on).map((l) => l.name);
     if (libs.length) parts.push(`${on ? "On" : "Off"} in ${libs.join(", ")}`);
   }
   return parts.join("; ");
@@ -171,9 +154,4 @@ export function phashNow(worker: { current?: string; deep?: boolean; waiting?: s
     return `${worker.deep ? "Deep scanning" : "Fingerprinting"} ${name}.`;
   }
   return "";
-}
-
-/** The kinds of library any built task applies to, in the list's order. */
-export function kindsWithChoices(tasks: AnalysisTask[], kinds: { type: LibraryKind }[]): LibraryKind[] {
-  return kinds.map((k) => k.type).filter((k) => tasks.some((t) => t.built && t.media_types.includes(k)));
 }

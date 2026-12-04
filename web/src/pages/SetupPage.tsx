@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type AnalysisSettings, type AnalysisTask, type CacheSettings, type Library } from "../api";
+import { api, type AnalysisTask, type CacheSettings, type Library } from "../api";
 import { FolderPicker } from "../components/FolderPicker";
 import { LibraryFields, defaultName, newForm, ownTasks, type LibraryForm } from "../components/LibraryFields";
 import { matchSource } from "../format";
@@ -23,7 +23,6 @@ export function createRequest(f: LibraryForm, tasks: AnalysisTask[]): Parameters
 export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; onCreated: (lib: Library) => void }) {
   const [form, setForm] = useState<LibraryForm>(() => newForm());
   const [tasks, setTasks] = useState<AnalysisTask[]>([]);
-  const [types, setTypes] = useState<AnalysisSettings["types"]>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // The first library is when to mention sharing with the CineVault Cache.
@@ -33,7 +32,7 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
 
   useEffect(() => {
     api.analysis().then(
-      (a) => (setTasks(a.tasks), setTypes(a.types ?? {})),
+      (a) => setTasks(a.tasks),
       () => setTasks([]),
     );
     if (hasLibraries) return;
@@ -81,7 +80,6 @@ export function SetupPage({ hasLibraries, onCreated }: { hasLibraries: boolean; 
               setError("");
             }}
             tasks={tasks}
-            types={types}
             onBrowse={(start) => setPicking({ start })}
           />
         </div>

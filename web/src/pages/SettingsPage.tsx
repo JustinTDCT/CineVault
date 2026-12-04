@@ -464,7 +464,6 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const { jobs, start } = useJobs();
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [analysisTasks, setAnalysisTasks] = useState<AnalysisSettings["tasks"]>([]);
-  const [analysisTypes, setAnalysisTypes] = useState<AnalysisSettings["types"]>({});
   const [editing, setEditing] = useState<Library | null>(null);
   const [space, setSpace] = useState<SpaceUsed | null>(null);
   // Space used changes when a scan or match ends.
@@ -474,7 +473,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   }, [running, libraries]);
   useEffect(() => {
     api.analysis().then(
-      (a) => (setAnalysisTasks(a.tasks), setAnalysisTypes(a.types ?? {})),
+      (a) => setAnalysisTasks(a.tasks),
       () => setAnalysisTasks([]),
     );
   }, []);
@@ -576,7 +575,6 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         <LibraryEditor
           library={editing}
           tasks={analysisTasks}
-          types={analysisTypes}
           busy={(() => {
             const j = jobFor(jobs, editing.id);
             return !!j && isActive(j);

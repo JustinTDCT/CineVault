@@ -157,8 +157,6 @@ export interface PHashStatus {
 
 export interface AnalysisSettings {
   tasks: AnalysisTask[];
-  /** Each kind of library's own choices; a kind not listed follows the server. */
-  types?: Partial<Record<LibraryKind, Record<string, boolean>>>;
   fingerprints?: FingerprintStatus;
   phash?: PHashStatus;
 }
@@ -966,8 +964,6 @@ export const api = {
   setCollectionSettings: (auto: boolean) => request<{ auto: boolean }>("PUT", "/api/settings/collections", { auto }),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
-  setAnalysisKind: (kind: LibraryKind, set: Record<string, boolean | null>) =>
-    request<AnalysisSettings>("PUT", `/api/settings/analysis/types/${kind}`, set),
   runAnalysis: (run: { task: string; library_id?: number; title_id?: number; deep?: boolean }) =>
     request<{ queued: number }>("POST", "/api/settings/analysis/run", run),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),

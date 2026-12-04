@@ -5,8 +5,8 @@
 // automatically when its Auto switch is on and can also be run on demand;
 // a feature whose gather task is off is on demand only.
 //
-// Each choice is made at three levels, the closest winning: the server,
-// each kind of library (Movies, TV…), and each library.
+// Each choice is made for the server, and each library can make its own
+// (Settings → Libraries → a library's Settings…).
 package analysis
 
 import "slices"
@@ -130,50 +130,26 @@ func (s Settings) Resolved() map[string]bool {
 	return out
 }
 
-// Overrides is a library's (or a kind of library's) choices; one not in it
-// follows the level above. Stored in libraries.analysis.
+// Overrides is a library's own choices; one not in it follows the server.
+// Stored in libraries.analysis.
 type Overrides map[string]bool
 
-// TypeOverrides is the choices for each kind of library, by media type.
-// Stored as the "analysis_types" setting.
-type TypeOverrides map[string]Overrides
-
-// Config is the server's choices with those for each kind of library.
-type Config struct {
-	Server Settings      `json:"server"`
-	Types  TypeOverrides `json:"types"`
-}
-
-// TypeOn is a choice for a kind of library: its own, else the server's.
-func (c Config) TypeOn(mediaType, id string) bool {
-	if on, ok := c.Types[mediaType][id]; ok {
-		return on
-	}
-	return c.Server.On(id)
-}
-
-// LibraryOn is a choice for a library: its own, else its kind's, else the
-// server's.
-func (c Config) LibraryOn(mediaType string, lib Overrides, id string) bool {
-	if on, ok := lib[id]; ok {
-		return on
-	}
-	return c.TypeOn(mediaType, id)
-}
-
-// ByType is a choice for every kind of library a task applies to,
-// libraries' own choices aside (for queries: {"movie": true, …}).
-func (c Config) ByType(id string) map[string]bool {
+// ByKind is the server's choice for every kind of library a task applies
+// to, libraries' own choices aside (for queries: {"movie": true, …}).
+func (s Settings) ByKind(id string) map[string]bool {
 	t, _, _ := FindChoice(id)
 	out := make(map[string]bool, len(t.MediaTypes))
 	for _, m := range t.MediaTypes {
-		out[m] = c.TypeOn(m, id)
+		out[m] = s.On(id)
 	}
 	return out
 }
 
-// On says whether a task runs for a library: its own choice, else the
-// server's. Kinds of library aren't considered; use Config.LibraryOn.
+// On says whether a task (or option) runs for a library: its own choice,
+// else the server's.
 func On(server Settings, lib Overrides, id string) bool {
-	return Config{Server: server}.LibraryOn("", lib, id)
+	if on, ok := lib[id]; ok {
+		return on
+	}
+	return server.On(id)
 }

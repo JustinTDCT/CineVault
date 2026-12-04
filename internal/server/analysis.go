@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/internal/catalog"
@@ -14,16 +13,12 @@ import (
 
 // Analysis is Settings → Analysis: the work CineVault does on files after
 // they're ingested. Each task (and option, such as Deep scan) is chosen for
-// the server, for each kind of library, and for each library (PATCH
-// /api/libraries/{id} {"analysis": {...}}); the closest choice wins. Every
-// built task can also be run on demand.
+// the server, and each library can choose for itself (PATCH
+// /api/libraries/{id} {"analysis": {...}}). Every built task can also be
+// run on demand.
 type Analysis struct {
 	Settings func(ctx context.Context) (analysis.Settings, error)
 	Save     func(ctx context.Context, s analysis.Settings) error
-	// Types and SaveTypes are the choices for each kind of library; nil:
-	// none.
-	Types     func(ctx context.Context) (analysis.TypeOverrides, error)
-	SaveTypes func(ctx context.Context, t analysis.TypeOverrides) error
 	// PHash is gathering perceptual hashes; nil where it isn't available.
 	PHash *PHashGathering
 }
@@ -59,9 +54,6 @@ type AnalysisTask struct {
 // AnalysisSettings is GET /api/settings/analysis.
 type AnalysisSettings struct {
 	Tasks []AnalysisTask `json:"tasks"`
-	// Types is each kind of library's own choices ({"movie": {"phash":
-	// false}}); a kind not listed follows the server.
-	Types analysis.TypeOverrides `json:"types"`
 	// Fingerprints is how identifying songs by their sound is going, when
 	// the server can do it.
 	Fingerprints *FingerprintStatus `json:"fingerprints,omitempty"`
@@ -72,7 +64,6 @@ type AnalysisSettings struct {
 func (s *Server) routeAnalysis(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/settings/analysis", s.getAnalysis)
 	mux.HandleFunc("PUT /api/settings/analysis", s.putAnalysis)
-	mux.HandleFunc("PUT /api/settings/analysis/types/{media}", s.putAnalysisType)
 	mux.HandleFunc("POST /api/settings/analysis/run", s.runAnalysis)
 }
 
@@ -84,17 +75,6 @@ func (s *Server) analysisOff(w http.ResponseWriter) bool {
 	return false
 }
 
-func (s *Server) analysisTypes(ctx context.Context) (analysis.TypeOverrides, error) {
-	if s.opt.Analysis.Types == nil {
-		return analysis.TypeOverrides{}, nil
-	}
-	t, err := s.opt.Analysis.Types(ctx)
-	if t == nil {
-		t = analysis.TypeOverrides{}
-	}
-	return t, err
-}
-
 func (s *Server) getAnalysis(w http.ResponseWriter, r *http.Request) {
 	if s.analysisOff(w) {
 		return
@@ -104,12 +84,7 @@ func (s *Server) getAnalysis(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "analysis settings", err)
 		return
 	}
-	types, err := s.analysisTypes(r.Context())
-	if err != nil {
-		s.internalError(w, "analysis settings by kind", err)
-		return
-	}
-	out := AnalysisSettings{Tasks: make([]AnalysisTask, 0, len(analysis.Tasks)), Types: types}
+	out := AnalysisSettings{Tasks: make([]AnalysisTask, 0, len(analysis.Tasks))}
 	for _, t := range analysis.Tasks {
 		at := AnalysisTask{Task: t, On: set.On(t.ID)}
 		for _, o := range t.Options {
@@ -167,62 +142,6 @@ func (s *Server) putAnalysis(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.opt.Analysis.Save(r.Context(), next); err != nil {
 		s.internalError(w, "save analysis settings", err)
-		return
-	}
-	s.afterAnalysisChange()
-	s.getAnalysis(w, r)
-}
-
-// putAnalysisType is PUT /api/settings/analysis/types/{media} {"phash":
-// false, "phash_deep": null}: a kind of library's own choices; null
-// follows the server again.
-func (s *Server) putAnalysisType(w http.ResponseWriter, r *http.Request) {
-	if s.analysisOff(w) {
-		return
-	}
-	if s.opt.Analysis.SaveTypes == nil {
-		writeError(w, http.StatusNotFound, "Choices by kind of library aren't available on this server")
-		return
-	}
-	media := r.PathValue("media") // a kind of library
-	if !slices.Contains(catalog.Kinds, media) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("There's no kind of library %q", media))
-		return
-	}
-	var body map[string]*bool
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || len(body) == 0 {
-		writeError(w, http.StatusBadRequest, `Send {"<task>": true|false|null}, e.g. {"phash": false}`)
-		return
-	}
-	for id := range body {
-		if msg := analysisTaskProblem(id, media); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-	}
-	types, err := s.analysisTypes(r.Context())
-	if err != nil {
-		s.internalError(w, "analysis settings by kind", err)
-		return
-	}
-	own := analysis.Overrides{}
-	for id, on := range types[media] {
-		own[id] = on
-	}
-	for id, on := range body {
-		if on == nil {
-			delete(own, id)
-		} else {
-			own[id] = *on
-		}
-	}
-	if len(own) == 0 {
-		delete(types, media)
-	} else {
-		types[media] = own
-	}
-	if err := s.opt.Analysis.SaveTypes(r.Context(), types); err != nil {
-		s.internalError(w, "save analysis settings by kind", err)
 		return
 	}
 	s.afterAnalysisChange()
@@ -296,7 +215,7 @@ func (s *Server) afterAnalysisChange() {
 }
 
 // analysisTaskProblem says what's wrong with choosing a task or option
-// (for a kind of library, when mediaType isn't ""), or "".
+// (for a library of this kind, when mediaType isn't ""), or "".
 func analysisTaskProblem(id, mediaType string) string {
 	t, _, ok := analysis.FindChoice(id)
 	switch {

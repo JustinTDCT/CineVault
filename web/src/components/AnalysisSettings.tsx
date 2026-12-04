@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AnalysisSettings, type AnalysisTask, type Library, type LibraryKind } from "../api";
+import { api, type AnalysisSettings, type AnalysisTask, type Library } from "../api";
 import {
   OPTION_TEXT,
   TASK_TEXT,
   fingerprintCounts,
-  kindOn,
-  kindsWithChoices,
   needsOff,
   overrideNote,
   phashCounts,
@@ -13,17 +11,16 @@ import {
   serverOn,
   taskLabel,
 } from "../analysis";
-import { KINDS } from "../kinds";
 import { Row, Switch } from "./SettingRow";
 import { toast } from "./Toast";
 
 // Settings → Analysis. Gather tasks collect data in the background after
 // files are added; features use it. Every task has an Auto switch, and
-// built ones a Run now button that works whether Auto is on or not. Below,
-// each kind of library can choose differently from the server, and each
-// library can too (Settings → Libraries → a library's Settings…).
+// built ones a Run now button that works whether Auto is on or not. Each
+// library can choose for itself (Settings → Libraries → a library's
+// Settings…).
 
-const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.type, k.label]));
+
 
 export function AnalysisSettingsSection({ libraries }: { libraries: Library[] | null }) {
   const [settings, setSettings] = useState<AnalysisSettings | null>(null);
@@ -53,15 +50,6 @@ export function AnalysisSettingsSection({ libraries }: { libraries: Library[] | 
       load();
     }
   }
-  async function setKind(kind: LibraryKind, id: string, value: boolean | null) {
-    setProblem("");
-    try {
-      setSettings(await api.setAnalysisKind(kind, { [id]: value }));
-    } catch (e) {
-      setProblem((e as Error).message);
-    }
-  }
-
   const gather = settings.tasks.filter((t) => t.gather);
   const features = settings.tasks.filter((t) => t.needs);
   const audio = settings.tasks.filter((t) => !t.gather && !t.needs);
@@ -85,7 +73,9 @@ export function AnalysisSettingsSection({ libraries }: { libraries: Library[] | 
       {audio.map((t) => (
         <TaskRow key={t.id} task={t} settings={settings} libraries={libraries} onSet={set} onRan={load} />
       ))}
-      <KindChoices settings={settings} onSet={setKind} />
+      <p className="cv-caption settings-blurb">
+        Each library can choose differently from these, Deep scan included: Settings → Libraries → a library's Settings….
+      </p>
     </div>
   );
 }
@@ -104,7 +94,7 @@ function TaskRow({
   onRan: () => void;
 }) {
   const text = TASK_TEXT[t.id];
-  const others = overrideNote(t, libraries ?? [], settings.types, KIND_LABEL);
+  const others = overrideNote(t, libraries ?? []);
   const missing = needsOff(t, settings.tasks);
   const prints = settings.fingerprints;
   const ph = settings.phash;
@@ -204,53 +194,5 @@ export function RunNow({ task, deep, libraryId, onRan }: { task: AnalysisTask; d
         Fingerprints the videos {libraryId ? "in this library" : "in every library"} that aren't yet, whether Auto is on or not.
       </span>
     </div>
-  );
-}
-
-/** Each kind of library's own choices: Server setting, On or Off. */
-function KindChoices({ settings, onSet }: { settings: AnalysisSettings; onSet: (kind: LibraryKind, id: string, value: boolean | null) => void }) {
-  const kinds = kindsWithChoices(settings.tasks, KINDS);
-  const built = settings.tasks.filter((t) => t.built);
-  return (
-    <>
-      <h3 className="analysis-settings__heading">By kind of library</h3>
-      <p className="cv-caption settings-blurb">
-        A kind of library can choose differently from the server, and each library can choose for itself (Settings → Libraries → a library's
-        Settings…). The closest choice wins.
-      </p>
-      <div className="analysis-kinds">
-        {kinds.map((kind) => {
-          const choices = built
-            .filter((t) => t.media_types.includes(kind))
-            .flatMap((t) => [{ id: t.id, label: `${taskLabel(t.id)} (Auto)` }, ...(t.options ?? []).map((o) => ({ id: o.id, label: taskLabel(o.id) }))]);
-          return (
-            <div key={kind} className="analysis-kinds__kind">
-              <h4>{KIND_LABEL[kind] ?? kind}</h4>
-              {choices.map((c) => {
-                const own = settings.types?.[kind]?.[c.id];
-                return (
-                  <label key={c.id} className="analysis-kinds__choice">
-                    <span>{c.label}</span>
-                    <select
-                      className="cv-select"
-                      aria-label={`${KIND_LABEL[kind] ?? kind}: ${c.label}`}
-                      value={own === undefined ? "" : own ? "on" : "off"}
-                      onChange={(e) => onSet(kind, c.id, e.target.value === "" ? null : e.target.value === "on")}
-                    >
-                      <option value="">Server setting ({serverOn(settings.tasks, c.id) ? "on" : "off"})</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                  </label>
-                );
-              })}
-              <p className="cv-caption">
-                Now: {choices.map((c) => `${c.label.replace(" (Auto)", "")} ${kindOn(settings, kind, c.id) ? "on" : "off"}`).join(" · ")}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </>
   );
 }

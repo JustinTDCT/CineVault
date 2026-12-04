@@ -26,20 +26,13 @@ func TestOn(t *testing.T) {
 	}
 }
 
-// The closest choice wins: library, then its kind, then the server.
-func TestLevels(t *testing.T) {
-	c := Config{Server: Settings{PHash: true}, Types: TypeOverrides{"movie": {PHash: false, PHashDeep: true}}}
-	if c.TypeOn("movie", PHash) || !c.TypeOn("tv", PHash) || !c.TypeOn("movie", PHashDeep) || c.TypeOn("tv", PHashDeep) {
-		t.Fatal("kinds")
+func TestByKind(t *testing.T) {
+	s := Settings{PHash: false}
+	if got := s.ByKind(PHash); len(got) != len(Video) || got["movie"] || got["adult_clip"] {
+		t.Fatalf("by kind %v", got)
 	}
-	if c.LibraryOn("movie", nil, PHash) || !c.LibraryOn("movie", Overrides{PHash: true}, PHash) || c.LibraryOn("tv", Overrides{PHash: false}, PHash) {
-		t.Fatal("libraries")
-	}
-	if got := c.ByType(PHash); len(got) != len(Video) || got["movie"] || !got["tv"] || !got["musicvideo"] {
-		t.Fatalf("by type %v", got)
-	}
-	if got := c.ByType(PHashDeep); !got["movie"] || got["tv"] {
-		t.Fatalf("options by type %v", got)
+	if !On(s, Overrides{PHash: true}, PHash) || On(Settings{}, Overrides{PHashDeep: false}, PHashDeep) || On(Settings{}, nil, PHashDeep) {
+		t.Fatal("libraries choose for themselves, options too")
 	}
 }
 

@@ -55,11 +55,9 @@ func TestAnalysisSettings(t *testing.T) {
 	}
 }
 
-// Gather pHash with Deep scan, choices by kind of library and by library,
-// and Run now.
+// Gather pHash with Deep scan, choices by library, and Run now.
 func TestAnalysisPHash(t *testing.T) {
 	saved := analysis.Settings{}
-	types := analysis.TypeOverrides{}
 	var queued [3]any
 	changed := make(chan bool, 10)
 	libs := &fakeLibraries{libs: []catalog.Library{{ID: 1, Name: "Music", MediaType: "music"}, {ID: 2, Name: "Movies", MediaType: "movie"}}}
@@ -68,8 +66,6 @@ func TestAnalysisPHash(t *testing.T) {
 		Analysis: &Analysis{
 			Settings:  func(context.Context) (analysis.Settings, error) { return saved, nil },
 			Save:      func(_ context.Context, v analysis.Settings) error { saved = v; return nil },
-			Types:     func(context.Context) (analysis.TypeOverrides, error) { return types, nil },
-			SaveTypes: func(_ context.Context, v analysis.TypeOverrides) error { types = v; return nil },
 			PHash: &PHashGathering{
 				Status: func(context.Context) (PHashStatus, error) {
 					return PHashStatus{Files: map[string]int{"files": 10, "hashed": 4}}, nil
@@ -86,23 +82,6 @@ func TestAnalysisPHash(t *testing.T) {
 		t.Fatalf("deep scan on: %d %s", code, body)
 	}
 	<-changed
-	// Movies don't gather automatically; TV follows the server.
-	if code, body := send(t, s, "PUT", "/api/settings/analysis/types/movie", `{"phash": false}`); code != 200 ||
-		types["movie"][analysis.PHash] || !strings.Contains(body, `"movie": {`) {
-		t.Fatalf("movies off: %d %s %v", code, body, types)
-	}
-	if code, _ := send(t, s, "PUT", "/api/settings/analysis/types/movie", `{"phash": null}`); code != 200 || len(types) != 0 {
-		t.Fatalf("movies follow the server: %d %v", code, types)
-	}
-	for path, body := range map[string]string{
-		"/api/settings/analysis/types/music": `{"phash": false}`,
-		"/api/settings/analysis/types/nope":  `{"phash": false}`,
-		"/api/settings/analysis/types/movie": `{"frames": true}`,
-	} {
-		if code, _ := send(t, s, "PUT", path, body); code != 400 {
-			t.Errorf("%s %s: %d", path, body, code)
-		}
-	}
 	// A movie library deep scans for itself.
 	if code, _ := send(t, s, "PATCH", "/api/libraries/2", `{"analysis": {"phash_deep": true}}`); code != 200 || !libs.libs[1].Analysis[analysis.PHashDeep] {
 		t.Fatalf("library deep scan: %d %v", code, libs.libs[1].Analysis)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisTask, Library } from "./api";
-import { OPTION_TEXT, TASK_TEXT, effective, fingerprintCounts, kindOn, needsOff, overrideNote, phashCounts, phashNow, serverOn, tasksFor } from "./analysis";
+import { OPTION_TEXT, TASK_TEXT, effective, fingerprintCounts, needsOff, overrideNote, phashCounts, phashNow, serverOn, tasksFor } from "./analysis";
 import { parseRoute } from "./router";
 
 const fp: AnalysisTask = { id: "fingerprint", media_types: ["music", "musicvideo"], default: true, built: true, on: false };
@@ -43,15 +43,11 @@ describe("analysis settings", () => {
     expect(tasksFor([fp, phash], "book")).toEqual([]);
   });
 
-  it("chooses for the server, each kind of library, and each library", () => {
-    const settings = { tasks: [fp, phash, dupes], types: { movie: { phash: false, phash_deep: true } } };
-    expect(serverOn(settings.tasks, "phash_deep")).toBe(false);
-    expect(kindOn(settings, "movie", "phash")).toBe(false);
-    expect(kindOn(settings, "tv", "phash")).toBe(true);
-    expect(kindOn(settings, "movie", "phash_deep")).toBe(true);
-    expect(effective(phash, lib(1, "Films", "movie"), settings.types)).toBe(false);
-    expect(effective(phash, lib(1, "Films", "movie", { phash: true }), settings.types)).toBe(true);
-    expect(overrideNote(phash, [lib(2, "Kids", "tv", { phash: false })], settings.types, { movie: "Movies" })).toBe("Off for Movies; Off in Kids");
+  it("chooses for the server and each library, Deep scan too", () => {
+    expect(serverOn([fp, phash, dupes], "phash_deep")).toBe(false);
+    expect(serverOn([fp, phash, dupes], "phash")).toBe(true);
+    expect(effective(phash, lib(1, "Films", "movie", { phash: false }))).toBe(false);
+    expect(overrideNote(phash, [lib(2, "Kids", "tv", { phash: false })])).toBe("Off in Kids");
   });
 
   it("makes a feature manual while what it needs is off", () => {

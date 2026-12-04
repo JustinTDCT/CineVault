@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AnalysisSettings, AnalysisTask, Library, LibraryKind } from "../api";
+import type { AnalysisTask, Library, LibraryKind } from "../api";
 import { OPTION_TEXT, TASK_TEXT, serverOn, taskLabel, tasksFor } from "../analysis";
 import { RunNow } from "./AnalysisSettings";
 import { matchSource } from "../format";
@@ -57,15 +57,12 @@ export function LibraryFields({
   form,
   onChange,
   tasks,
-  types,
   existing,
   onBrowse,
 }: {
   form: LibraryForm;
   onChange: (f: LibraryForm) => void;
   tasks: AnalysisTask[];
-  /** Each kind of library's own analysis choices (Settings → Analysis). */
-  types?: AnalysisSettings["types"];
   existing?: Library;
   /** Open the folder picker; it calls back with the folder chosen. */
   onBrowse: (start: string | undefined) => void;
@@ -218,14 +215,12 @@ export function LibraryFields({
       {shownTasks.length ? (
         <>
           <h3 className="library-editor__heading">Analysis</h3>
-          <p className="cv-caption library-editor__lead">Each task follows the setting for this kind of library, else the server's (Settings → Analysis), unless this library chooses for itself. Run now works whether it's on automatically or not.</p>
+          <p className="cv-caption library-editor__lead">Each task follows the server's setting (Settings → Analysis) unless this library chooses for itself. Run now works whether it's on automatically or not.</p>
           {shownTasks.flatMap((t) =>
             [{ id: t.id, option: false }, ...(t.options ?? []).map((o) => ({ id: o.id, option: true }))].map((c) => {
-              const kindOwn = types?.[form.kind]?.[c.id];
-              const above = kindOwn ?? serverOn(tasks, c.id);
-              const fromKind = kindOwn !== undefined ? `${kind.label} setting` : "Server setting";
+              const above = serverOn(tasks, c.id);
               const own = form.analysis[c.id];
-              const deepOn = form.analysis.phash_deep ?? types?.[form.kind]?.phash_deep ?? serverOn(tasks, "phash_deep");
+              const deepOn = form.analysis.phash_deep ?? serverOn(tasks, "phash_deep");
               return (
                 <div key={c.id} className={c.option ? "library-editor__option" : undefined}>
                   <Row
@@ -249,7 +244,7 @@ export function LibraryFields({
                       }}
                     >
                       <option value="">
-                        {fromKind} ({above ? "on" : "off"})
+                        Server setting ({above ? "on" : "off"})
                       </option>
                       <option value="on">On</option>
                       <option value="off">Off</option>
