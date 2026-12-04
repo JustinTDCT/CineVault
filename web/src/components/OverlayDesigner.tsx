@@ -34,7 +34,14 @@ export function OverlayDesigner({ library, onClose, onSaved }: { library: Librar
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const available = overlaysFor(library.media_type);
-  const shape = library.media_type === "musicvideo" ? "wide" : library.media_type === "music" || library.media_type === "audiobook" ? "square" : "tall";
+  // Libraries whose art is a still from the video preview in 16:9.
+  const kind = library.kind ?? library.media_type;
+  const shape =
+    library.media_type === "musicvideo" || kind === "personal" || kind === "adult_clip"
+      ? "wide"
+      : library.media_type === "music" || library.media_type === "audiobook"
+        ? "square"
+        : "tall";
 
   useEffect(() => {
     // Titles to preview on: ones with art and something to show first.
