@@ -31,8 +31,8 @@ const (
 // Store finds files to fingerprint and saves what was found.
 type Store interface {
 	// FingerprintDue finds files in libraries where it's on: their own
-	// choice, else serverOn.
-	FingerprintDue(ctx context.Context, serverOn bool, limit int) ([]Job, error)
+	// choice, else their kind's in byType ("music", "musicvideo").
+	FingerprintDue(ctx context.Context, byType map[string]bool, limit int) ([]Job, error)
 	SaveFingerprint(ctx context.Context, versionID int64, recordingID, state string) error
 }
 
@@ -45,9 +45,13 @@ type Worker struct {
 	// Enabled is the server's "Identify songs by their sound" setting
 	// (Settings → Analysis); libraries can override it.
 	Enabled func(ctx context.Context) bool
+	// ByType is the setting for each kind of library (Settings → Analysis
+	// → By kind of library), before libraries' own choices; nil: the
+	// server's setting for every kind.
+	ByType func(ctx context.Context) map[string]bool
 	// Anywhere says whether any library with songs or music videos has it
-	// on, given the server's setting; nil: only the server's setting counts.
-	Anywhere func(ctx context.Context, serverOn bool) bool
+	// on, given ByType; nil: whether any kind has it on.
+	Anywhere func(ctx context.Context, byType map[string]bool) bool
 	Log      *slog.Logger
 	// Every is how often it looks for files (default 5 minutes).
 	Every time.Duration
@@ -88,12 +92,25 @@ func (w *Worker) Why(ctx context.Context, now time.Time) string {
 
 func (w *Worker) serverOn(ctx context.Context) bool { return w.Enabled == nil || w.Enabled(ctx) }
 
-func (w *Worker) anywhere(ctx context.Context) bool {
-	on := w.serverOn(ctx)
-	if w.Anywhere == nil {
-		return on
+func (w *Worker) byType(ctx context.Context) map[string]bool {
+	if w.ByType != nil {
+		return w.ByType(ctx)
 	}
-	return w.Anywhere(ctx, on)
+	on := w.serverOn(ctx)
+	return map[string]bool{"music": on, "musicvideo": on}
+}
+
+func (w *Worker) anywhere(ctx context.Context) bool {
+	by := w.byType(ctx)
+	if w.Anywhere == nil {
+		for _, on := range by {
+			if on {
+				return true
+			}
+		}
+		return false
+	}
+	return w.Anywhere(ctx, by)
 }
 
 // Run fingerprints until ctx ends.
@@ -119,7 +136,7 @@ func (w *Worker) RunOnce(ctx context.Context, limit int) (int, error) {
 	if w.Why(ctx, time.Now()) != "" {
 		return 0, nil
 	}
-	jobs, err := w.Store.FingerprintDue(ctx, w.serverOn(ctx), limit)
+	jobs, err := w.Store.FingerprintDue(ctx, w.byType(ctx), limit)
 	if err != nil {
 		return 0, err
 	}

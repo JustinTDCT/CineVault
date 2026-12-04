@@ -131,8 +131,8 @@ type memStore struct {
 }
 
 // FingerprintDue: memStore's files are in a library that follows the server.
-func (m *memStore) FingerprintDue(_ context.Context, serverOn bool, _ int) ([]Job, error) {
-	if !serverOn {
+func (m *memStore) FingerprintDue(_ context.Context, byType map[string]bool, _ int) ([]Job, error) {
+	if !byType["music"] {
 		return nil, nil
 	}
 	return m.jobs, nil
@@ -186,11 +186,11 @@ func TestWorker(t *testing.T) {
 		t.Error("ran while turned off")
 	}
 	// Off for the server but on for a library: it runs.
-	w.Anywhere = func(_ context.Context, serverOn bool) bool { return true }
+	w.Anywhere = func(_ context.Context, _ map[string]bool) bool { return true }
 	if why := w.Why(context.Background(), time.Now()); why != "" {
 		t.Errorf("a library has it on, but: %q", why)
 	}
-	w.Anywhere = func(_ context.Context, serverOn bool) bool { return serverOn }
+	w.Anywhere = func(_ context.Context, by map[string]bool) bool { return by["music"] }
 	if w.Why(context.Background(), time.Now()) != "turned off" {
 		t.Error("no library has it on")
 	}

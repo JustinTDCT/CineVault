@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/metakeys"
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
 	"github.com/JustinTDCT/CineVault/internal/openlibrary"
+	"github.com/JustinTDCT/CineVault/internal/phash"
 	"github.com/JustinTDCT/CineVault/internal/probe"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
@@ -377,18 +379,36 @@ func run(log *slog.Logger) error {
 		}}
 
 	// Settings → Analysis: each task on or off for the server ("analysis"
-	// setting), libraries override it. Identifying songs and music videos
-	// by their sound (fpcalc + AcoustID) is the first task built.
-	const settingAnalysis = "analysis"
+	// setting), for each kind of library ("analysis_types"), and for each
+	// library; the closest choice wins. Identifying songs and music videos
+	// by their sound (fpcalc + AcoustID) and gathering pHashes are built.
+	const settingAnalysis, settingAnalysisTypes = "analysis", "analysis_types"
 	analysisSettings := func(ctx context.Context) (analysis.Settings, error) {
 		v := analysis.Settings{}
 		_, err := database.Setting(ctx, settingAnalysis, &v)
 		return v, err
 	}
+	analysisTypes := func(ctx context.Context) (analysis.TypeOverrides, error) {
+		v := analysis.TypeOverrides{}
+		_, err := database.Setting(ctx, settingAnalysisTypes, &v)
+		return v, err
+	}
+	analysisConfig := func(ctx context.Context) (analysis.Config, error) {
+		s, err := analysisSettings(ctx)
+		if err != nil {
+			return analysis.Config{}, err
+		}
+		t, err := analysisTypes(ctx)
+		return analysis.Config{Server: s, Types: t}, err
+	}
 	analysisOpt := &server.Analysis{
 		Settings: analysisSettings,
 		Save: func(ctx context.Context, s analysis.Settings) error {
 			return database.SaveSetting(ctx, settingAnalysis, s)
+		},
+		Types: analysisTypes,
+		SaveTypes: func(ctx context.Context, t analysis.TypeOverrides) error {
+			return database.SaveSetting(ctx, settingAnalysisTypes, t)
 		},
 	}
 	printsOn := func(ctx context.Context) bool {
@@ -396,12 +416,59 @@ func run(log *slog.Logger) error {
 		return err == nil && s.On(analysis.Fingerprint)
 	}
 	prints := &acoustid.Worker{Store: database, Enabled: printsOn, Log: log,
-		Anywhere: func(ctx context.Context, serverOn bool) bool {
-			on, err := database.AnalysisAnywhere(ctx, analysis.Fingerprint, serverOn)
+		ByType: func(ctx context.Context) map[string]bool {
+			c, err := analysisConfig(ctx)
+			if err != nil {
+				return map[string]bool{}
+			}
+			return c.ByType(analysis.Fingerprint)
+		},
+		Anywhere: func(ctx context.Context, byType map[string]bool) bool {
+			on, err := database.AnalysisAnywhere(ctx, analysis.Fingerprint, byType)
 			return err == nil && on
 		},
 		Client: &acoustid.Client{AppKey: keys.Func("acoustid_app"), UserKey: keys.Func("acoustid"),
 			UserAgent: "CineVault/" + version}}
+
+	// Gather pHash: perceptual hashes of each video, in the background once
+	// scans and matches are done. Which libraries gather automatically (and
+	// deep scan) comes from the three levels of settings; Run now queues
+	// files whatever they say.
+	phashPlan := func(ctx context.Context) (phash.Plan, error) {
+		c, err := analysisConfig(ctx)
+		if err != nil {
+			return phash.Plan{}, err
+		}
+		libs, err := database.Libraries(ctx)
+		if err != nil {
+			return phash.Plan{}, err
+		}
+		var p phash.Plan
+		for _, l := range libs {
+			if !slices.Contains(analysis.Video, l.MediaType) || !c.LibraryOn(l.MediaType, l.Analysis, analysis.PHash) {
+				continue
+			}
+			p.Quick = append(p.Quick, l.ID)
+			if c.LibraryOn(l.MediaType, l.Analysis, analysis.PHashDeep) {
+				p.Deep = append(p.Deep, l.ID)
+			}
+		}
+		return p, nil
+	}
+	var api *server.Server
+	hashes := &phash.Worker{Store: database, Hasher: phash.FFmpeg{Path: cfg.FFmpegPath}, Plan: phashPlan, Log: log,
+		Busy: func() bool { return api != nil && api.Busy() }}
+	analysisOpt.PHash = &server.PHashGathering{
+		Status: func(ctx context.Context) (server.PHashStatus, error) {
+			p, err := phashPlan(ctx)
+			if err != nil {
+				return server.PHashStatus{}, err
+			}
+			c, err := database.PHashCounts(ctx, p)
+			return server.PHashStatus{Files: c, Worker: hashes.Status()}, err
+		},
+		Queue: database.QueuePHash,
+	}
 	if why := prints.Why(context.Background(), time.Now()); why != "" {
 		log.Info("fingerprints: songs and music videos aren't identified by their sound", "why", why)
 	}
@@ -421,7 +488,7 @@ func run(log *slog.Logger) error {
 		},
 	}
 
-	api := server.New(server.Options{
+	api = server.New(server.Options{
 		Fingerprints: fingerprints,
 		Analysis:     analysisOpt,
 		Collections:  database,
@@ -482,11 +549,13 @@ func run(log *slog.Logger) error {
 				return nil
 			},
 		},
-		Fix:      fixer,
-		ArtStore: database,
-		Files:    database,
-		Images:   images,
-		Artwork:  art,
+		Fix:             fixer,
+		ArtStore:        database,
+		Files:           database,
+		Images:          images,
+		Artwork:         art,
+		AfterJob:        hashes.Wake,
+		AnalysisChanged: hashes.Wake,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 			defer cancel()
@@ -541,6 +610,7 @@ func run(log *slog.Logger) error {
 	go func() { streamer.RunReaper(ctx); close(reaperDone) }()
 	go cache.Run(ctx)
 	go prints.Run(ctx)
+	go hashes.Run(ctx)
 	go autoCollections.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 

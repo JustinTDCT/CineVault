@@ -123,6 +123,12 @@ export interface AnalysisTask {
   default: boolean;
   /** False for tasks shown but not done yet. */
   built: boolean;
+  /** Collects data in the background that other tasks use (pHash, frames). */
+  gather?: boolean;
+  /** The gather task a feature uses; while that's off, the feature runs only when started. */
+  needs?: string;
+  /** Sub-choices such as Deep scan, each with the server's setting. */
+  options?: { id: string; default: boolean; on: boolean }[];
   /** The server's setting. */
   on: boolean;
 }
@@ -135,9 +141,18 @@ export interface FingerprintStatus {
   worker?: { last_run?: string; last_error?: string; done: number };
 }
 
+export interface PHashStatus {
+  /** files, hashed, deep, failed, waiting */
+  files?: Record<string, number>;
+  worker?: { last_run?: string; last_error?: string; done: number; current?: string; deep?: boolean; waiting?: string };
+}
+
 export interface AnalysisSettings {
   tasks: AnalysisTask[];
+  /** Each kind of library's own choices; a kind not listed follows the server. */
+  types?: Partial<Record<MediaType, Record<string, boolean>>>;
   fingerprints?: FingerprintStatus;
+  phash?: PHashStatus;
 }
 
 /** One way to number a show's episodes. */
@@ -941,6 +956,10 @@ export const api = {
   setCollectionSettings: (auto: boolean) => request<{ auto: boolean }>("PUT", "/api/settings/collections", { auto }),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
+  setAnalysisKind: (kind: MediaType, set: Record<string, boolean | null>) =>
+    request<AnalysisSettings>("PUT", `/api/settings/analysis/types/${kind}`, set),
+  runAnalysis: (run: { task: string; library_id?: number; title_id?: number; deep?: boolean }) =>
+    request<{ queued: number }>("POST", "/api/settings/analysis/run", run),
   display: () => request<DisplaySettings>("GET", "/api/settings/display"),
   setDisplay: (d: Partial<DisplaySettings>) => request<DisplaySettings>("PUT", "/api/settings/display", d),
   /** Rates, by hand, every title the library page shows with these filters. */

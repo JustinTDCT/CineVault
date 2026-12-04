@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { AnalysisTask, Library, MediaType } from "../api";
-import { TASK_TEXT, taskLabel, tasksFor } from "../analysis";
+import type { AnalysisSettings, AnalysisTask, Library, MediaType } from "../api";
+import { OPTION_TEXT, TASK_TEXT, serverOn, taskLabel, tasksFor } from "../analysis";
+import { RunNow } from "./AnalysisSettings";
 import { matchSource } from "../format";
 import { KINDS } from "../kinds";
 import { RETRY_CHOICES } from "../retry";
@@ -56,12 +57,15 @@ export function LibraryFields({
   form,
   onChange,
   tasks,
+  types,
   existing,
   onBrowse,
 }: {
   form: LibraryForm;
   onChange: (f: LibraryForm) => void;
   tasks: AnalysisTask[];
+  /** Each kind of library's own analysis choices (Settings → Analysis). */
+  types?: AnalysisSettings["types"];
   existing?: Library;
   /** Open the folder picker; it calls back with the folder chosen. */
   onBrowse: (start: string | undefined) => void;
@@ -212,35 +216,48 @@ export function LibraryFields({
       {shownTasks.length ? (
         <>
           <h3 className="library-editor__heading">Analysis</h3>
-          <p className="cv-caption library-editor__lead">Each task follows the server's setting (Settings → Analysis) unless this library chooses for itself.</p>
-          {shownTasks.map((t) => (
-            <Row
-              key={t.id}
-              label={
-                <>
-                  {taskLabel(t.id)} {t.built ? null : <span className="cv-chip cv-chip--info">Coming later</span>}
-                </>
-              }
-              note={TASK_TEXT[t.id]?.off ?? TASK_TEXT[t.id]?.note}
-            >
-              <select
-                className="cv-select"
-                aria-label={taskLabel(t.id)}
-                value={form.analysis[t.id] === undefined ? "" : form.analysis[t.id] ? "on" : "off"}
-                disabled={!t.built}
-                onChange={(e) => {
-                  const next = { ...form.analysis };
-                  if (e.target.value === "") delete next[t.id];
-                  else next[t.id] = e.target.value === "on";
-                  set({ analysis: next });
-                }}
-              >
-                <option value="">Server setting ({t.on ? "on" : "off"})</option>
-                <option value="on">On</option>
-                <option value="off">Off</option>
-              </select>
-            </Row>
-          ))}
+          <p className="cv-caption library-editor__lead">Each task follows the setting for this kind of library, else the server's (Settings → Analysis), unless this library chooses for itself. Run now works whether it's on automatically or not.</p>
+          {shownTasks.flatMap((t) =>
+            [{ id: t.id, option: false }, ...(t.options ?? []).map((o) => ({ id: o.id, option: true }))].map((c) => {
+              const kindOwn = types?.[form.kind]?.[c.id];
+              const above = kindOwn ?? serverOn(tasks, c.id);
+              const fromKind = kindOwn !== undefined ? `${kind.label} setting` : "Server setting";
+              const own = form.analysis[c.id];
+              const deepOn = form.analysis.phash_deep ?? types?.[form.kind]?.phash_deep ?? serverOn(tasks, "phash_deep");
+              return (
+                <div key={c.id} className={c.option ? "library-editor__option" : undefined}>
+                  <Row
+                    label={
+                      <>
+                        {taskLabel(c.id)} {t.built ? null : <span className="cv-chip cv-chip--info">Coming later</span>}
+                      </>
+                    }
+                    note={c.option ? OPTION_TEXT[c.id]?.note : (TASK_TEXT[c.id]?.off ?? TASK_TEXT[c.id]?.note)}
+                  >
+                    <select
+                      className="cv-select"
+                      aria-label={taskLabel(c.id)}
+                      value={own === undefined ? "" : own ? "on" : "off"}
+                      disabled={!t.built}
+                      onChange={(e) => {
+                        const next = { ...form.analysis };
+                        if (e.target.value === "") delete next[c.id];
+                        else next[c.id] = e.target.value === "on";
+                        set({ analysis: next });
+                      }}
+                    >
+                      <option value="">
+                        {fromKind} ({above ? "on" : "off"})
+                      </option>
+                      <option value="on">On</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </Row>
+                  {existing && t.built && c.id === "phash" ? <RunNow task={t} deep={deepOn} libraryId={existing.id} /> : null}
+                </div>
+              );
+            }),
+          )}
         </>
       ) : null}
     </>
@@ -252,7 +269,9 @@ export function LibraryFields({
 export function ownTasks(form: LibraryForm, tasks: AnalysisTask[]): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   for (const t of tasksFor(tasks, form.kind).filter((t) => t.built)) {
-    if (form.analysis[t.id] !== undefined) out[t.id] = form.analysis[t.id];
+    for (const id of [t.id, ...(t.options ?? []).map((o) => o.id)]) {
+      if (form.analysis[id] !== undefined) out[id] = form.analysis[id];
+    }
   }
   return out;
 }

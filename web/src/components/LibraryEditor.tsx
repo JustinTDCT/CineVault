@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, type AnalysisTask, type Library } from "../api";
+import { api, type AnalysisSettings, type AnalysisTask, type Library } from "../api";
 import { canRematch, matchSource } from "../format";
 import { Dialog } from "./Dialog";
 import { FolderPicker } from "./FolderPicker";
@@ -18,7 +18,9 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};
   for (const t of tasks.filter((t) => t.built && t.media_types.includes(lib.media_type))) {
-    if (lib.analysis?.[t.id] !== own[t.id]) analysis[t.id] = own[t.id] ?? null;
+    for (const id of [t.id, ...(t.options ?? []).map((o) => o.id)]) {
+      if (lib.analysis?.[id] !== own[id]) analysis[id] = own[id] ?? null;
+    }
   }
   if (Object.keys(analysis).length) out.analysis = analysis;
   return out;
@@ -29,6 +31,7 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
 export function LibraryEditor({
   library,
   tasks,
+  types,
   busy,
   onClose,
   onSaved,
@@ -38,6 +41,7 @@ export function LibraryEditor({
 }: {
   library: Library;
   tasks: AnalysisTask[];
+  types?: AnalysisSettings["types"];
   /** A scan or match of it is running. */
   busy: boolean;
   onClose: () => void;
@@ -104,7 +108,7 @@ export function LibraryEditor({
       }
     >
       <div className="cv-settings-group library-editor">
-        <LibraryFields form={form} onChange={setForm} tasks={tasks} existing={library} onBrowse={(start) => setPicking({ start })} />
+        <LibraryFields form={form} onChange={setForm} tasks={tasks} types={types} existing={library} onBrowse={(start) => setPicking({ start })} />
         <h3 className="library-editor__heading">More</h3>
         <Row
           label="Poster overlays"

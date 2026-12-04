@@ -96,6 +96,12 @@ type Options struct {
 	// the cache can look it up.
 	Fix        TitleMatcher
 	AfterMatch func()
+	// AfterJob runs (in the background) when a scan or match finishes,
+	// so work that waits for ingestion (pHashes) starts.
+	AfterJob func()
+	// AnalysisChanged runs (in the background) when analysis settings
+	// change or files are queued for Run now.
+	AnalysisChanged func()
 	// ArtStore keeps art a person chose or uploaded; Artwork lists what the
 	// sources have. Nil ArtStore turns art editing off.
 	ArtStore ArtStore
@@ -228,7 +234,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/home", s.putHomeLayout)
 	mux.HandleFunc("GET /api/settings/fingerprints", s.getFingerprints)
 	mux.HandleFunc("PUT /api/settings/fingerprints", s.putFingerprints)
-	mux.HandleFunc("GET /api/settings/analysis", s.getAnalysis)
+	s.routeAnalysis(mux)
 	mux.HandleFunc("GET /api/collections", s.listCollections)
 	mux.HandleFunc("POST /api/collections", s.createCollection)
 	mux.HandleFunc("GET /api/collections/{id}", s.getCollection)
@@ -244,7 +250,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/profile-lock", s.putProfileLock)
 	mux.HandleFunc("GET /api/settings/collections", s.getCollectionSettings)
 	mux.HandleFunc("PUT /api/settings/collections", s.putCollectionSettings)
-	mux.HandleFunc("PUT /api/settings/analysis", s.putAnalysis)
 	mux.HandleFunc("POST /api/libraries/{id}/rate", s.rateTitles)
 	mux.HandleFunc("GET /api/me/home", s.getMyHome)
 	mux.HandleFunc("PUT /api/me/home", s.putMyHome)

@@ -141,6 +141,8 @@ Per-edition processing then runs, because timelines differ between cuts:
 
 *As built (30 Nov 2026):* these are tasks on **Settings → Analysis**, each on or off for the server and overridable per library (README, migration 0033), shown as "Coming later" until built, next to finding duplicate videos (perceptual hashes), evening out loudness and finding commercials. Identifying songs by their sound (fpcalc and AcoustID) is the first task built.
 
+*As built (4 Dec 2026, migration 0040):* Settings → Analysis separates **gather tasks**, which collect data in the background after ingestion (**Gather pHash**, built, with **Deep scan**; **Gather frames**, coming later), from the **features** that use them (duplicates; intros, recaps and credits; seek-bar previews; chapter pictures; commercials). Each task has Auto and Run now; a feature whose gather task is off runs only when started. Choices are made for the server, each kind of library and each library. Deep scan's one-hash-a-second timeline is per file, so a future comparison of two files' timelines can show where a cut adds or removes footage, which runtime can't (§ above, *Alien* example).
+
 **c. Image data**, filled per edition with fallbacks:
 1. **Edition-specific artwork** from providers when it exists. Music is strong here: MusicBrainz models a release group (title) with multiple releases (editions), and the Cover Art Archive has per-release covers. Edition-specific art is rarer for movies and TV, so fanart.tv and similar sources are tried.
 2. **Fallback:** the title's poster with a generated edition ribbon (for example "DIRECTOR'S CUT"). **On by default** (decision 6). Settings → Display → "Edition ribbon on artwork" turns it off.

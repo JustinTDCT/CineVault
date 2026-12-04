@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "3 Dec 2026"
+UPDATED = "4 Dec 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
@@ -223,7 +223,7 @@ NEW_ROWS = [
 STATUS.update({
     "LIB-15": ("N", "", "A library type with ThePornDB matching. Needs accounts and permissions first; never shared with or looked up on the CineVault Cache."),
     "LIB-16": ("N", "", "A clip library type with no lookups, after accounts. Never sent to the cache."),
-    "MET-23": ("P", "Songs and music videos are identified by their sound (Chromaprint and AcoustID, migration 0030). Settings → Analysis has a Find duplicate videos switch, per server and per library, not built yet.", "pHash of sampled frames to find the same video at another quality; duplicate songs by recording; a Duplicates page."),
+    "MET-23": ("P", "Songs and music videos are identified by their sound (Chromaprint and AcoustID, migration 0030). Gather pHash (4 Dec, untested on the server): nine frames of every video hashed in the background after ingestion, with an optional Deep scan (a frame a second through the whole file); automatic per server, kind of library and library, and Run now.", "A Duplicates page from the hashes (same video at another quality; trimmed copies from the deep scan; different cuts flagged, not merged); duplicate songs by recording; pHash for pictures."),
     "MET-24": ("P", "IMDb ID kept; TMDb sends show status but it isn't stored.", "Store studio, country, status, trailer and OMDb ID; tags you add yourself (MET-06)."),
     "MET-25": ("P", "Film awards from the cache for subscribers.", "Song, album and book awards (Wikidata is a free source)."),
     "MET-26": ("N", "", "Key notes per issue from Comic Vine's character and story-arc data."),

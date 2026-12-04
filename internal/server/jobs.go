@@ -61,6 +61,20 @@ func (q *jobQueue) init() {
 	q.mu.Unlock()
 }
 
+// Busy says whether a scan or match is running or waiting, so background
+// analysis (pHashes) can wait for ingestion to finish.
+func (s *Server) Busy() bool {
+	q := &s.jobs
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.list {
+		if active(j) {
+			return true
+		}
+	}
+	return false
+}
+
 func active(j *Job) bool { return j.State == "queued" || j.State == "running" }
 
 // enqueue adds a job, or returns the one already waiting or running for the
@@ -140,6 +154,9 @@ func (s *Server) jobWorker() {
 		stopped := ctx.Err() != nil
 		cancel()
 		s.scanning.Unlock()
+		if s.opt.AfterJob != nil {
+			go s.opt.AfterJob()
+		}
 
 		q.mu.Lock()
 		end := time.Now().UTC()

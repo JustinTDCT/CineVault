@@ -18,20 +18,20 @@ const sqlRecordingOf = `COALESCE(v.mb_recording_id, CASE WHEN t.media_type = 'mu
 // FingerprintDue implements acoustid.Store: songs and music videos present
 // on disk never fingerprinted, or not matched and last tried a while ago,
 // oldest first, in libraries where identifying songs by their sound is on
-// (the library's own choice, else serverOn).
-func (d *DB) FingerprintDue(ctx context.Context, serverOn bool, limit int) ([]acoustid.Job, error) {
+// (the library's own choice, else its kind's in byType).
+func (d *DB) FingerprintDue(ctx context.Context, byType map[string]bool, limit int) ([]acoustid.Job, error) {
 	rows, err := d.Pool.Query(ctx, `
 		SELECT v.id, v.path, COALESCE(t.mb_recording_id, ''), COALESCE(t.mb_release_group_id, ''), COALESCE(tr.name, t.name)
 		FROM versions v JOIN editions e ON e.id = v.edition_id JOIN titles t ON t.id = e.title_id
 		JOIN libraries l ON l.id = t.library_id
 		LEFT JOIN tracks tr ON tr.id = v.track_id
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL
-		  AND COALESCE((l.analysis->>'`+analysis.Fingerprint+`')::boolean, $2)
+		  AND COALESCE((l.analysis->>'`+analysis.Fingerprint+`')::boolean, ($2::jsonb->>l.media_type)::boolean, false)
 		  AND (v.fp_checked_at IS NULL
 		       OR (v.fp_state = 'ambiguous' AND v.fp_checked_at < now() - interval '7 days')
 		       OR (v.fp_state IN ('not_found', 'failed') AND v.fp_checked_at < now() - interval '30 days'))
 		ORDER BY v.fp_checked_at NULLS FIRST, v.id
-		LIMIT $1`, limit, serverOn)
+		LIMIT $1`, limit, byType)
 	if err != nil {
 		return nil, err
 	}
@@ -96,14 +96,14 @@ func (d *DB) FingerprintCounts(ctx context.Context) (FingerprintCounts, error) {
 }
 
 // AnalysisAnywhere says whether any library a task applies to has it on:
-// its own choice, else serverOn.
-func (d *DB) AnalysisAnywhere(ctx context.Context, task string, serverOn bool) (bool, error) {
+// its own choice, else its kind's in byType.
+func (d *DB) AnalysisAnywhere(ctx context.Context, task string, byType map[string]bool) (bool, error) {
 	t, ok := analysis.Find(task)
 	if !ok {
 		return false, nil
 	}
 	var on bool
 	err := d.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM libraries
-		WHERE media_type = ANY($3) AND COALESCE((analysis->>$1)::boolean, $2))`, task, serverOn, t.MediaTypes).Scan(&on)
+		WHERE media_type = ANY($3) AND COALESCE((analysis->>$1)::boolean, ($2::jsonb->>media_type)::boolean, false))`, task, byType, t.MediaTypes).Scan(&on)
 	return on, err
 }

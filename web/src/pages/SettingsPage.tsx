@@ -18,7 +18,7 @@ import { Row, Switch } from "../components/SettingRow";
 import { toast } from "../components/Toast";
 import { LibraryEditor } from "../components/LibraryEditor";
 import type { AnalysisSettings } from "../api";
-import { TASK_TEXT, fingerprintCounts, overrideNote, taskLabel } from "../analysis";
+import { AnalysisSettingsSection } from "../components/AnalysisSettings";
 import type { SpaceUsed } from "../api";
 import { overlaps, sharedNote, spaceLine, totalLine } from "../space";
 
@@ -89,7 +89,7 @@ export function SettingsPage({
         ) : current.id === "libraries" ? (
           <LibrarySettings libraries={libraries} onChanged={onLibrariesChanged} />
         ) : current.id === "analysis" ? (
-          <AnalysisSection libraries={libraries} />
+          <AnalysisSettingsSection libraries={libraries} />
         ) : current.id === "metadata" ? (
           <MetadataKeysSection />
         ) : current.id === "playback" ? (
@@ -455,68 +455,6 @@ function AudibleRow() {
   );
 }
 
-/** Settings → Analysis: each task on or off for the server. Libraries
- *  override it from Settings → Libraries. */
-function AnalysisSection({ libraries }: { libraries: Library[] | null }) {
-  const [settings, setSettings] = useState<AnalysisSettings | null>(null);
-  const [problem, setProblem] = useState("");
-  const load = useCallback(() => {
-    api.analysis().then(setSettings, (e) => setProblem((e as Error).message));
-  }, []);
-  useEffect(load, [load]);
-  if (!settings) return problem ? <Notice text={problem} onRetry={load} /> : <p className="cv-caption">Loading…</p>;
-
-  async function set(id: string, on: boolean) {
-    setProblem("");
-    setSettings((x) => x && { ...x, tasks: x.tasks.map((t) => (t.id === id ? { ...t, on } : t)) });
-    try {
-      setSettings(await api.setAnalysis({ [id]: on }));
-    } catch (e) {
-      setProblem((e as Error).message);
-      load();
-    }
-  }
-
-  const prints = settings.fingerprints;
-  return (
-    <div className="cv-settings-group">
-      {problem ? <p className="settings-notice">{problem}</p> : null}
-      {settings.tasks.map((t) => {
-        const text = TASK_TEXT[t.id];
-        const others = overrideNote(t, libraries ?? []);
-        const status = t.id === "fingerprint" && prints ? fingerprintCounts(prints.files) : "";
-        const waiting = t.id === "fingerprint" && prints?.waiting && prints.waiting !== "turned off" ? prints.waiting : "";
-        const lastError = t.id === "fingerprint" ? prints?.worker?.last_error : "";
-        return (
-          <Row
-            key={t.id}
-            label={
-              <>
-                {taskLabel(t.id)} {t.built ? null : <span className="cv-chip cv-chip--info">Coming later</span>}
-              </>
-            }
-            problem={!!waiting || !!lastError}
-            note={
-              <>
-                {text?.note} {text?.off}
-                {others ? <span className="settings-result">{others}.</span> : null}
-                {status ? <span className="settings-result">{status}</span> : null}
-                {waiting ? <span className="settings-result is-problem">Waiting: {waiting}.</span> : null}
-                {lastError ? <span className="settings-result is-problem">Last problem: {lastError}</span> : null}
-              </>
-            }
-          >
-            <Switch on={t.on} label={taskLabel(t.id)} disabled={!t.built} onChange={(v) => set(t.id, v)} />
-          </Row>
-        );
-      })}
-      <p className="cv-caption settings-blurb">
-        These are the server's settings. A library can turn any task on or off for itself: Settings → Libraries → Analysis.
-      </p>
-    </div>
-  );
-}
-
 function StatusChip({ ok, okText, badText }: { ok: boolean; okText: string; badText: string }) {
   return <span className={`cv-chip ${ok ? "cv-chip--added" : "cv-chip--removed"}`}>{ok ? okText : badText}</span>;
 }
@@ -526,6 +464,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
   const { jobs, start } = useJobs();
   const [results, setResults] = useState<Record<number, { text: string; problem?: boolean }>>({});
   const [analysisTasks, setAnalysisTasks] = useState<AnalysisSettings["tasks"]>([]);
+  const [analysisTypes, setAnalysisTypes] = useState<AnalysisSettings["types"]>({});
   const [editing, setEditing] = useState<Library | null>(null);
   const [space, setSpace] = useState<SpaceUsed | null>(null);
   // Space used changes when a scan or match ends.
@@ -534,7 +473,10 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
     api.spaceUsed().then(setSpace, () => setSpace(null));
   }, [running, libraries]);
   useEffect(() => {
-    api.analysis().then((a) => setAnalysisTasks(a.tasks), () => setAnalysisTasks([]));
+    api.analysis().then(
+      (a) => (setAnalysisTasks(a.tasks), setAnalysisTypes(a.types ?? {})),
+      () => setAnalysisTasks([]),
+    );
   }, []);
   const [deleting, setDeleting] = useState<Library | null>(null);
   const [notice, setNotice] = useState("");
@@ -634,6 +576,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
         <LibraryEditor
           library={editing}
           tasks={analysisTasks}
+          types={analysisTypes}
           busy={(() => {
             const j = jobFor(jobs, editing.id);
             return !!j && isActive(j);

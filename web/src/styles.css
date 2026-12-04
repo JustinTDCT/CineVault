@@ -2223,3 +2223,22 @@ img {
 .merge-offer p { margin: 0; }
 .merge-offer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .merge-offer .cv-caption { margin-top: 8px; }
+
+/* ---------- Settings → Analysis: gather tasks, features, kinds ---------- */
+.analysis-settings__heading { margin: 28px 0 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); }
+.analysis-settings__heading:first-of-type { margin-top: 8px; }
+.analysis-task { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.analysis-task.is-later { opacity: 0.75; }
+.analysis-task__auto { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-3); }
+.analysis-task__off { margin: 0 0 8px; padding: 8px 12px; border-left: 2px solid var(--line-strong); font-size: 13px; color: var(--ink-2); }
+.analysis-task__off ul { margin: 4px 0 0; padding-left: 18px; }
+.analysis-task__off li + li { margin-top: 2px; }
+.analysis-task__option { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 10px 12px; font-size: 14px; cursor: pointer; }
+.analysis-task__option input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.analysis-task__run { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 10px; }
+.analysis-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.analysis-kinds__kind { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raised); }
+.analysis-kinds__kind h4 { margin: 0 0 8px; font-size: 15px; }
+.analysis-kinds__choice { display: grid; gap: 4px; margin-bottom: 8px; font-size: 13px; color: var(--ink-3); }
+.analysis-kinds__kind .cv-caption { margin: 4px 0 0; }
+.library-editor__option { margin-left: 18px; }
