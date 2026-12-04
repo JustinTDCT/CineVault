@@ -14,7 +14,7 @@ import "slices"
 // Task is one kind of file analysis.
 type Task struct {
 	ID string `json:"id"`
-	// MediaTypes are the library kinds it applies to.
+	// MediaTypes are the kinds of library it applies to (catalog.Kinds).
 	MediaTypes []string `json:"media_types"`
 	// Default is whether it's on for a server that hasn't chosen.
 	Default bool `json:"default"`
@@ -58,20 +58,23 @@ const (
 )
 
 // Video is the library kinds whose files are videos.
-var Video = []string{"movie", "tv", "musicvideo"}
+var Video = []string{"movie", "tv", "musicvideo", "personal", "adult_clip", "adult_movie"}
+
+// films are the kinds that are films underneath.
+var films = []string{"movie", "personal", "adult_clip", "adult_movie"}
 
 // Tasks is every task, in the order Settings shows them.
 var Tasks = []Task{
 	{ID: PHash, MediaTypes: Video, Default: true, Built: true, Gather: true, Options: []Option{{ID: PHashDeep}}},
 	{ID: Frames, MediaTypes: Video, Default: true, Gather: true},
 	{ID: Duplicates, MediaTypes: Video, Default: true, Needs: PHash},
-	{ID: Intros, MediaTypes: []string{"movie", "tv"}, Default: true, Needs: Frames},
+	{ID: Intros, MediaTypes: append([]string{"tv"}, films...), Default: true, Needs: Frames},
 	{ID: Thumbnails, MediaTypes: Video, Default: true, Needs: Frames},
-	{ID: ChapterImages, MediaTypes: []string{"movie", "tv"}, Default: true, Needs: Frames},
+	{ID: ChapterImages, MediaTypes: append([]string{"tv"}, films...), Default: true, Needs: Frames},
 	// Off by default: it's slow and only recorded TV has commercials.
 	{ID: Commercials, MediaTypes: []string{"movie", "tv"}, Needs: Frames},
 	{ID: Fingerprint, MediaTypes: []string{"music", "musicvideo"}, Default: true, Built: true},
-	{ID: Loudness, MediaTypes: []string{"movie", "tv", "music", "musicvideo", "audiobook"}, Default: true},
+	{ID: Loudness, MediaTypes: append([]string{"tv", "music", "musicvideo", "audiobook"}, films...), Default: true},
 }
 
 // Find returns the task with this ID.

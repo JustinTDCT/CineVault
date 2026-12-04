@@ -59,8 +59,11 @@ const (
 const sqlCacheKind = `CASE t.media_type WHEN 'music' THEN 'album' ELSE t.media_type END`
 
 // sqlProviderID is a title's ID with the provider its kind uses
-// (cacheapi.ProviderFor), as text; NULL when the title has none.
+// (cacheapi.ProviderFor), as text; NULL when the title has none, and for
+// titles of personal and adult libraries, which never go to the cache
+// (lookups, sharing or reports).
 const sqlProviderID = `CASE
+		WHEN NOT (` + notPrivate + `) THEN NULL
 		WHEN t.media_type IN ('movie', 'tv') THEN t.tmdb_id::text
 		WHEN t.media_type = 'musicvideo' THEN t.mb_recording_id
 		WHEN t.media_type = 'music' THEN t.mb_release_group_id

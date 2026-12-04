@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type AnalysisSettings, type AnalysisTask, type Library } from "../api";
-import { canRematch, matchSource } from "../format";
+import { canRematch, libraryKind, matchSource } from "../format";
 import { Dialog } from "./Dialog";
 import { FolderPicker } from "./FolderPicker";
 import { LibraryFields, formFor, ownTasks, type LibraryForm } from "./LibraryFields";
@@ -13,7 +13,7 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   if (f.name.trim() !== lib.name) out.name = f.name.trim();
   if (f.paths.join("\n") !== lib.paths.join("\n")) out.paths = f.paths;
   if (f.preferLocal !== lib.prefer_local_metadata) out.prefer_local_metadata = f.preferLocal;
-  if (matchSource(lib.media_type) && f.retry !== (lib.retry_not_found_days ?? 7)) out.retry_not_found_days = f.retry;
+  if (matchSource(libraryKind(lib)) && f.retry !== (lib.retry_not_found_days ?? 7)) out.retry_not_found_days = f.retry;
   if (f.unrated !== (lib.unrated_min_age ?? null)) out.unrated_min_age = f.unrated;
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};
@@ -55,7 +55,7 @@ export function LibraryEditor({
   const [picking, setPicking] = useState<{ start?: string } | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
-  const source = matchSource(library.media_type);
+  const source = matchSource(libraryKind(library));
   const change = libraryChanges(library, form, tasks);
   const dirty = Object.keys(change).length > 0;
   const saveFirst = dirty ? "Save or cancel your changes first" : undefined;

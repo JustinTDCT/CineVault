@@ -23,6 +23,25 @@ type Title struct {
 	// into a TMDb ID.
 	IMDbID string
 	TVDBID int
+	// Adult: in an adult movie library, so searches include TMDb's adult
+	// titles.
+	Adult bool
+}
+
+// AdultSearcher searches TMDb's movies with its adult titles included;
+// tmdb.Client is one. A Source that isn't searches without them.
+type AdultSearcher interface {
+	SearchAdultMovie(ctx context.Context, query string, year int) ([]tmdb.SearchResult, error)
+}
+
+// searchMovie searches for a film, with adult titles for an adult library.
+func searchMovie(ctx context.Context, src interface {
+	SearchMovie(ctx context.Context, query string, year int) ([]tmdb.SearchResult, error)
+}, adult bool, query string, year int) ([]tmdb.SearchResult, error) {
+	if a, ok := src.(AdultSearcher); ok && adult {
+		return a.SearchAdultMovie(ctx, query, year)
+	}
+	return src.SearchMovie(ctx, query, year)
 }
 
 // Store is what the matcher needs from the database.
@@ -338,14 +357,14 @@ func (m Matcher) find(ctx context.Context, t Title) (tmdb.Movie, bool, error) {
 		}
 		return movie, err == nil, err
 	}
-	results, err := m.Source.SearchMovie(ctx, t.Name, t.Year)
+	results, err := searchMovie(ctx, m.Source, t.Adult, t.Name, t.Year)
 	if err != nil {
 		return tmdb.Movie{}, false, err
 	}
 	best, ok := Pick(t, results)
 	if !ok && t.Year > 0 {
 		// Release years differ between countries; retry without the year.
-		more, err := m.Source.SearchMovie(ctx, t.Name, 0)
+		more, err := searchMovie(ctx, m.Source, t.Adult, t.Name, 0)
 		if err != nil {
 			return tmdb.Movie{}, false, err
 		}

@@ -51,12 +51,13 @@ const fileRatingExpr = `(CASE
 	END)`
 
 // ratingExpr is a title's age rating in the region ($region), in
-// catalog.EffectiveRating's order: one set by hand; the cache's
+// catalog.EffectiveRating's order: 18+ in an adult library; one set by hand; the cache's
 // certificates for a subscriber ($sub), else TMDb's; what its files say;
 // the cache's age (a subscriber's); its metadata sources' age; its
 // library's "titles with no rating count as"; ” for none.
 func ratingExpr(region, sub string) string {
-	return `COALESCE((SELECT NULLIF(r->>'rating', '') FROM jsonb_array_elements(
+	return `CASE WHEN (SELECT al.kind IN ('adult_clip', 'adult_movie') FROM libraries al WHERE al.id = t.library_id)
+		THEN ` + ageLabel(`18`) + ` ELSE COALESCE((SELECT NULLIF(r->>'rating', '') FROM jsonb_array_elements(
 		CASE WHEN ` + sub + ` AND NOT ('content_rating' = ANY(t.locked_fields))
 		          AND jsonb_typeof(t.cache_extra->'content_ratings') = 'array'
 		          AND jsonb_array_length(t.cache_extra->'content_ratings') > 0
@@ -67,7 +68,7 @@ func ratingExpr(region, sub string) string {
 		     THEN ` + ageLabel(`(t.cache_extra->>'min_age')::int`) + ` END,
 		` + ageLabel(`t.min_age`) + `,
 		(SELECT ` + ageLabel(`ul.unrated_min_age`) + ` FROM libraries ul WHERE ul.id = t.library_id),
-		'')`
+		'') END`
 }
 
 // accessWhere is the condition that leaves out what a viewer may not see:

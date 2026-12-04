@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, type ArtChoices, type ArtKind, type ArtOption, type Title, type TitleEdit } from "../api";
-import { fieldLabel, formatSize, itemNoun, matchSource, sized } from "../format";
+import { fieldLabel, formatSize, itemNoun, matchSource, sized, titleKind } from "../format";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { toast } from "./Toast";
@@ -481,8 +481,8 @@ function ArtPicker({ title, kind, change, onChange }: { title: Title; kind: ArtK
       {choices === null && !error ? <p className="cv-sub">Loading images…</p> : null}
       {choices && options.length === 0 && change.kind !== "file" ? (
         <p className="cv-sub art__empty">
-          {matchSource(title.media_type) && title.match_status === "matched"
-            ? `${matchSource(title.media_type)} has no ${kind === "poster" ? "other covers" : "backgrounds"} for this ${itemNoun(title.media_type, 1)}.`
+          {matchSource(titleKind(title)) && title.match_status === "matched"
+            ? `${matchSource(titleKind(title))} has no ${kind === "poster" ? "other covers" : "backgrounds"} for this ${itemNoun(title.media_type, 1)}.`
             : `No ${kind}s to choose from.`}{" "}
           Choose an image, drop one here or enter a URL.
         </p>
@@ -539,7 +539,7 @@ function Info({ title }: { title: Title }) {
       <dd>{itemNoun(title.media_type, 1)}</dd>
       <dt>Matched</dt>
       <dd>
-        {title.match_status === "matched" ? `Yes, on ${title.match_source || matchSource(title.media_type) || "its source"}` : title.match_status.replace("_", " ")}
+        {title.match_status === "matched" ? `Yes, on ${title.match_source || matchSource(titleKind(title)) || "its source"}` : title.match_status.replace("_", " ")}
         {title.match_error ? ` (${title.match_error})` : ""}
       </dd>
       {ids

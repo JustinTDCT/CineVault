@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
@@ -331,5 +332,35 @@ func TestMatchFetchesMissingRatings(t *testing.T) {
 	}
 	if _, ok := st.ratings[8]; ok || len(res.Messages) != 1 {
 		t.Errorf("a failed fetch was saved, or not reported: %+v", res)
+	}
+}
+
+type adultSource struct{ fakeSource }
+
+func (f *adultSource) SearchAdultMovie(_ context.Context, q string, year int) ([]tmdb.SearchResult, error) {
+	f.searches = append(f.searches, "adult:"+q)
+	if q == "Debbie Does Dallas" {
+		return []tmdb.SearchResult{r(30012, "Debbie Does Dallas", "1978-01-01")}, nil
+	}
+	return []tmdb.SearchResult{}, nil
+}
+
+// Adult movie libraries search TMDb's adult titles; other films don't.
+func TestAdultSearch(t *testing.T) {
+	src := &adultSource{}
+	m := Matcher{Source: src}
+	if _, ok, err := m.find(context.Background(), Title{Name: "Debbie Does Dallas", Year: 1978, Adult: true}); !ok || err != nil {
+		t.Fatalf("adult film not found: %v %v", ok, err)
+	}
+	if _, ok, _ := m.find(context.Background(), Title{Name: "Debbie Does Dallas", Year: 1978}); ok {
+		t.Fatal("found without adult titles")
+	}
+	if len(src.searches) == 0 || src.searches[0] != "adult:Debbie Does Dallas" {
+		t.Fatalf("searches %v", src.searches)
+	}
+	for _, s := range src.searches[1:] {
+		if strings.HasPrefix(s, "adult:") {
+			t.Fatalf("an ordinary film searched adult titles: %v", src.searches)
+		}
 	}
 }

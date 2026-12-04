@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AnalysisSettings, type AnalysisTask, type Library, type MediaType } from "../api";
+import { api, type AnalysisSettings, type AnalysisTask, type Library, type LibraryKind } from "../api";
 import {
   OPTION_TEXT,
   TASK_TEXT,
@@ -53,7 +53,7 @@ export function AnalysisSettingsSection({ libraries }: { libraries: Library[] | 
       load();
     }
   }
-  async function setKind(kind: MediaType, id: string, value: boolean | null) {
+  async function setKind(kind: LibraryKind, id: string, value: boolean | null) {
     setProblem("");
     try {
       setSettings(await api.setAnalysisKind(kind, { [id]: value }));
@@ -208,7 +208,7 @@ export function RunNow({ task, deep, libraryId, onRan }: { task: AnalysisTask; d
 }
 
 /** Each kind of library's own choices: Server setting, On or Off. */
-function KindChoices({ settings, onSet }: { settings: AnalysisSettings; onSet: (kind: MediaType, id: string, value: boolean | null) => void }) {
+function KindChoices({ settings, onSet }: { settings: AnalysisSettings; onSet: (kind: LibraryKind, id: string, value: boolean | null) => void }) {
   const kinds = kindsWithChoices(settings.tasks, KINDS);
   const built = settings.tasks.filter((t) => t.built);
   return (

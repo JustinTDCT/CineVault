@@ -30,7 +30,7 @@ func (d *DB) TitlesToMatch(ctx context.Context, libraryID int64) ([]match.Title,
 	out := []match.Title{}
 	for rows.Next() {
 		var t match.Title
-		if err := rows.Scan(&t.ID, &t.MediaType, &t.Name, &t.Year, &t.TMDbID, &t.IMDbID, &t.TVDBID); err != nil {
+		if err := rows.Scan(&t.ID, &t.MediaType, &t.Name, &t.Year, &t.TMDbID, &t.IMDbID, &t.TVDBID, &t.Adult); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -85,7 +85,8 @@ func (d *DB) SaveMatch(ctx context.Context, titleID int64, m tmdb.Movie) error {
 func (d *DB) FixTitle(ctx context.Context, id int64) (match.FixTitle, error) {
 	var t match.FixTitle
 	err := d.Pool.QueryRow(ctx, `
-		SELECT id, library_id, media_type, name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0),
+		SELECT id, library_id, media_type, (SELECT kind FROM libraries l WHERE l.id = titles.library_id),
+		       name, COALESCE(NULLIF(artist, ''), file_artist, ''), COALESCE(year, file_year, 0),
 		       COALESCE(CASE media_type
 		         WHEN 'musicvideo' THEN mb_recording_id
 		         WHEN 'music' THEN mb_release_group_id
@@ -94,7 +95,7 @@ func (d *DB) FixTitle(ctx context.Context, id int64) (match.FixTitle, error) {
 		         WHEN 'comic' THEN comicvine_id::text
 		         ELSE tmdb_id::text END, ''),
 		       '*' = ANY(locked_fields), COALESCE(episode_order, ''), COALESCE(tvdb_id, 0)
-		FROM titles WHERE id = $1`, id).Scan(&t.ID, &t.LibraryID, &t.MediaType, &t.Name, &t.Artist, &t.Year, &t.MatchID, &t.Locked,
+		FROM titles WHERE id = $1`, id).Scan(&t.ID, &t.LibraryID, &t.MediaType, &t.Kind, &t.Name, &t.Artist, &t.Year, &t.MatchID, &t.Locked,
 		&t.EpisodeOrder, &t.TVDBID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, fmt.Errorf("title %d: %w", id, match.ErrNoTitle)

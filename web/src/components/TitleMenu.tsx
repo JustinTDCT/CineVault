@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { createPortal } from "react-dom";
 import { EpisodeOrderDialog } from "./EpisodeOrder";
 import { api, type Title } from "../api";
-import { matchSource } from "../format";
+import { matchSource, titleKind } from "../format";
 import { navigate } from "../router";
 import { portalRoot } from "./Dialog";
 import { FixMatchDialog } from "./FixMatch";
@@ -42,7 +42,7 @@ export function titleMenuItems(
   // Changing a title is for admins and people with Edit on its library.
   const canEdit = opts.canEdit ?? true;
   const video = ["movie", "tv", "musicvideo"].includes(t.media_type);
-  const source = matchSource(t.media_type);
+  const source = matchSource(titleKind(t));
   const items: MenuItem[] = [];
   const item = (id: string, label: string, run: () => void): MenuItem => ({ kind: "item", id, label, run });
 
@@ -106,7 +106,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     addToCollection: () => setDialog("collection"),
     edit: () => setDialog("edit"),
     refresh: async () => {
-      toast(`Matching ${title.name} with ${matchSource(title.media_type)}…`);
+      toast(`Matching ${title.name} with ${matchSource(titleKind(title))}…`);
       try {
         const r = await api.refreshMatch(title.id);
         if (r.error) toast(`Matching ${title.name} failed: ${r.error}`, true);

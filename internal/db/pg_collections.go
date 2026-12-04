@@ -311,7 +311,7 @@ func (d *DB) AutoCollectionsDue(ctx context.Context) ([]catalog.AutoCollection, 
 	rows, err := d.Pool.Query(ctx, `
 		SELECT t.collection_tmdb_id, max(t.collection_name), COALESCE(max(c.fetched_at), 'epoch')
 		FROM titles t LEFT JOIN collections c ON c.tmdb_collection_id = t.collection_tmdb_id
-		WHERE t.media_type = 'movie' AND t.collection_tmdb_id IS NOT NULL
+		WHERE t.media_type = 'movie' AND t.collection_tmdb_id IS NOT NULL AND `+notPrivate+`
 		  AND NOT EXISTS (SELECT 1 FROM collections_dismissed x WHERE x.tmdb_collection_id = t.collection_tmdb_id)
 		GROUP BY t.collection_tmdb_id ORDER BY t.collection_tmdb_id`)
 	if err != nil {
@@ -358,7 +358,7 @@ func (d *DB) SaveAutoCollection(ctx context.Context, a catalog.AutoCollection, o
 			INSERT INTO collection_entries (collection_id, kind, tmdb_id, name, year, release_date, overview)
 			SELECT DISTINCT ON (t.tmdb_id) $1::bigint, 'movie', t.tmdb_id, t.name, t.year,
 			       t.release_date, COALESCE(t.overview, '')
-			FROM titles t WHERE t.media_type = 'movie' AND t.collection_tmdb_id = $2 AND t.tmdb_id IS NOT NULL
+			FROM titles t WHERE t.media_type = 'movie' AND t.collection_tmdb_id = $2 AND t.tmdb_id IS NOT NULL AND `+notPrivate+`
 			  AND NOT EXISTS (SELECT 1 FROM collection_removed r WHERE r.collection_id = $1 AND r.kind = 'movie' AND r.tmdb_id = t.tmdb_id)
 			ORDER BY t.tmdb_id, t.id
 			ON CONFLICT DO NOTHING`, id, a.TMDbID); err != nil {

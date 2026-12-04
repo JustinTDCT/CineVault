@@ -24,6 +24,7 @@ import {
   showCounts,
   timeLeft,
   matchSource,
+  titleKind,
   usesTMDb,
   sized,
 } from "../format";
@@ -287,7 +288,7 @@ function initials(name: string): string {
 }
 
 function MatchNote({ title }: { title: Title }) {
-  const source = matchSource(title.media_type);
+  const source = matchSource(titleKind(title));
   if (title.match_status === "matched" || !source || title.locked) return null;
   if (title.media_type === "comic" && title.match_status === "unmatched") return null; // no Comic Vine key, or not scanned since
   const text =
@@ -597,6 +598,7 @@ function ratingSource(from?: string): string {
     googlebooks: "from Google Books",
     openlibrary: "from Open Library",
     library: "this library's rating for titles with no rating",
+    "adult library": "everything in an adult library is 18+",
   };
   return `Age rating for your region (Settings → General): ${where[from ?? ""] ?? "from its source"}`;
 }

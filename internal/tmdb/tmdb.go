@@ -204,7 +204,17 @@ func (m Movie) GenreNames() []string {
 
 // SearchMovie searches by title, optionally narrowed to a release year (0 = any).
 func (c *Client) SearchMovie(ctx context.Context, query string, year int) ([]SearchResult, error) {
-	q := url.Values{"query": {query}, "include_adult": {"false"}}
+	return c.searchMovie(ctx, query, year, false)
+}
+
+// SearchAdultMovie is SearchMovie with TMDb's adult titles included, for
+// adult movie libraries.
+func (c *Client) SearchAdultMovie(ctx context.Context, query string, year int) ([]SearchResult, error) {
+	return c.searchMovie(ctx, query, year, true)
+}
+
+func (c *Client) searchMovie(ctx context.Context, query string, year int, adult bool) ([]SearchResult, error) {
+	q := url.Values{"query": {query}, "include_adult": {strconv.FormatBool(adult)}}
 	if year > 0 {
 		q.Set("primary_release_year", strconv.Itoa(year))
 	}

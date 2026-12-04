@@ -234,6 +234,9 @@ const (
 	RatingFromCache   = "cache"
 	RatingFromFiles   = "files"
 	RatingFromLibrary = "library"
+	// RatingFromAdultLibrary: an adult clip or movie library's titles are
+	// always 18+, whatever any source says.
+	RatingFromAdultLibrary = "adult library"
 )
 
 // EffectiveRating is a title's age rating in a region, and where it came
@@ -243,6 +246,10 @@ const (
 // sources' age; its library's "titles with no rating count as". ("", "")
 // when none says. The database's ratingExpr follows the same order.
 func EffectiveRating(t Title, region string) (string, string) {
+	if AdultKind(t.LibraryKind) {
+		age := AdultAge
+		return AgeRating(&age), RatingFromAdultLibrary
+	}
 	list, from := t.ContentRatings, RatingFromTMDb
 	if slices.Contains(t.LockedFields, FieldContentRating) {
 		from = RatingFromHand

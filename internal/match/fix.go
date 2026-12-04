@@ -32,9 +32,13 @@ type FixTitle struct {
 	ID        int64
 	LibraryID int64
 	MediaType string
-	Name      string // as shown, a person's edit included
-	Artist    string // artist or author as shown, else from the files
-	Year      int
+	// Kind is its library's kind (catalog.Kinds): adult movies search
+	// TMDb's adult titles too; personal videos and adult clips aren't
+	// looked up at all.
+	Kind   string
+	Name   string // as shown, a person's edit included
+	Artist string // artist or author as shown, else from the files
+	Year   int
 	// MatchID is the source ID it's matched to now, "" when unmatched.
 	MatchID string
 	// Locked: the whole title is locked, so nothing may change it.
@@ -114,7 +118,7 @@ func (f Fixer) Search(ctx context.Context, t FixTitle, name, artist string, year
 	var err error
 	switch t.MediaType {
 	case "movie", "tv":
-		out, err = f.searchTMDb(ctx, t.MediaType, name, year)
+		out, err = f.searchTMDb(ctx, t.MediaType, t.Kind == "adult_movie", name, year)
 	case "musicvideo":
 		var recs []candidateRecording
 		recs, err = f.searchRecordings(ctx, name, artist)
@@ -262,8 +266,10 @@ func (f Fixer) Refresh(ctx context.Context, t FixTitle) (Result, error) {
 	return res, nil
 }
 
-func (f Fixer) searchTMDb(ctx context.Context, mediaType, name string, year int) ([]Candidate, error) {
-	search := f.TMDb.SearchMovie
+func (f Fixer) searchTMDb(ctx context.Context, mediaType string, adult bool, name string, year int) ([]Candidate, error) {
+	search := func(ctx context.Context, q string, y int) ([]tmdb.SearchResult, error) {
+		return searchMovie(ctx, f.TMDb, adult, q, y)
+	}
 	if mediaType == "tv" {
 		search = f.TMDb.SearchTV
 	}

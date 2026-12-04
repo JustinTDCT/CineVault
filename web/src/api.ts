@@ -5,10 +5,17 @@ import { viewParams, type BrowseView } from "./browse";
 
 export type MediaType = "movie" | "tv" | "music" | "musicvideo" | "audiobook" | "book" | "comic";
 
+/** A kind of library: its media type, or for films personal videos, adult
+ *  clips or adult movies. Adult kinds are always 18+; personal videos and
+ *  adult clips aren't looked up online. */
+export type LibraryKind = MediaType | "personal" | "adult_clip" | "adult_movie";
+
 export interface Library {
   id: number;
   name: string;
   media_type: MediaType;
+  /** The kind of library; older servers leave it out (then it's media_type). */
+  kind?: LibraryKind;
   paths: string[];
   created_at: string;
   /** What the files say wins over lookups, which then only fill gaps. */
@@ -119,7 +126,8 @@ export interface SpaceUsed {
 /** One task on Settings → Analysis. */
 export interface AnalysisTask {
   id: string;
-  media_types: MediaType[];
+  /** The kinds of library it applies to. */
+  media_types: LibraryKind[];
   default: boolean;
   /** False for tasks shown but not done yet. */
   built: boolean;
@@ -150,7 +158,7 @@ export interface PHashStatus {
 export interface AnalysisSettings {
   tasks: AnalysisTask[];
   /** Each kind of library's own choices; a kind not listed follows the server. */
-  types?: Partial<Record<MediaType, Record<string, boolean>>>;
+  types?: Partial<Record<LibraryKind, Record<string, boolean>>>;
   fingerprints?: FingerprintStatus;
   phash?: PHashStatus;
 }
@@ -388,6 +396,8 @@ export interface Title {
   id: number;
   library_id: number;
   media_type: MediaType;
+  /** Its library's kind (when not just its media type). */
+  library_kind?: LibraryKind;
   name: string;
   sort_name: string;
   year?: number;
@@ -889,10 +899,10 @@ export const api = {
   libraries: () => request<Library[]>("GET", "/api/libraries"),
   createLibrary: (
     name: string,
-    mediaType: MediaType,
+    kind: LibraryKind,
     paths: string[],
     more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean> } = {},
-  ) => request<Library>("POST", "/api/libraries", { name, media_type: mediaType, paths, ...more }),
+  ) => request<Library>("POST", "/api/libraries", { name, kind, paths, ...more }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
   /** A page of a library from a letter on ("" for the start). */
   browse: (libraryId: number, view: BrowseView, offset: number, limit: number) => {
@@ -956,7 +966,7 @@ export const api = {
   setCollectionSettings: (auto: boolean) => request<{ auto: boolean }>("PUT", "/api/settings/collections", { auto }),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
-  setAnalysisKind: (kind: MediaType, set: Record<string, boolean | null>) =>
+  setAnalysisKind: (kind: LibraryKind, set: Record<string, boolean | null>) =>
     request<AnalysisSettings>("PUT", `/api/settings/analysis/types/${kind}`, set),
   runAnalysis: (run: { task: string; library_id?: number; title_id?: number; deep?: boolean }) =>
     request<{ queued: number }>("POST", "/api/settings/analysis/run", run),

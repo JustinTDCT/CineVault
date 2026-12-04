@@ -20,8 +20,11 @@ import (
 )
 
 type createLibraryRequest struct {
-	Name                string   `json:"name"`
-	MediaType           string   `json:"media_type"`
+	Name      string `json:"name"`
+	MediaType string `json:"media_type"`
+	// Kind is the kind of library (catalog.Kinds); media_type follows from
+	// it. Left out, it's the media type.
+	Kind                string   `json:"kind"`
 	Paths               []string `json:"paths"`
 	PreferLocalMetadata bool     `json:"prefer_local_metadata"`
 	// The rest are as PATCH /api/libraries/{id} takes them, so a new
@@ -61,7 +64,8 @@ func (s *Server) spaceUsed(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, u)
 }
 
-// createLibrary adds a library. Body: {"name", "media_type", "paths": [...]}.
+// createLibrary adds a library. Body: {"name", "kind" (or "media_type"),
+// "paths": [...]}.
 func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 	var req createLibraryRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
@@ -71,12 +75,20 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
+	if req.Kind == "" {
+		req.Kind = req.MediaType
+	}
+	if m := catalog.KindMediaType(req.Kind); m != "" && (req.MediaType == "" || req.MediaType == m) {
+		req.MediaType = m
+	} else {
+		req.MediaType = ""
+	}
 	switch {
 	case req.Name == "":
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	case !catalog.ValidMediaType(req.MediaType):
-		writeError(w, http.StatusBadRequest, "media_type must be one of movie, tv, music, audiobook, book")
+		writeError(w, http.StatusBadRequest, "kind (or media_type) must be one of "+strings.Join(catalog.Kinds, ", "))
 		return
 	case len(req.Paths) == 0:
 		writeError(w, http.StatusBadRequest, "paths needs at least one folder")
@@ -91,13 +103,13 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	unrated, msg := libraryExtrasProblem(req.MediaType, req.RetryNotFoundDays, req.UnratedMinAge, req.Analysis)
+	unrated, msg := libraryExtrasProblem(req.Kind, req.RetryNotFoundDays, req.UnratedMinAge, req.Analysis)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
 
-	lib, err := s.opt.Libraries.CreateLibrary(r.Context(), catalog.Library{Name: req.Name, MediaType: req.MediaType, Paths: paths, PreferLocalMetadata: req.PreferLocalMetadata})
+	lib, err := s.opt.Libraries.CreateLibrary(r.Context(), catalog.Library{Name: req.Name, MediaType: req.MediaType, Kind: req.Kind, Paths: paths, PreferLocalMetadata: req.PreferLocalMetadata})
 	if errors.Is(err, catalog.ErrConflict) {
 		writeError(w, http.StatusConflict, "a library named "+strconv.Quote(req.Name)+" already exists")
 		return
@@ -530,7 +542,7 @@ func (s *Server) scanLibrary(w http.ResponseWriter, r *http.Request) {
 		s.opt.Log.Info("scan finished", "library", lib.Name, "seen", res.FilesSeen, "added", res.Added,
 			"updated", res.Updated, "unchanged", res.Unchanged, "missing", res.Missing, "errors", len(res.Errors))
 		resp := scanResponse{Library: lib, Result: res}
-		if s.matcherFor(lib.MediaType) != nil {
+		if s.matcherFor(lib.TheKind()) != nil {
 			resp.Match = s.runMatch(ctx, lib)
 		}
 		resp.DurationMS = time.Since(start).Milliseconds()
@@ -546,8 +558,8 @@ func (s *Server) matchLibrary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if s.matcherFor(lib.MediaType) == nil {
-		if usesTMDb(lib.MediaType) {
+	if s.matcherFor(lib.TheKind()) == nil {
+		if catalog.LookedUpOnline(lib.TheKind()) && usesTMDb(lib.TheKind()) {
 			writeError(w, http.StatusServiceUnavailable, "TMDb isn't configured; set CINEVAULT_TMDB_TOKEN")
 			return
 		}
@@ -598,14 +610,21 @@ func (s *Server) rematchLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, j)
 }
 
-// usesTMDb reports whether a library's titles are matched to TMDb.
-func usesTMDb(mediaType string) bool { return mediaType == "movie" || mediaType == "tv" }
+// usesTMDb reports whether a kind of library's titles are matched to TMDb.
+func usesTMDb(kind string) bool {
+	return kind == "movie" || kind == "tv" || kind == catalog.KindAdultMovie
+}
 
-// matcherFor returns how a library's titles are matched: TMDb for movies and
-// shows, MusicBrainz for music videos; nil for none.
-func (s *Server) matcherFor(mediaType string) func(context.Context, int64) (match.Result, error) {
+// matcherFor returns how a kind of library's titles are matched: TMDb for
+// movies, adult movies and shows, MusicBrainz for music videos; nil for
+// none (personal videos and adult clips are never looked up).
+func (s *Server) matcherFor(kind string) func(context.Context, int64) (match.Result, error) {
+	if !catalog.LookedUpOnline(kind) {
+		return nil
+	}
+	mediaType := kind
 	switch {
-	case usesTMDb(mediaType):
+	case usesTMDb(kind):
 		return s.opt.Match
 	case mediaType == "musicvideo":
 		return s.opt.MatchMusicVideos
@@ -614,7 +633,7 @@ func (s *Server) matcherFor(mediaType string) func(context.Context, int64) (matc
 }
 
 func (s *Server) runMatch(ctx context.Context, lib catalog.Library) *matchSummary {
-	res, err := s.matcherFor(lib.MediaType)(ctx, lib.ID)
+	res, err := s.matcherFor(lib.TheKind())(ctx, lib.ID)
 	out := &matchSummary{Result: res}
 	if out.Messages == nil {
 		out.Messages = []string{}

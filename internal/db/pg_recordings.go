@@ -26,7 +26,7 @@ func (d *DB) FingerprintDue(ctx context.Context, byType map[string]bool, limit i
 		JOIN libraries l ON l.id = t.library_id
 		LEFT JOIN tracks tr ON tr.id = v.track_id
 		WHERE t.media_type IN ('music', 'musicvideo') AND v.missing_since IS NULL
-		  AND COALESCE((l.analysis->>'`+analysis.Fingerprint+`')::boolean, ($2::jsonb->>l.media_type)::boolean, false)
+		  AND COALESCE((l.analysis->>'`+analysis.Fingerprint+`')::boolean, ($2::jsonb->>l.kind)::boolean, false)
 		  AND (v.fp_checked_at IS NULL
 		       OR (v.fp_state = 'ambiguous' AND v.fp_checked_at < now() - interval '7 days')
 		       OR (v.fp_state IN ('not_found', 'failed') AND v.fp_checked_at < now() - interval '30 days'))
@@ -104,6 +104,6 @@ func (d *DB) AnalysisAnywhere(ctx context.Context, task string, byType map[strin
 	}
 	var on bool
 	err := d.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM libraries
-		WHERE media_type = ANY($3) AND COALESCE((analysis->>$1)::boolean, ($2::jsonb->>media_type)::boolean, false))`, task, byType, t.MediaTypes).Scan(&on)
+		WHERE kind = ANY($3) AND COALESCE((analysis->>$1)::boolean, ($2::jsonb->>kind)::boolean, false))`, task, byType, t.MediaTypes).Scan(&on)
 	return on, err
 }

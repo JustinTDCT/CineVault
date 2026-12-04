@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AnalysisSettings, AnalysisTask, Library, MediaType } from "../api";
+import type { AnalysisSettings, AnalysisTask, Library, LibraryKind } from "../api";
 import { OPTION_TEXT, TASK_TEXT, serverOn, taskLabel, tasksFor } from "../analysis";
 import { RunNow } from "./AnalysisSettings";
 import { matchSource } from "../format";
@@ -11,7 +11,7 @@ import { Row, Switch } from "./SettingRow";
 
 /** What Add a library and a library's settings popup edit. */
 export interface LibraryForm {
-  kind: MediaType;
+  kind: LibraryKind;
   name: string;
   paths: string[];
   preferLocal: boolean;
@@ -23,7 +23,7 @@ export interface LibraryForm {
 
 export function formFor(lib: Library): LibraryForm {
   return {
-    kind: lib.media_type,
+    kind: (lib.kind ?? lib.media_type) as LibraryKind,
     name: lib.name,
     paths: lib.paths,
     preferLocal: lib.prefer_local_metadata,
@@ -33,12 +33,12 @@ export function formFor(lib: Library): LibraryForm {
   };
 }
 
-export function newForm(kind: MediaType = "movie"): LibraryForm {
+export function newForm(kind: LibraryKind = "movie"): LibraryForm {
   return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {} };
 }
 
 /** The name a new library gets when none is typed: the kind's. */
-export function defaultName(kind: MediaType): string {
+export function defaultName(kind: LibraryKind): string {
   return KINDS.find((k) => k.type === kind)?.name ?? "";
 }
 
@@ -88,8 +88,8 @@ export function LibraryFields({
   return (
     <>
       {existing ? null : (
-        <Row label="What's in it" note="Decides how files are read and where details come from. It can't be changed later.">
-          <select className="cv-select" aria-label="What's in the library" value={form.kind} onChange={(e) => set({ kind: e.target.value as MediaType })}>
+        <Row label="What's in it" note={`${kind.note ? `${kind.note} ` : ""}Decides how files are read and where details come from. It can't be changed later.`}>
+          <select className="cv-select" aria-label="What's in the library" value={form.kind} onChange={(e) => set({ kind: e.target.value as LibraryKind })}>
             {KINDS.map((k) => (
               <option key={k.type} value={k.type}>
                 {k.label}
@@ -195,24 +195,26 @@ export function LibraryFields({
           </select>
         </Row>
       ) : null}
-      <Row
-        label="Titles with no rating count as"
-        note={`For accounts with an age limit. Titles rated by hand, by their files or by a source keep their own rating; this is for the rest. "Hidden" keeps them from anyone with a limit until they're rated.`}
-      >
-        <select
-          className="cv-select"
-          aria-label="What titles with no rating count as"
-          value={String(form.unrated ?? "")}
-          onChange={(e) => set({ unrated: e.target.value === "" ? null : Number(e.target.value) })}
+      {form.kind === "adult_clip" || form.kind === "adult_movie" ? null : (
+        <Row
+          label="Titles with no rating count as"
+          note={`For accounts with an age limit. Titles rated by hand, by their files or by a source keep their own rating; this is for the rest. "Hidden" keeps them from anyone with a limit until they're rated.`}
         >
-          <option value="">Hidden</option>
-          {AGE_BANDS.map((b) => (
-            <option key={b.age} value={b.age}>
-              {b.label}
-            </option>
-          ))}
-        </select>
-      </Row>
+          <select
+            className="cv-select"
+            aria-label="What titles with no rating count as"
+            value={String(form.unrated ?? "")}
+            onChange={(e) => set({ unrated: e.target.value === "" ? null : Number(e.target.value) })}
+          >
+            <option value="">Hidden</option>
+            {AGE_BANDS.map((b) => (
+              <option key={b.age} value={b.age}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
       {shownTasks.length ? (
         <>
           <h3 className="library-editor__heading">Analysis</h3>

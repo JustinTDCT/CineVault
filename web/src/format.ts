@@ -244,10 +244,23 @@ export function usesTMDb(t: Pick<Title, "media_type">): boolean {
 }
 
 /** Where a library's titles are looked up. */
+/** A library's kind, its media type for older servers. */
+export function libraryKind(l: { kind?: string; media_type: string }): string {
+  return l.kind || l.media_type;
+}
+
+/** A title's library kind, its media type when not given. */
+export function titleKind(t: { library_kind?: string; media_type: string }): string {
+  return t.library_kind || t.media_type;
+}
+
+/** The online source a kind of library (or media type) is matched to; ""
+ *  for none (personal videos and adult clips aren't looked up). */
 export function matchSource(mediaType: string): string {
   switch (mediaType) {
     case "movie":
     case "tv":
+    case "adult_movie":
       return "TMDb";
     case "music":
     case "musicvideo":

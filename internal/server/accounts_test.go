@@ -818,3 +818,55 @@ func TestProfileLock(t *testing.T) {
 		t.Error("never still has an end")
 	}
 }
+
+// Adult libraries are hidden from everyone but admins until given access,
+// and never shown to a child.
+func TestAdultLibrariesAreOptIn(t *testing.T) {
+	store := newMemAccounts()
+	code := "K7QM-2XRP"
+	s := New(Options{
+		Libraries: &fakeLibraries{libs: []catalog.Library{
+			{ID: 1, Name: "Movies", MediaType: "movie", Kind: "movie"},
+			{ID: 2, Name: "Late Night", MediaType: "movie", Kind: catalog.KindAdultMovie},
+			{ID: 3, Name: "Clips", MediaType: "movie", Kind: catalog.KindAdultClip},
+		}},
+		Accounts: &Accounts{Store: store, SetupCode: func() string { return code }, SetupDone: func() { code = "" }},
+		IsDir:    func(string) bool { return true },
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	owner := newClient(t, srv)
+	owner.do("POST", "/api/auth/setup", map[string]any{"code": code, "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"})
+	if _, body := owner.do("GET", "/api/libraries", nil); !strings.Contains(body, "Late Night") || !strings.Contains(body, `"kind": "adult_clip"`) {
+		t.Fatalf("the owner sees every library: %s", body)
+	}
+	if code, body := owner.do("POST", "/api/users", map[string]any{"kind": "member", "name": "Ann", "email": "ann@example.com",
+		"password": "a long enough password", "pin": "1357"}); code != 201 {
+		t.Fatalf("add member: %d %s", code, body)
+	}
+	owner.do("POST", "/api/users", map[string]any{"kind": "child", "name": "Mia"})
+	look := func(id int, pin string) string {
+		t.Helper()
+		owner.do("POST", "/api/auth/switch", map[string]any{"pin": "4821"})
+		owner.do("POST", "/api/auth/profile", map[string]any{"user_id": id, "pin": pin})
+		_, body := owner.do("GET", "/api/libraries", nil)
+		owner.do("POST", "/api/auth/switch", map[string]any{"pin": "4821"})
+		owner.do("POST", "/api/auth/profile", map[string]any{"user_id": 1, "pin": "4821"})
+		return body
+	}
+	if body := look(2, "1357"); !strings.Contains(body, "Movies") || strings.Contains(body, "Late Night") || strings.Contains(body, "Clips") {
+		t.Fatalf("a member sees adult libraries before being given access: %s", body)
+	}
+	if code, _ := owner.do("PUT", "/api/users/2/access", map[string]any{"libraries": map[string]string{"2": "view"}}); code != 200 {
+		t.Fatalf("give access: %d", code)
+	}
+	if body := look(2, "1357"); !strings.Contains(body, "Late Night") || strings.Contains(body, "Clips") {
+		t.Fatalf("given one adult library: %s", body)
+	}
+	owner.do("PUT", "/api/users/3/access", map[string]any{"libraries": map[string]string{"2": "view", "3": "view"}})
+	if body := look(3, ""); !strings.Contains(body, "Movies") || strings.Contains(body, "Late Night") || strings.Contains(body, "Clips") {
+		t.Fatalf("a child sees an adult library: %s", body)
+	}
+}

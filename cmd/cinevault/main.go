@@ -445,11 +445,12 @@ func run(log *slog.Logger) error {
 		}
 		var p phash.Plan
 		for _, l := range libs {
-			if !slices.Contains(analysis.Video, l.MediaType) || !c.LibraryOn(l.MediaType, l.Analysis, analysis.PHash) {
+			k := l.TheKind()
+			if !slices.Contains(analysis.Video, k) || !c.LibraryOn(k, l.Analysis, analysis.PHash) {
 				continue
 			}
 			p.Quick = append(p.Quick, l.ID)
-			if c.LibraryOn(l.MediaType, l.Analysis, analysis.PHashDeep) {
+			if c.LibraryOn(k, l.Analysis, analysis.PHashDeep) {
 				p.Deep = append(p.Deep, l.ID)
 			}
 		}

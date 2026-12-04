@@ -184,8 +184,8 @@ func (s *Server) putAnalysisType(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "Choices by kind of library aren't available on this server")
 		return
 	}
-	media := r.PathValue("media")
-	if !slices.Contains(catalog.MediaTypes, media) {
+	media := r.PathValue("media") // a kind of library
+	if !slices.Contains(catalog.Kinds, media) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("There's no kind of library %q", media))
 		return
 	}
@@ -265,8 +265,8 @@ func (s *Server) runAnalysis(w http.ResponseWriter, r *http.Request) {
 				s.internalError(w, "load the library", err)
 				return
 			}
-			if t, _ := analysis.Find(analysis.PHash); !t.Applies(lib.MediaType) {
-				writeError(w, http.StatusBadRequest, fmt.Sprintf("Gather pHash isn't for %s libraries", lib.MediaType))
+			if t, _ := analysis.Find(analysis.PHash); !t.Applies(lib.TheKind()) {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("Gather pHash isn't for %s libraries", lib.TheKind()))
 				return
 			}
 		}

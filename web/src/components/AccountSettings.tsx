@@ -401,7 +401,10 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
       setSaving(false);
     }
   }
-  const level = (id: number) => draft?.libraries[String(id)] ?? view?.default_level ?? "view";
+  // Adult libraries are hidden until given access, and never a child's.
+  const adult = (l: Library) => l.kind === "adult_clip" || l.kind === "adult_movie";
+  const level = (l: Library) =>
+    adult(l) && user.kind === "child" ? "none" : (draft?.libraries[String(l.id)] ?? (adult(l) ? "none" : (view?.default_level ?? "view")));
   const [switchPIN, setSwitchPIN] = useState(user.switch_needs_pin);
   const [expires, setExpires] = useState(user.expires_at ? new Date(Date.parse(user.expires_at) - 1000).toISOString().slice(0, 10) : "");
   const setLevel = (id: number, l: "none" | "view" | "edit") =>
@@ -436,11 +439,20 @@ function AccessDialog({ user, onClose }: { user: User; onClose: () => void }) {
             {libraries.length === 0 ? <p className="cv-caption">No libraries yet.</p> : null}
             {libraries.map((l) => (
               <div key={l.id} className="access-row">
-                <span>{l.name}</span>
+                <span>
+                  {l.name}
+                  {adult(l) ? <span className="cv-caption"> · 18+{user.kind === "child" ? ", never for children" : ", hidden until you choose View"}</span> : null}
+                </span>
                 <div className="access-levels" role="radiogroup" aria-label={`${l.name}: access`}>
                   {(view.can_edit ? (["none", "view", "edit"] as const) : (["none", "view"] as const)).map((x) => (
-                    <label key={x} className={`access-level${level(l.id) === x ? " is-on" : ""}`}>
-                      <input type="radio" name={`lib-${l.id}`} checked={level(l.id) === x} onChange={() => setLevel(l.id, x)} />
+                    <label key={x} className={`access-level${level(l) === x ? " is-on" : ""}`}>
+                      <input
+                        type="radio"
+                        name={`lib-${l.id}`}
+                        checked={level(l) === x}
+                        disabled={adult(l) && user.kind === "child"}
+                        onChange={() => setLevel(l.id, x)}
+                      />
                       {x === "none" ? "Hidden" : x === "view" ? "View" : "Edit"}
                     </label>
                   ))}

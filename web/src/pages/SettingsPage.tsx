@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
-import { formatDate, itemNoun, timeAgo } from "../format";
+import { formatDate, itemNoun, libraryKind, timeAgo } from "../format";
 import { Icon } from "../components/Icon";
 import { linkTo, type SettingsSection } from "../router";
 import { rematchSummary, scanSummary } from "./LibraryPage";
@@ -529,7 +529,7 @@ function LibrarySettings({ libraries, onChanged }: { libraries: Library[] | null
     <div className="cv-settings-group">
       {notice ? <p className="settings-notice">{notice}</p> : null}
       {libraries.map((lib) => {
-        const kind = KINDS.find((k) => k.type === lib.media_type);
+        const kind = KINDS.find((k) => k.type === libraryKind(lib));
         const res = results[lib.id] ?? lastResult(lib);
         const job = jobFor(jobs, lib.id);
         const busy = !!job && isActive(job);

@@ -5,17 +5,17 @@ package db
 
 const (
 	sqlCreateLibrary = `
-		INSERT INTO libraries (name, media_type, paths, prefer_local_metadata)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO libraries (name, media_type, paths, prefer_local_metadata, kind)
+		VALUES ($1, $2, $3, $4, COALESCE(NULLIF($5, ''), $2))
 		RETURNING id, created_at, retry_not_found_days`
 
 	sqlLibraries = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis, scanned_at
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis, scanned_at, kind
 		FROM libraries
 		ORDER BY name`
 
 	sqlLibrary = `
-		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis, scanned_at
+		SELECT id, name, media_type, paths, created_at, prefer_local_metadata, poster_overlays, retry_not_found_days, unrated_min_age, analysis, scanned_at, kind
 		FROM libraries
 		WHERE id = $1`
 
@@ -245,7 +245,8 @@ const (
 
 	sqlTitlesToMatch = `
 		SELECT id, media_type, file_title, COALESCE(file_year, 0), COALESCE(tmdb_id, 0),
-		       COALESCE(hint_imdb_id, ''), COALESCE(tvdb_id, 0)
+		       COALESCE(hint_imdb_id, ''), COALESCE(tvdb_id, 0),
+		       (SELECT kind = 'adult_movie' FROM libraries l WHERE l.id = titles.library_id)
 		FROM titles
 		WHERE library_id = $1 AND match_status IN ('unmatched', 'error')
 		ORDER BY sort_name, id`
@@ -382,7 +383,7 @@ const (
 		       COALESCE(t.asin, ''), COALESCE(t.isbn, ''), COALESCE(t.google_books_id, ''), COALESCE(t.match_source, ''),
 		       COALESCE(t.episode_order, ''), t.cache_extra, t.content_ratings,
 		       COALESCE(` + fileRatingExpr + `, ''), t.min_age, COALESCE(t.min_age_source, ''), lib.unrated_min_age,
-		       COALESCE(v.explicit, v.explicit_shared), v.file_age
+		       COALESCE(v.explicit, v.explicit_shared), v.file_age, lib.kind
 		FROM titles t
 		JOIN libraries lib ON lib.id = t.library_id
 		JOIN editions e ON e.title_id = t.id

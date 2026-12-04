@@ -18,7 +18,9 @@ import (
 
 // viewerFor works out what a profile may see: everything for the owner and
 // admins; otherwise their library levels and age limit, in their own rating
-// region or the server's.
+// region or the server's. Adult libraries (adult clips and adult movies)
+// are hidden unless the person is given access to them, and never shown to
+// a child.
 func (s *Server) viewerFor(ctx context.Context, u catalog.User) (catalog.Viewer, error) {
 	if u.IsAdmin || u.Kind == catalog.UserOwner {
 		return catalog.Viewer{All: true}, nil
@@ -38,16 +40,20 @@ func (s *Server) viewerFor(ctx context.Context, u catalog.User) (catalog.Viewer,
 		}
 		levels[id] = l
 	}
-	if u.Kind == catalog.UserGuest {
-		// A guest sees only the libraries shared with them.
-		libs, err := s.opt.Libraries.Libraries(ctx)
-		if err != nil {
-			return catalog.Viewer{}, err
-		}
-		for _, l := range libs {
-			if _, set := levels[l.ID]; !set {
-				levels[l.ID] = catalog.AccessNone
-			}
+	libs, err := s.opt.Libraries.Libraries(ctx)
+	if err != nil {
+		return catalog.Viewer{}, err
+	}
+	for _, l := range libs {
+		_, set := levels[l.ID]
+		switch {
+		case catalog.AdultKind(l.TheKind()) && u.Kind == catalog.UserChild:
+			// Adult libraries are never a child's, whatever was set.
+			levels[l.ID] = catalog.AccessNone
+		case !set && (u.Kind == catalog.UserGuest || catalog.AdultKind(l.TheKind())):
+			// A guest sees only the libraries shared with them, and anyone
+			// but an admin sees an adult library only once given access.
+			levels[l.ID] = catalog.AccessNone
 		}
 	}
 	return catalog.Viewer{Levels: levels, AgeLimit: a.AgeLimit, Region: region, AllowUnrated: a.AllowUnrated}, nil

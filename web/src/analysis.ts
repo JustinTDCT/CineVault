@@ -1,4 +1,4 @@
-import type { AnalysisSettings, AnalysisTask, Library, MediaType } from "./api";
+import type { AnalysisSettings, AnalysisTask, Library, LibraryKind } from "./api";
 
 // Settings → Analysis: what each task is called, what it does, and what
 // turning it off changes. The server owns which tasks exist, what they
@@ -82,8 +82,10 @@ export function taskLabel(id: string): string {
   return TASK_TEXT[id]?.label ?? OPTION_TEXT[id]?.label ?? id;
 }
 
+const kindOf = (l: Library): LibraryKind => l.kind ?? l.media_type;
+
 /** The tasks that apply to a library of this kind. */
-export function tasksFor(tasks: AnalysisTask[], mediaType: MediaType): AnalysisTask[] {
+export function tasksFor(tasks: AnalysisTask[], mediaType: LibraryKind): AnalysisTask[] {
   return tasks.filter((t) => t.media_types.includes(mediaType));
 }
 
@@ -98,7 +100,7 @@ export function serverOn(tasks: AnalysisTask[], id: string): boolean {
 }
 
 /** A choice for a kind of library: its own, else the server's. */
-export function kindOn(settings: Pick<AnalysisSettings, "tasks" | "types">, kind: MediaType, id: string): boolean {
+export function kindOn(settings: Pick<AnalysisSettings, "tasks" | "types">, kind: LibraryKind, id: string): boolean {
   const own = settings.types?.[kind]?.[id];
   return own ?? serverOn(settings.tasks, id);
 }
@@ -107,7 +109,7 @@ export function kindOn(settings: Pick<AnalysisSettings, "tasks" | "types">, kind
  *  else the server's. */
 export function effective(task: AnalysisTask, lib: Library, types?: AnalysisSettings["types"]): boolean {
   const own = lib.analysis?.[task.id];
-  return own ?? types?.[lib.media_type]?.[task.id] ?? task.on;
+  return own ?? types?.[kindOf(lib)]?.[task.id] ?? task.on;
 }
 
 /** The kinds and libraries that choose differently from the server, for
@@ -117,13 +119,13 @@ export function overrideNote(task: AnalysisTask, libraries: Library[], types?: A
   for (const on of [true, false]) {
     if (on === task.on) continue;
     const kinds = Object.entries(types ?? {})
-      .filter(([k, o]) => task.media_types.includes(k as MediaType) && o[task.id] === on)
+      .filter(([k, o]) => task.media_types.includes(k as LibraryKind) && o[task.id] === on)
       .map(([k]) => labels?.[k] ?? k);
     if (kinds.length) parts.push(`${on ? "On" : "Off"} for ${kinds.join(", ")}`);
   }
   for (const on of [true, false]) {
     const libs = libraries
-      .filter((l) => task.media_types.includes(l.media_type) && l.analysis?.[task.id] === on && on !== (types?.[l.media_type]?.[task.id] ?? task.on))
+      .filter((l) => task.media_types.includes(kindOf(l)) && l.analysis?.[task.id] === on && on !== (types?.[kindOf(l)]?.[task.id] ?? task.on))
       .map((l) => l.name);
     if (libs.length) parts.push(`${on ? "On" : "Off"} in ${libs.join(", ")}`);
   }
@@ -172,6 +174,6 @@ export function phashNow(worker: { current?: string; deep?: boolean; waiting?: s
 }
 
 /** The kinds of library any built task applies to, in the list's order. */
-export function kindsWithChoices(tasks: AnalysisTask[], kinds: { type: MediaType }[]): MediaType[] {
+export function kindsWithChoices(tasks: AnalysisTask[], kinds: { type: LibraryKind }[]): LibraryKind[] {
   return kinds.map((k) => k.type).filter((k) => tasks.some((t) => t.built && t.media_types.includes(k)));
 }

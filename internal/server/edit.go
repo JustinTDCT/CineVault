@@ -147,7 +147,7 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
-	unrated, msg := libraryExtrasProblem(lib.MediaType, body.RetryNotFoundDays, body.UnratedMinAge, body.Analysis)
+	unrated, msg := libraryExtrasProblem(lib.TheKind(), body.RetryNotFoundDays, body.UnratedMinAge, body.Analysis)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return

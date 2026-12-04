@@ -5,14 +5,55 @@ package catalog
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/analysis"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
 )
 
-// MediaTypes are the kinds of library CineVault supports.
+// MediaTypes are the kinds of content CineVault supports. A library's Kind
+// is its media type or, for films, one of the kinds below.
 var MediaTypes = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic"}
+
+// Library kinds that are films underneath (media type "movie").
+const (
+	KindPersonal   = "personal"    // personal (home) videos: not looked up online
+	KindAdultClip  = "adult_clip"  // adult clips: not looked up, always 18+
+	KindAdultMovie = "adult_movie" // adult films: TMDb with its adult titles, always 18+
+)
+
+// Kinds are every kind of library, in the order they're offered.
+var Kinds = []string{"movie", "tv", "music", "musicvideo", "audiobook", "book", "comic", KindPersonal, KindAdultClip, KindAdultMovie}
+
+// KindMediaType is a kind's media type, or "" for no such kind.
+func KindMediaType(kind string) string {
+	switch kind {
+	case KindPersonal, KindAdultClip, KindAdultMovie:
+		return "movie"
+	}
+	if slices.Contains(MediaTypes, kind) {
+		return kind
+	}
+	return ""
+}
+
+// AdultKind says whether a kind's titles always count as 18+ (adult clips
+// and adult movies): never shown to children or limited accounts, and kept
+// out of shared places.
+func AdultKind(kind string) bool { return kind == KindAdultClip || kind == KindAdultMovie }
+
+// LookedUpOnline says whether a kind's titles are matched to online sources
+// (personal videos and adult clips aren't).
+func LookedUpOnline(kind string) bool { return kind != KindPersonal && kind != KindAdultClip }
+
+// PrivateKind says whether a kind's titles stay out of shared places:
+// Home's spotlight and Recently added, TMDb collections and the CineVault
+// Cache (lookups, sharing and reports).
+func PrivateKind(kind string) bool { return kind == KindPersonal || AdultKind(kind) }
+
+// AdultAge is the age every title of an adult kind counts as.
+const AdultAge = 18
 
 // EditionType is one entry in the Edition List: a fixed edition name such as
 // "Director's Cut" (see docs/specs/editions-and-versions.md §4).
@@ -56,9 +97,12 @@ var (
 
 // Library is a set of folders holding one media type.
 type Library struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	MediaType string    `json:"media_type"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	MediaType string `json:"media_type"`
+	// Kind is the kind of library: its media type, or for films personal,
+	// adult_clip or adult_movie (KindPersonal…).
+	Kind      string    `json:"kind"`
 	Paths     []string  `json:"paths"`
 	CreatedAt time.Time `json:"created_at"`
 	// PreferLocalMetadata: what the files say (tags, embedded details, file
@@ -79,6 +123,14 @@ type Library struct {
 	Analysis analysis.Overrides `json:"analysis"`
 	// ScannedAt is when its last whole scan ended; nil before the first.
 	ScannedAt *time.Time `json:"scanned_at,omitempty"`
+}
+
+// TheKind is the library's kind, its media type when not set.
+func (l Library) TheKind() string {
+	if l.Kind != "" {
+		return l.Kind
+	}
+	return l.MediaType
 }
 
 // LibrarySpace is the space a library's files use, as of its last scan
@@ -181,11 +233,15 @@ type Title struct {
 	MinAge       *int   `json:"min_age,omitempty"`
 	MinAgeSource string `json:"min_age_source,omitempty"`
 	// LibraryMinAge is what its library's titles with no rating count as.
-	LibraryMinAge *int          `json:"-"`
-	MBID          string        `json:"mbid,omitempty"`
-	Album         string        `json:"album,omitempty"`
-	AlbumYear     int           `json:"album_year,omitempty"`
-	Credits       *TitleCredits `json:"credits,omitempty"`
+	LibraryMinAge *int `json:"-"`
+	// LibraryKind is its library's kind (Library.Kind): an adult kind's
+	// titles are always 18+, and personal videos and adult clips aren't
+	// looked up online.
+	LibraryKind string        `json:"library_kind,omitempty"`
+	MBID        string        `json:"mbid,omitempty"`
+	Album       string        `json:"album,omitempty"`
+	AlbumYear   int           `json:"album_year,omitempty"`
+	Credits     *TitleCredits `json:"credits,omitempty"`
 
 	// Albums: the MusicBrainz release group; books and audiobooks: the Open
 	// Library work; comic series: the Comic Vine volume. Publisher is a comic

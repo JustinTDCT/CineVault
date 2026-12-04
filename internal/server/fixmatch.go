@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/match"
 )
 
@@ -48,6 +49,10 @@ func (s *Server) fixTitle(w http.ResponseWriter, r *http.Request) (match.FixTitl
 	}
 	if err != nil {
 		s.internalError(w, "load the title", err)
+		return t, false
+	}
+	if t.Kind != "" && !catalog.LookedUpOnline(t.Kind) {
+		writeError(w, http.StatusConflict, "Titles in this library aren't looked up online; edit their details by hand instead")
 		return t, false
 	}
 	if s.opt.Fix.Source(t.MediaType) == "" {

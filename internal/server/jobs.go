@@ -272,7 +272,7 @@ func (s *Server) RetryNotFound(ctx context.Context) {
 		return
 	}
 	for _, lib := range libs {
-		if s.matcherFor(lib.MediaType) == nil {
+		if s.matcherFor(lib.TheKind()) == nil {
 			continue
 		}
 		n, err := s.opt.Libraries.RetryNotFound(ctx, lib.ID, lib.RetryNotFoundDays)

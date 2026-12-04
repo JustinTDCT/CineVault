@@ -27,7 +27,10 @@ func (d *DB) CreateLibrary(ctx context.Context, lib catalog.Library) (catalog.Li
 		return lib, err
 	}
 	defer tx.Rollback(ctx)
-	err = tx.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata).
+	if lib.Kind == "" {
+		lib.Kind = lib.MediaType
+	}
+	err = tx.QueryRow(ctx, sqlCreateLibrary, lib.Name, lib.MediaType, lib.Paths, lib.PreferLocalMetadata, lib.Kind).
 		Scan(&lib.ID, &lib.CreatedAt, &lib.RetryNotFoundDays)
 	lib.Analysis = analysis.Overrides{}
 	var pgErr *pgconn.PgError
@@ -53,7 +56,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -64,7 +67,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}
@@ -116,7 +119,7 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			&t.MBReleaseGroupID, &t.OLWorkID, &t.ComicVineID,
 			&posterOverride, &backdropOverride,
 			&t.ASIN, &t.ISBN, &t.GoogleBooksID, &t.MatchSource, &t.EpisodeOrder, &extraJSON, &ratingsJSON,
-			&t.FileRating, &t.MinAge, &t.MinAgeSource, &t.LibraryMinAge, &v.Explicit, &v.FileAge,
+			&t.FileRating, &t.MinAge, &t.MinAgeSource, &t.LibraryMinAge, &v.Explicit, &v.FileAge, &t.LibraryKind,
 		); err != nil {
 			return nil, err
 		}
