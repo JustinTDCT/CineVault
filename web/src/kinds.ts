@@ -1,6 +1,12 @@
 import type { LibraryKind } from "./api";
 
 /** The kinds of library, with a default name, an example folder and file naming. */
+/** Kinds kept off Home's Spotlight and Recently added unless the library
+ *  says otherwise (the server's catalog.PrivateKind). */
+export function offHomeByDefault(kind: LibraryKind): boolean {
+  return kind === "personal" || kind === "adult_clip" || kind === "adult_movie" || kind === "picture";
+}
+
 export const KINDS: { type: LibraryKind; label: string; name: string; folder: string; naming: string; note?: string }[] = [
   { type: "movie", label: "Movies", name: "Movies", folder: "/media/movies", naming: "Alien (1979).mkv" },
   { type: "tv", label: "TV shows", name: "TV Shows", folder: "/media/tv", naming: "3 Body Problem/Season 1/3 Body Problem - S01E01.mkv" },

@@ -12,12 +12,13 @@ const lib: Library = {
   retry_not_found_days: 7,
   unrated_min_age: null,
   analysis: { fingerprint: false },
+  on_home: true,
 };
 const tasks: AnalysisTask[] = [
   { id: "fingerprint", media_types: ["music"], default: true, built: true, on: true },
   { id: "loudness", media_types: ["music"], default: true, built: false, on: true },
 ];
-const same = { kind: "music" as const, name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false } };
+const same = { kind: "music" as const, name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false }, onHome: true };
 
 describe("library popup", () => {
   it("sends nothing when nothing changed", () => {
@@ -30,6 +31,11 @@ describe("library popup", () => {
       libraryChanges(lib, { ...same, name: "Songs", paths: ["/mnt/a/music", "/mnt/b/music"], unrated: 0, analysis: {} }, tasks),
     ).toEqual({ name: "Songs", paths: ["/mnt/a/music", "/mnt/b/music"], unrated_min_age: 0, analysis: { fingerprint: null } });
     expect(libraryChanges(lib, { ...same, preferLocal: true, retry: 0 }, tasks)).toEqual({ prefer_local_metadata: true, retry_not_found_days: 0 });
+  });
+
+  it("sends Show on Home only when it changed", () => {
+    expect(libraryChanges(lib, { ...same, onHome: false }, tasks)).toEqual({ on_home: false });
+    expect(libraryChanges(lib, { ...same, onHome: null }, tasks)).toEqual({});
   });
 
   it("leaves tasks that aren't built alone", () => {

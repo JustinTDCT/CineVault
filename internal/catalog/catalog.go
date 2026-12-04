@@ -127,6 +127,9 @@ type Library struct {
 	Analysis analysis.Overrides `json:"analysis"`
 	// ScannedAt is when its last whole scan ended; nil before the first.
 	ScannedAt *time.Time `json:"scanned_at,omitempty"`
+	// OnHome is whether its titles show in Home's Spotlight and Recently
+	// added; by default on, except for private kinds (PrivateKind).
+	OnHome bool `json:"on_home"`
 }
 
 // TheKind is the library's kind, its media type when not set.

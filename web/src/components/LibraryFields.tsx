@@ -3,7 +3,7 @@ import type { AnalysisTask, Library, LibraryKind } from "../api";
 import { OPTION_TEXT, TASK_TEXT, serverOn, taskLabel, tasksFor } from "../analysis";
 import { RunNow } from "./AnalysisSettings";
 import { matchSource } from "../format";
-import { KINDS } from "../kinds";
+import { KINDS, offHomeByDefault } from "../kinds";
 import { RETRY_CHOICES } from "../retry";
 import { AGE_BANDS } from "./RateTitles";
 import { Icon } from "./Icon";
@@ -19,7 +19,12 @@ export interface LibraryForm {
   unrated: number | null;
   /** Tasks it chooses itself; the rest follow the server. */
   analysis: Record<string, boolean>;
+  /** Shown in Home's Spotlight and Recently added; null: the kind's default. */
+  onHome: boolean | null;
 }
+
+/** Whether the form's library shows on Home, its own choice or its kind's. */
+export const showsOnHome = (f: LibraryForm) => f.onHome ?? !offHomeByDefault(f.kind);
 
 export function formFor(lib: Library): LibraryForm {
   return {
@@ -30,11 +35,12 @@ export function formFor(lib: Library): LibraryForm {
     retry: lib.retry_not_found_days ?? 7,
     unrated: lib.unrated_min_age ?? null,
     analysis: { ...(lib.analysis ?? {}) },
+    onHome: lib.on_home ?? null,
   };
 }
 
 export function newForm(kind: LibraryKind = "movie"): LibraryForm {
-  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {} };
+  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null };
 }
 
 /** The name a new library gets when none is typed: the kind's. */
@@ -180,6 +186,16 @@ export function LibraryFields({
         }
       >
         <Switch on={form.preferLocal} label="Prefer what the files say" onChange={(v) => set({ preferLocal: v })} />
+      </Row>
+      <Row
+        label="Show on Home"
+        note={
+          showsOnHome(form)
+            ? "Its titles can show in Home's Spotlight and Recently added (each person still sees only what they're allowed)."
+            : `Its titles stay out of Home's Spotlight and Recently added${offHomeByDefault(form.kind) ? ", as for every library of this kind unless you turn this on" : ""}. Its own row and Continue still show them.`
+        }
+      >
+        <Switch on={showsOnHome(form)} label="Show on Home" onChange={(v) => set({ onHome: v })} />
       </Row>
       {source ? (
         <Row label="Look up titles not found again" note={`${source} adds titles all the time, so titles it didn't have are looked up again on this schedule.`}>

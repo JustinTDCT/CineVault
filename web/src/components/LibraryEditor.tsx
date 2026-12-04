@@ -3,7 +3,7 @@ import { api, type AnalysisTask, type Library } from "../api";
 import { canRematch, libraryKind, matchSource } from "../format";
 import { Dialog } from "./Dialog";
 import { FolderPicker } from "./FolderPicker";
-import { LibraryFields, formFor, ownTasks, type LibraryForm } from "./LibraryFields";
+import { LibraryFields, formFor, ownTasks, showsOnHome, type LibraryForm } from "./LibraryFields";
 import { Row } from "./SettingRow";
 
 /** What a library's popup changes, as PATCH /api/libraries/{id} takes it:
@@ -15,6 +15,7 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   if (f.preferLocal !== lib.prefer_local_metadata) out.prefer_local_metadata = f.preferLocal;
   if (matchSource(libraryKind(lib)) && f.retry !== (lib.retry_not_found_days ?? 7)) out.retry_not_found_days = f.retry;
   if (f.unrated !== (lib.unrated_min_age ?? null)) out.unrated_min_age = f.unrated;
+  if (f.onHome !== null && lib.on_home !== undefined && showsOnHome(f) !== lib.on_home) out.on_home = showsOnHome(f);
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};
   for (const t of tasks.filter((t) => t.built && t.media_types.includes(lib.media_type))) {

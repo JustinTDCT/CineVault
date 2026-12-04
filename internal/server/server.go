@@ -157,6 +157,8 @@ type LibraryStore interface {
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
 	// RateTitles rates every title a browse query finds by hand.
 	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
+	// SetLibraryOnHome sets whether a library's titles show on Home.
+	SetLibraryOnHome(ctx context.Context, libraryID int64, on bool) (catalog.Library, error)
 	// SetUnratedMinAge sets what a library's unrated titles count as.
 	SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error)
 	// SpaceUsed is each library's space as of its last scan, and the

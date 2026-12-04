@@ -32,6 +32,7 @@ type createLibraryRequest struct {
 	RetryNotFoundDays *int             `json:"retry_not_found_days"`
 	UnratedMinAge     json.RawMessage  `json:"unrated_min_age"`
 	Analysis          map[string]*bool `json:"analysis"`
+	OnHome            *bool            `json:"on_home"`
 }
 
 func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +140,12 @@ func (s *Server) createLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(own) > 0 {
 		if lib, err = s.opt.Libraries.SetLibraryAnalysis(r.Context(), lib.ID, own); err != nil {
+			s.internalError(w, "set up the library", err)
+			return
+		}
+	}
+	if req.OnHome != nil {
+		if lib, err = s.opt.Libraries.SetLibraryOnHome(r.Context(), lib.ID, *req.OnHome); err != nil {
 			s.internalError(w, "set up the library", err)
 			return
 		}

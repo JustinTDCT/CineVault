@@ -115,4 +115,23 @@ func TestIntegrationLibraryKinds(t *testing.T) {
 	if err != nil || len(due) != 1 {
 		t.Fatalf("collections due %+v %v", due, err)
 	}
+
+	// Each library can choose for itself: home videos shown on Home, the
+	// films not. The cache still never gets the home videos.
+	if films.OnHome != true || home.OnHome != false {
+		t.Errorf("defaults: films %v, home videos %v", films.OnHome, home.OnHome)
+	}
+	if l, err := d.SetLibraryOnHome(ctx, home.ID, true); err != nil || !l.OnHome {
+		t.Fatalf("on home %+v %v", l, err)
+	}
+	if _, err := d.SetLibraryOnHome(ctx, films.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	recent, err = d.RecentTitles(ctx, 10, catalog.TitleFilter{})
+	if err != nil || len(recent) != 1 || recent[0].ID != party {
+		t.Errorf("recently added after choosing %v %v", recent, err)
+	}
+	if items, err := d.CacheItems(ctx); err != nil || len(items) != 1 {
+		t.Errorf("cache items after choosing %+v %v", items, err)
+	}
 }

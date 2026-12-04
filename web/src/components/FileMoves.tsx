@@ -127,7 +127,10 @@ export function FilesPanel({ title, plans, onChange }: { title: Title; plans: Re
                   >
                     <option value="same">This title</option>
                     <option value="other">Another title…</option>
-                    <option value="own">A title of its own</option>
+                    {/* The only file can't leave for a title of its own: this one would be empty. */}
+                    <option value="own" disabled={files.length < 2}>
+                      A title of its own{files.length < 2 ? " (needs another file here)" : ""}
+                    </option>
                   </select>
                 </label>
               </div>

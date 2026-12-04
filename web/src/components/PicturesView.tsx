@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Library, type Picture, type PictureSort, type Title } from "../api";
 import { formatSize } from "../format";
 import { PICTURE_SORTS, groupPictures, mapLink, pictureURL, sizeLabel, takenLabel, takenNote } from "../pictures";
+import { isActive, jobFor } from "../jobs";
+import { useOptionalProfile } from "../pages/AuthGate";
 import { AddToCollectionDialog } from "./CollectionDialogs";
 import { Icon } from "./Icon";
+import { JobProgress, useJobs } from "./Jobs";
 
 // A Pictures library: every picture, read from its file, sorted and grouped
 // by when or where it was taken, its type, folder or name. Pictures with no
@@ -47,6 +50,53 @@ export function PicturesView({ library }: { library: Library }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library.id, sort, asc]);
 
+  // Scanning, as on other library pages: a library just added scans
+  // straight away, pictures appear while it runs (the first page is fetched
+  // again every few seconds) and the page loads again when it ends.
+  const who = useOptionalProfile();
+  const admin = !who || who.profile.is_admin;
+  const { jobs, start } = useJobs();
+  const job = jobFor(jobs, library.id);
+  const busy = !!job && isActive(job);
+  const watched = useRef(0);
+  const scan = useCallback(async () => {
+    try {
+      watched.current = (await start(() => api.scan(library.id))).id;
+    } catch (e) {
+      setProblem((e as Error).message);
+    }
+  }, [library.id, start]);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("scan") === "1") {
+      history.replaceState(null, "", location.pathname);
+      void scan();
+    }
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!job) return;
+    if (isActive(job)) {
+      watched.current = job.id;
+      return;
+    }
+    if (job.id === watched.current) {
+      watched.current = 0;
+      void load(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job]);
+  const shown = useRef(0);
+  shown.current = items.length;
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setInterval(() => {
+      if (shown.current <= PAGE) void load(true);
+    }, 4000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+
   // Load more as the end comes into view.
   const end = useRef<HTMLDivElement>(null);
   const more = total !== null && items.length < total;
@@ -86,8 +136,14 @@ export function PicturesView({ library }: { library: Library }) {
               {asc ? "Oldest first" : "Newest first"}
             </button>
           ) : null}
+          {admin ? (
+            <button type="button" className="cv-btn cv-btn--primary" onClick={() => void scan()} disabled={busy}>
+              {busy ? "Scanning…" : "Scan library"}
+            </button>
+          ) : null}
         </div>
       </header>
+      {job && busy ? <JobProgress job={job} /> : null}
       {problem ? <p className="settings-notice">{problem}</p> : null}
       {total === 0 ? <p className="cv-caption">No pictures yet. Scan the library to read its folders.</p> : null}
       {groupPictures(items).map((g, gi) => (

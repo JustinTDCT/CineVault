@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type AnalysisTask, type CacheSettings, type Library } from "../api";
 import { FolderPicker } from "../components/FolderPicker";
-import { LibraryFields, defaultName, newForm, ownTasks, type LibraryForm } from "../components/LibraryFields";
+import { LibraryFields, defaultName, newForm, ownTasks, showsOnHome, type LibraryForm } from "../components/LibraryFields";
+import { offHomeByDefault } from "../kinds";
 import { matchSource } from "../format";
 
 export { KINDS } from "../kinds";
@@ -13,6 +14,7 @@ export function createRequest(f: LibraryForm, tasks: AnalysisTask[]): Parameters
   if (f.preferLocal) more.prefer_local_metadata = true;
   if (matchSource(f.kind) && f.retry !== 7) more.retry_not_found_days = f.retry;
   if (f.unrated !== null) more.unrated_min_age = f.unrated;
+  if (showsOnHome(f) === offHomeByDefault(f.kind)) more.on_home = showsOnHome(f);
   const own = ownTasks(f, tasks);
   if (Object.keys(own).length) more.analysis = own;
   return [f.name.trim() || defaultName(f.kind), f.kind, f.paths, more];

@@ -55,10 +55,9 @@ func (d *DB) SetUserAccess(ctx context.Context, userID int64, a catalog.UserAcce
 	if _, err := tx.Exec(ctx, `DELETE FROM library_access WHERE user_id = $1`, userID); err != nil {
 		return err
 	}
+	// Every level is stored, "view" too: an adult library is hidden when it
+	// has no row, so View has to be written down for it to stick.
 	for lib, level := range a.Levels {
-		if level == catalog.AccessView {
-			continue // the default needs no row
-		}
 		if _, err := tx.Exec(ctx, `INSERT INTO library_access (user_id, library_id, level)
 			SELECT $1, id, $3 FROM libraries WHERE id = $2`, userID, lib, level); err != nil {
 			return err

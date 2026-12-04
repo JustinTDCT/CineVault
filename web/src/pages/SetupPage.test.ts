@@ -24,6 +24,13 @@ describe("add a library", () => {
     expect(more).toEqual({});
   });
 
+  it("sends Show on Home only against the kind's default", () => {
+    expect(createRequest({ ...newForm("personal"), paths: ["/h"] }, tasks)[3]).toEqual({});
+    expect(createRequest({ ...newForm("personal"), paths: ["/h"], onHome: true }, tasks)[3]).toEqual({ on_home: true });
+    expect(createRequest({ ...newForm("movie"), paths: ["/m"], onHome: true }, tasks)[3]).toEqual({});
+    expect(createRequest({ ...newForm("movie"), paths: ["/m"], onHome: false }, tasks)[3]).toEqual({ on_home: false });
+  });
+
   it("takes typed folders as full paths only", () => {
     expect(cleanFolder(" /mnt/media/ ")).toBe("/mnt/media");
     expect(cleanFolder("/")).toBe("/");

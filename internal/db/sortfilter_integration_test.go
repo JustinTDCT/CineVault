@@ -202,4 +202,12 @@ func TestIntegrationSortAndFilter(t *testing.T) {
 	if err != nil || a.Levels[lib.ID] != catalog.AccessEdit || len(a.Levels) != 1 || a.AgeLimit != "PG-13" || a.Region != "GB" || !a.AllowUnrated {
 		t.Errorf("access %+v %v", a, err)
 	}
+	// View is kept too: an adult library with no row is hidden, so View
+	// must be written down to stick (seen on .60, 4 Dec).
+	if err := d.SetUserAccess(ctx, u.ID, catalog.UserAccess{Levels: map[int64]string{lib.ID: catalog.AccessView}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := d.UserAccess(ctx, u.ID); err != nil || a.Levels[lib.ID] != catalog.AccessView {
+		t.Errorf("view not kept: %+v %v", a, err)
+	}
 }

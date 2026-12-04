@@ -141,10 +141,12 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		// Analysis turns tasks on or off for this library; null follows
 		// the server (Settings → Analysis).
 		Analysis map[string]*bool `json:"analysis"`
+		// OnHome: its titles in Home's Spotlight and Recently added.
+		OnHome *bool `json:"on_home"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0) {
-		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21} or {\"analysis\": {\"<task>\": true|false|null}}")
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil) {
+		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
 	unrated, msg := libraryExtrasProblem(lib.TheKind(), body.RetryNotFoundDays, body.UnratedMinAge, body.Analysis)
@@ -203,6 +205,12 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.UnratedMinAge != nil {
 		if out, err = s.opt.Libraries.SetUnratedMinAge(r.Context(), lib.ID, unrated); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
+	if body.OnHome != nil {
+		if out, err = s.opt.Libraries.SetLibraryOnHome(r.Context(), lib.ID, *body.OnHome); err != nil {
 			s.internalError(w, "save the library", err)
 			return
 		}

@@ -60,6 +60,11 @@ func (d *DB) ids(ctx context.Context, sql string, args ...any) ([]int64, error) 
 // own library rows and Continue still show them to whoever may see them.
 const notPrivate = `NOT EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND pl.kind IN ('personal', 'adult_clip', 'adult_movie', 'picture'))`
 
+// onHome keeps titles of libraries shown on Home (Spotlight, Recently
+// added): each library's own choice, or its kind's default (private kinds
+// off, as notPrivate).
+const onHome = `EXISTS (SELECT 1 FROM libraries pl WHERE pl.id = t.library_id AND COALESCE(pl.on_home, pl.kind NOT IN ('personal', 'adult_clip', 'adult_movie', 'picture')))`
+
 func filtered(f catalog.TitleFilter, args *[]any) string {
 	a := accessWhere(f, func(v any) string {
 		*args = append(*args, v)
@@ -101,7 +106,7 @@ func (d *DB) RecentTitles(ctx context.Context, limit int, f catalog.TitleFilter)
 		SELECT t.id FROM titles t
 		JOIN LATERAL (SELECT max(v.added_at) AS added FROM versions v JOIN editions e ON e.id = v.edition_id
 		              WHERE e.title_id = t.id AND v.missing_since IS NULL) a ON a.added IS NOT NULL
-		WHERE `+filtered(f, &args)+` AND `+notPrivate+`
+		WHERE `+filtered(f, &args)+` AND `+onHome+`
 		ORDER BY a.added DESC, t.id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
@@ -126,7 +131,7 @@ func (d *DB) SpotlightTitles(ctx context.Context, now time.Time, count int, f ca
 		FROM titles t
 		LEFT JOIN playback_progress pp ON pp.title_id = t.id AND pp.user_id IS NOT DISTINCT FROM $1::bigint
 		LEFT JOIN versions pv ON pv.id = pp.version_id
-		WHERE t.media_type IN ('movie', 'tv') AND `+notPrivate+` AND `+where+`
+		WHERE t.media_type IN ('movie', 'tv') AND `+onHome+` AND `+where+`
 		  AND COALESCE(NULLIF(t.backdrop_override, ''), NULLIF(t.backdrop_path, '')) IS NOT NULL`, args...)
 	if err != nil {
 		return nil, err

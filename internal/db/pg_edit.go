@@ -201,6 +201,19 @@ func (d *DB) SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer
 	return d.Library(ctx, libraryID)
 }
 
+// SetLibraryOnHome sets whether a library's titles show in Home's Spotlight
+// and Recently added.
+func (d *DB) SetLibraryOnHome(ctx context.Context, libraryID int64, on bool) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET on_home = $2 WHERE id = $1`, libraryID, on)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetUnratedMinAge sets what a library's titles with no rating count as (0
 // all ages, 13 for 13+); nil hides them from accounts with an age limit.
 func (d *DB) SetUnratedMinAge(ctx context.Context, libraryID int64, age *int) (catalog.Library, error) {

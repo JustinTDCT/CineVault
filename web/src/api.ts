@@ -31,6 +31,8 @@ export interface Library {
   analysis?: Record<string, boolean>;
   /** When its last whole scan ended. */
   scanned_at?: string;
+  /** Its titles show in Home's Spotlight and Recently added. */
+  on_home?: boolean;
 }
 
 /** A collection's counts for the person asking. */
@@ -926,7 +928,7 @@ export const api = {
     name: string,
     kind: LibraryKind,
     paths: string[],
-    more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean> } = {},
+    more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean>; on_home?: boolean } = {},
   ) => request<Library>("POST", "/api/libraries", { name, kind, paths, ...more }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
   pictures: (libraryId: number, sort: PictureSort, asc: boolean, offset: number, limit: number) =>
@@ -1081,6 +1083,7 @@ export const api = {
       unrated_min_age?: number | null;
       /** true or false sets a task for the library; null follows the server. */
       analysis?: Record<string, boolean | null>;
+      on_home?: boolean;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
