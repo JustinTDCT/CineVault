@@ -64,8 +64,8 @@ func TestAnalysisPHash(t *testing.T) {
 	s := New(Options{Libraries: libs, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), IsDir: func(string) bool { return true },
 		AnalysisChanged: func() { changed <- true },
 		Analysis: &Analysis{
-			Settings:  func(context.Context) (analysis.Settings, error) { return saved, nil },
-			Save:      func(_ context.Context, v analysis.Settings) error { saved = v; return nil },
+			Settings: func(context.Context) (analysis.Settings, error) { return saved, nil },
+			Save:     func(_ context.Context, v analysis.Settings) error { saved = v; return nil },
 			PHash: &PHashGathering{
 				Status: func(context.Context) (PHashStatus, error) {
 					return PHashStatus{Files: map[string]int{"files": 10, "hashed": 4}}, nil
