@@ -109,6 +109,20 @@ type Plan struct {
 	// Fields below apply to "hls".
 	MaxHeight int           `json:"max_height,omitempty"`
 	Encoder   probe.Encoder `json:"encoder"`
+	// BurnSubtitle is the subtitle stream (FFmpeg's 0:s:n) drawn into the
+	// picture, for picture-based subtitles a browser can't show; nil for none.
+	BurnSubtitle *int `json:"burn_subtitle,omitempty"`
+}
+
+// Burn returns the plan with subtitle stream n burned into the picture,
+// which always means converting.
+func (p Plan) Burn(n int, enc probe.Encoder, maxHeight int) Plan {
+	if p.Mode != "hls" {
+		p = Plan{Mode: "hls", Reasons: []string{}, MaxHeight: maxHeight, Encoder: enc}
+	}
+	p.Reasons = append(p.Reasons, "the chosen subtitles are pictures, so they're drawn into the video")
+	p.BurnSubtitle = &n
+	return p
 }
 
 // directContainers maps file extensions to the container name browsers use.
@@ -192,6 +206,8 @@ type Job struct {
 	VideoCodec   string // source codec, to decide whether the GPU can decode it
 	SourceHeight int
 	MaxHeight    int
+	// BurnSubtitle draws subtitle stream n (0:s:n) into the picture.
+	BurnSubtitle *int
 }
 
 // cudaDecodable are source codecs NVIDIA GPUs decode (NVDEC).
@@ -202,7 +218,9 @@ var cudaDecodable = map[string]bool{"h264": true, "hevc": true, "av1": true, "vp
 func Args(j Job) []string {
 	start := j.StartSegment * SegmentSeconds
 	scale := j.MaxHeight > 0 && j.SourceHeight > j.MaxHeight
-	gpuDecode := j.Encoder.Kind == probe.KindNVENC && cudaDecodable[j.VideoCodec]
+	// Subtitles are drawn on the CPU, so a burn decodes there too; the GPU
+	// still encodes.
+	gpuDecode := j.Encoder.Kind == probe.KindNVENC && cudaDecodable[j.VideoCodec] && j.BurnSubtitle == nil
 
 	a := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}
 	if start > 0 {
@@ -214,11 +232,18 @@ func Args(j Job) []string {
 			a = append(a, "-hwaccel_device", strconv.Itoa(j.Encoder.GPU))
 		}
 	}
-	a = append(a, "-i", j.Input, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn")
+	a = append(a, "-i", j.Input)
 
 	keyframes := fmt.Sprintf("expr:gte(t,n_forced*%d)", SegmentSeconds)
 	switch {
+	case j.BurnSubtitle != nil:
+		f := fmt.Sprintf("[0:v:0][0:s:%d]overlay", *j.BurnSubtitle)
+		if scale {
+			f += fmt.Sprintf(",scale=-2:%d", j.MaxHeight)
+		}
+		a = append(a, "-filter_complex", f+",format=yuv420p[v]", "-map", "[v]", "-map", "0:a:0?", "-dn")
 	case gpuDecode:
+		a = append(a, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn")
 		vf := "scale_cuda=format=yuv420p"
 		if scale {
 			vf = fmt.Sprintf("scale_cuda=w=-2:h=%d:format=yuv420p", j.MaxHeight)
@@ -229,7 +254,7 @@ func Args(j Job) []string {
 		if scale {
 			vf = fmt.Sprintf("scale=-2:%d,format=yuv420p", j.MaxHeight)
 		}
-		a = append(a, "-vf", vf)
+		a = append(a, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", vf)
 	}
 
 	switch j.Encoder.Kind {

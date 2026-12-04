@@ -1,3 +1,4 @@
+import type { SubtitleTrack } from "./subtitles";
 import type { ProfileLock } from "./profileLock";
 import type { Layout } from "./overlays";
 import { viewParams, type BrowseView } from "./browse";
@@ -1094,7 +1095,13 @@ export const api = {
   rematch: (libraryId: number) => request<Job>("POST", `/api/libraries/${libraryId}/rematch`),
   jobs: () => request<Job[]>("GET", "/api/jobs"),
   stopJob: (jobId: number) => request<null>("DELETE", `/api/jobs/${jobId}`),
-  play: (versionId: number, caps: ClientCaps) => request<PlayResponse>("POST", "/api/playback", { version_id: versionId, caps }),
+  /** burnSubtitle: a picture subtitle track ("s3") drawn into the video. */
+  play: (versionId: number, caps: ClientCaps, burnSubtitle = "") =>
+    request<PlayResponse>("POST", "/api/playback", { version_id: versionId, caps, ...(burnSubtitle ? { burn_subtitle: burnSubtitle } : {}) }),
+  /** A video's subtitle tracks, inside the file and beside it. */
+  subtitles: (versionId: number) => request<SubtitleTrack[]>("GET", `/api/versions/${versionId}/subtitles`),
+  /** Where a text subtitle track is served as WebVTT. */
+  subtitleURL: (versionId: number, trackId: string) => `/api/versions/${versionId}/subtitles/${trackId}`,
   /** Ends a streaming session; keepalive lets it finish while the page closes. */
   stopPlayback: (sessionId: string) => {
     fetch(`/api/playback/${sessionId}`, { method: "DELETE", keepalive: true }).catch(() => {});

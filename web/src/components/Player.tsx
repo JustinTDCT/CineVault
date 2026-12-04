@@ -3,6 +3,23 @@ import type Hls from "hls.js";
 import { api, type PlayResponse, type TitleCredits } from "../api";
 import { MusicVideoCredits, creditsPlacement, creditsShowing } from "./MusicVideoCredits";
 import { detectCaps } from "../caps";
+import {
+  BACKGROUND_LABEL,
+  COLOUR_LABEL,
+  DEFAULT_STYLE,
+  PREF_KEY,
+  SIZE_LABEL,
+  STYLE_KEY,
+  cueCSS,
+  offsetLabel,
+  pickInitial,
+  prefFor,
+  readStored,
+  store,
+  type SubtitlePref,
+  type SubtitleStyle,
+  type SubtitleTrack,
+} from "../subtitles";
 
 export interface PlayTarget {
   versionId: number;
@@ -40,6 +57,88 @@ export function Player({
   const frame = useRef<HTMLDivElement>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [creditsPlace, setCreditsPlace] = useState<ReturnType<typeof creditsPlacement>>();
+
+  // Subtitles: text tracks are shown by the browser from WebVTT; a picture
+  // track restarts playback converted, with the track drawn in.
+  const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
+  const [chosen, setChosen] = useState("");
+  const [burn, setBurn] = useState("");
+  const [subsOpen, setSubsOpen] = useState(false);
+  const [subStatus, setSubStatus] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [cueStyle, setCueStyle] = useState<SubtitleStyle>(() => readStored(STYLE_KEY, DEFAULT_STYLE));
+  const resumeAt = useRef<number | undefined>(target.startAt);
+  const trackEl = useRef<HTMLTrackElement>(null);
+  const originals = useRef(new WeakMap<TextTrackCue, [number, number]>());
+  const chosenTrack = tracks.find((t) => t.id === chosen);
+
+  const choose = useCallback(
+    (t: SubtitleTrack | undefined, remember = true) => {
+      if (remember) store(PREF_KEY, prefFor(t));
+      setChosen(t?.id ?? "");
+      const nextBurn = t && !t.text ? t.id : "";
+      setBurn((cur) => {
+        if (cur !== nextBurn) resumeAt.current = videoRef.current?.currentTime || resumeAt.current;
+        return nextBurn;
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let live = true;
+    setTracks([]);
+    api.subtitles(target.versionId).then(
+      (ts) => {
+        if (!live) return;
+        setTracks(ts);
+        const pref = readStored<SubtitlePref | null>(PREF_KEY, null);
+        const first = pickInitial(ts, pref);
+        if (first) choose(first, false);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [target.versionId, choose]);
+
+  // Show the chosen text track, timed by the offset.
+  const shift = useCallback((tt: TextTrack | null, by: number) => {
+    if (!tt?.cues) return;
+    for (const cue of Array.from(tt.cues)) {
+      let o = originals.current.get(cue);
+      if (!o) {
+        o = [cue.startTime, cue.endTime];
+        originals.current.set(cue, o);
+      }
+      cue.startTime = Math.max(0, o[0] + by);
+      cue.endTime = Math.max(0, o[1] + by);
+    }
+  }, []);
+  useEffect(() => {
+    const el = trackEl.current;
+    if (!el || !chosenTrack?.text) {
+      setSubStatus("");
+      return;
+    }
+    el.track.mode = "showing";
+    setSubStatus(el.readyState === 2 ? "" : "Loading subtitles…");
+    const onLoad = () => {
+      setSubStatus("");
+      shift(el.track, offsetRef.current);
+    };
+    const onError = () => setSubStatus("Couldn't load these subtitles.");
+    el.addEventListener("load", onLoad);
+    el.addEventListener("error", onError);
+    return () => {
+      el.removeEventListener("load", onLoad);
+      el.removeEventListener("error", onError);
+    };
+  }, [chosenTrack, shift]);
+  const offsetRef = useRef(0);
+  offsetRef.current = offset;
+  useEffect(() => shift(trackEl.current?.track ?? null, offset), [offset, shift]);
 
   // Keep the credits in the picture's corner as the player resizes, goes
   // full screen or learns the video's size.
@@ -104,7 +203,7 @@ export function Player({
 
     (async () => {
       try {
-        const res = await api.play(target.versionId, detectCaps());
+        const res = await api.play(target.versionId, detectCaps(), burn);
         sessionId = res.session_id;
         if (cancelled) {
           if (sessionId) api.stopPlayback(sessionId);
@@ -112,8 +211,8 @@ export function Player({
         }
         setInfo(res);
         const video = videoRef.current!;
-        if (target.startAt && target.startAt > 0) {
-          const start = target.startAt;
+        if (resumeAt.current && resumeAt.current > 0) {
+          const start = resumeAt.current;
           video.addEventListener("loadedmetadata", () => (video.currentTime = start), { once: true });
         }
         if (res.mode === "direct") {
@@ -154,7 +253,7 @@ export function Player({
       hls?.destroy();
       if (sessionId) api.stopPlayback(sessionId);
     };
-  }, [target.versionId]);
+  }, [target.versionId, burn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -166,7 +265,7 @@ export function Player({
     ? "Starting…"
     : info.mode === "direct"
       ? "Playing the original file"
-      : `Converting on ${info.device ?? "the server"} for this browser`;
+      : `Converting on ${info.device ?? "the server"} for this browser${burn ? ", with the subtitles drawn in" : ""}`;
 
   return (
     <div className="player" role="dialog" aria-modal="true" aria-label={`Playing ${target.heading}`}>
@@ -175,9 +274,15 @@ export function Player({
           <p className="player-title">{target.heading}</p>
           <p className="player-status" title={info?.reasons.join("; ")}>
             {error || status}
+            {!error && subStatus ? ` · ${subStatus}` : ""}
           </p>
         </div>
         <div className="player-actions">
+          {tracks.length ? (
+            <button className="cv-btn" onClick={() => setSubsOpen((o) => !o)} aria-expanded={subsOpen} title="Subtitles">
+              Subtitles: {chosenTrack ? chosenTrack.label : "Off"}
+            </button>
+          ) : null}
           {upNext && onEnded ? (
             <button className="cv-btn" onClick={onEnded} title={`Play ${upNext}`}>
               Next: {upNext}
@@ -188,6 +293,23 @@ export function Player({
           </button>
         </div>
       </div>
+      {subsOpen ? (
+        <SubtitlePanel
+          tracks={tracks}
+          chosen={chosenTrack}
+          onChoose={(t) => choose(t)}
+          offset={offset}
+          onOffset={setOffset}
+          cueStyle={cueStyle}
+          onStyle={(s) => {
+            setCueStyle(s);
+            store(STYLE_KEY, s);
+          }}
+          status={subStatus}
+          onClose={() => setSubsOpen(false)}
+        />
+      ) : null}
+      <style>{cueCSS(cueStyle)}</style>
       <div className="player-frame" ref={frame}>
       <video
         ref={videoRef}
@@ -203,9 +325,110 @@ export function Player({
           save(true);
           onEnded?.();
         }}
-      />
+      >
+        {chosenTrack?.text ? (
+          <track
+            key={chosenTrack.id}
+            ref={trackEl}
+            kind="subtitles"
+            src={api.subtitleURL(target.versionId, chosenTrack.id)}
+            srcLang={chosenTrack.language?.slice(0, 2) || undefined}
+            label={chosenTrack.label}
+            default
+          />
+        ) : null}
+      </video>
       {target.credits ? <MusicVideoCredits credits={target.credits} visible={showCredits} place={creditsPlace} /> : null}
       </div>
+    </div>
+  );
+}
+
+/** The Subtitles panel: the tracks, their timing and how they look. */
+function SubtitlePanel({
+  tracks,
+  chosen,
+  onChoose,
+  offset,
+  onOffset,
+  cueStyle,
+  onStyle,
+  status,
+  onClose,
+}: {
+  tracks: SubtitleTrack[];
+  chosen?: SubtitleTrack;
+  onChoose: (t: SubtitleTrack | undefined) => void;
+  offset: number;
+  onOffset: (s: number) => void;
+  cueStyle: SubtitleStyle;
+  onStyle: (s: SubtitleStyle) => void;
+  status: string;
+  onClose: () => void;
+}) {
+  const pick = <K extends keyof SubtitleStyle>(k: K, labels: Record<SubtitleStyle[K], string>) => (
+    <label className="subs-panel__field">
+      <span>{k === "size" ? "Size" : k === "colour" ? "Colour" : "Background"}</span>
+      <select className="cv-select" value={cueStyle[k]} onChange={(e) => onStyle({ ...cueStyle, [k]: e.target.value })}>
+        {(Object.keys(labels) as SubtitleStyle[K][]).map((v) => (
+          <option key={v} value={v}>
+            {labels[v]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <div className="subs-panel" role="dialog" aria-label="Subtitles">
+      <div className="subs-panel__head">
+        <strong>Subtitles</strong>
+        <button type="button" className="cv-btn cv-btn--small" onClick={onClose}>
+          Done
+        </button>
+      </div>
+      <div className="subs-panel__tracks" role="radiogroup" aria-label="Subtitle track">
+        <label className={`subs-panel__track${!chosen ? " is-on" : ""}`}>
+          <input type="radio" name="subtitle" checked={!chosen} onChange={() => onChoose(undefined)} />
+          Off
+        </label>
+        {tracks.map((t) => (
+          <label key={t.id} className={`subs-panel__track${chosen?.id === t.id ? " is-on" : ""}`}>
+            <input type="radio" name="subtitle" checked={chosen?.id === t.id} onChange={() => onChoose(t)} />
+            <span>
+              {t.label}
+              {!t.text ? <small> · drawn into the picture (converts the video)</small> : null}
+              {t.external ? <small> · from a file beside the video</small> : null}
+            </span>
+          </label>
+        ))}
+      </div>
+      {status ? <p className="cv-caption">{status}</p> : null}
+      {chosen?.text ? (
+        <>
+          <div className="subs-panel__row">
+            <span>Timing</span>
+            <button type="button" className="cv-btn cv-btn--small" onClick={() => onOffset(Math.round((offset - 0.5) * 10) / 10)} title="Show them earlier">
+              −0.5 s
+            </button>
+            <span className="subs-panel__offset">{offsetLabel(offset)}</span>
+            <button type="button" className="cv-btn cv-btn--small" onClick={() => onOffset(Math.round((offset + 0.5) * 10) / 10)} title="Show them later">
+              +0.5 s
+            </button>
+            {offset ? (
+              <button type="button" className="cv-btn cv-btn--small" onClick={() => onOffset(0)}>
+                Reset
+              </button>
+            ) : null}
+          </div>
+          <div className="subs-panel__row">
+            {pick("size", SIZE_LABEL)}
+            {pick("colour", COLOUR_LABEL)}
+            {pick("background", BACKGROUND_LABEL)}
+          </div>
+        </>
+      ) : chosen ? (
+        <p className="cv-caption">Subtitles drawn into the picture keep their own timing and look.</p>
+      ) : null}
     </div>
   );
 }

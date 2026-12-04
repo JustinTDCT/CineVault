@@ -14,6 +14,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/comic"
 	"github.com/JustinTDCT/CineVault/internal/probe"
+	"github.com/JustinTDCT/CineVault/internal/subtitles"
 	"github.com/JustinTDCT/CineVault/internal/thumb"
 	"github.com/JustinTDCT/CineVault/internal/transcode"
 )
@@ -46,11 +47,16 @@ type Playback struct {
 	Thumbs *thumb.Maker
 	// Comics reads comic pages; nil disables them.
 	Comics *comic.Reader
+	// Subtitles finds subtitle tracks and makes WebVTT; nil disables them.
+	Subtitles *subtitles.Finder
 }
 
 type playRequest struct {
 	VersionID int64                `json:"version_id"`
 	Caps      transcode.ClientCaps `json:"caps"`
+	// BurnSubtitle is a picture-based subtitle track ("s3") to draw into
+	// the video; text tracks are shown by the player instead.
+	BurnSubtitle string `json:"burn_subtitle"`
 }
 
 type playResponse struct {
@@ -99,6 +105,23 @@ func (s *Server) startPlayback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	plan := transcode.Decide(v, req.Caps, pb.Encoder, pb.MaxHeight)
+	if req.BurnSubtitle != "" {
+		if pb.Subtitles == nil {
+			writeError(w, http.StatusServiceUnavailable, "subtitles aren't set up on this server")
+			return
+		}
+		ts, err := pb.Subtitles.List(r.Context(), v.Path)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "couldn't read this file's subtitles")
+			return
+		}
+		t, found := subtitles.Find(ts, req.BurnSubtitle)
+		if !found || t.Stream() < 0 {
+			writeError(w, http.StatusBadRequest, "burn_subtitle must be one of this file's own subtitle tracks")
+			return
+		}
+		plan = plan.Burn(t.Stream(), pb.Encoder, pb.MaxHeight)
+	}
 	if plan.Mode == "direct" {
 		writeJSON(w, http.StatusOK, playResponse{Mode: "direct", URL: "/api/versions/" + strconv.FormatInt(v.ID, 10) + "/file", Reasons: []string{}})
 		return

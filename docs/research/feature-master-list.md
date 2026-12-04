@@ -8,7 +8,7 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features + 20 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (4 Dec 2026):** 21 done · 2 built, not yet tested on the server · 34 partial · 120 not started · 7 not planned. The 12 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (4 Dec 2026):** 21 done · 6 built, not yet tested on the server · 34 partial · 116 not started · 7 not planned. The 12 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -99,13 +99,13 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
-| SUB-01 | Embedded and external subtitles with styling | Yes | Yes | Yes | — |  | **Not started** | — | Embedded and external (.srt, .ass) subtitles, chosen in the player, burned in when converting. Next on the plan. |
+| SUB-01 | Embedded and external subtitles with styling | Yes | Yes | Yes | — |  | **Untested** | Subtitles in the player (4 Dec): tracks inside the file and in files beside it (.srt, .ass, .ssa, .vtt, named after the video or in a Subs folder), text ones shown as WebVTT for direct play and converted streams, picture ones (PGS, DVD) burned into a converted stream from where you were. The browser remembers the language. | Test on .60 with real films (PGS on the GPU path); .sup and .idx/.sub files beside a video; ASS styling. |
 | SUB-02 | Download subtitles from online sources | Yes | Paid | Plugin | — |  | **Not started** | — | Download subtitles (OpenSubtitles). |
 | SUB-03 | Automatic subtitle sync **Gap** | Requested | — | — | 687 (Plex) |  | **Not started** | — | Sync subtitles to the audio automatically. |
-| SUB-04 | Subtitle timing offset | Yes | Yes | Partial | 179 (Jellyfin) | Missing on Android TV. | **Not started** | — | A timing offset in the player. |
+| SUB-04 | Subtitle timing offset | Yes | Yes | Partial | 179 (Jellyfin) | Missing on Android TV. | **Untested** | Timing in the Subtitles panel, half a second at a time (4 Dec). | Remember it per file. |
 | SUB-05 | Per-series subtitle and audio preferences | Yes | — | — | 701 (Plex) | Implemented in Plex. | **Not started** | — | Remember subtitle and audio choices per show (needs accounts). |
-| SUB-06 | Better subtitle appearance options **Gap** | — | — | Requested | 188 (Jellyfin) |  | **Not started** | — | Size, colour and background settings. |
-| SUB-07 | Readable names for audio and subtitle tracks **Gap** | Requested | — | — | 421 (Plex) |  | **Not started** | — | Readable track names ("English · SDH", "Commentary"). |
+| SUB-06 | Better subtitle appearance options **Gap** | — | — | Requested | 188 (Jellyfin) |  | **Untested** | Size, colour (white, yellow) and background (outline, see-through box, black box), remembered by the browser (4 Dec). | Per person, on the server, once SUB-05 stores choices. |
+| SUB-07 | Readable names for audio and subtitle tracks **Gap** | Requested | — | — | 421 (Plex) |  | **Untested** | Tracks named from their language, flags and title: "English · SDH", "French · Forced", "English · Commentary with …" (4 Dec). | The same for audio tracks, when audio can be chosen. |
 | SUB-08 | Profanity filter **Gap** | — | — | Requested | — | Open request on Jellyfin's board. | **Not started** | — | Mute words using the subtitles. |
 
 ## Music

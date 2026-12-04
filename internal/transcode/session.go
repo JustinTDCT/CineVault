@@ -373,6 +373,7 @@ func (m *Manager) spawn(s *session, start int) (*proc, error) {
 	args := Args(Job{
 		Input: s.src.Path, OutDir: s.dir, StartSegment: start, Encoder: s.plan.Encoder,
 		VideoCodec: s.src.VideoCodec, SourceHeight: s.src.Height, MaxHeight: s.plan.MaxHeight,
+		BurnSubtitle: s.plan.BurnSubtitle,
 	})
 	p := &proc{start: start, done: make(chan struct{})}
 	p.cmd = exec.Command(m.FFmpeg, args...)

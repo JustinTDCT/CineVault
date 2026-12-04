@@ -294,6 +294,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/playback/{session}/{file}", s.playbackFile)
 	mux.HandleFunc("DELETE /api/playback/{session}", s.stopPlayback)
 	mux.HandleFunc("GET /api/versions/{id}/file", s.versionFile)
+	s.subtitleRoutes(mux)
 	mux.HandleFunc("GET /api/versions/{id}/thumb", s.versionThumb)
 	mux.HandleFunc("GET /api/versions/{id}/cover", s.versionCover)
 	mux.HandleFunc("GET /api/versions/{id}/pages/{n}", s.versionPage)

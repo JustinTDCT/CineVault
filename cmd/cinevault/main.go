@@ -43,6 +43,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/probe"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
+	"github.com/JustinTDCT/CineVault/internal/subtitles"
 	"github.com/JustinTDCT/CineVault/internal/thumb"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
 	"github.com/JustinTDCT/CineVault/internal/transcode"
@@ -554,6 +555,8 @@ func run(log *slog.Logger) error {
 			Encoder: enc, EncoderOK: encOK, Note: note, MaxHeight: 1080,
 			Thumbs: thumb.New(cfg.FFmpegPath, filepath.Join(cfg.CacheDir, "thumbs")),
 			Comics: comics,
+			Subtitles: &subtitles.Finder{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath,
+				Dir: filepath.Join(cfg.CacheDir, "subtitles")},
 		},
 		Cache:         cache,
 		TitleCacheKey: database.TitleCacheKey,

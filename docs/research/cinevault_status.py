@@ -88,13 +88,13 @@ STATUS = {
     "PLY-23": ("N", "", "Watch together, synced (needs accounts first)."),
     "PLY-24": ("N", "An Even out loudness switch in Settings → Analysis, per server and per library, not built yet.", "ReplayGain or loudness levelling for music."),
     # Subtitles & tracks
-    "SUB-01": ("N", "", "Embedded and external (.srt, .ass) subtitles, chosen in the player, burned in when converting. Next on the plan."),
+    "SUB-01": ("T", "Subtitles in the player (4 Dec): tracks inside the file and in files beside it (.srt, .ass, .ssa, .vtt, named after the video or in a Subs folder), text ones shown as WebVTT for direct play and converted streams, picture ones (PGS, DVD) burned into a converted stream from where you were. The browser remembers the language.", "Test on .60 with real films (PGS on the GPU path); .sup and .idx/.sub files beside a video; ASS styling."),
     "SUB-02": ("N", "", "Download subtitles (OpenSubtitles)."),
     "SUB-03": ("N", "", "Sync subtitles to the audio automatically."),
-    "SUB-04": ("N", "", "A timing offset in the player."),
+    "SUB-04": ("T", "Timing in the Subtitles panel, half a second at a time (4 Dec).", "Remember it per file."),
     "SUB-05": ("N", "", "Remember subtitle and audio choices per show (needs accounts)."),
-    "SUB-06": ("N", "", "Size, colour and background settings."),
-    "SUB-07": ("N", "", "Readable track names (\"English · SDH\", \"Commentary\")."),
+    "SUB-06": ("T", "Size, colour (white, yellow) and background (outline, see-through box, black box), remembered by the browser (4 Dec).", "Per person, on the server, once SUB-05 stores choices."),
+    "SUB-07": ("T", "Tracks named from their language, flags and title: \"English · SDH\", \"French · Forced\", \"English · Commentary with …\" (4 Dec).", "The same for audio tracks, when audio can be chosen."),
     "SUB-08": ("N", "", "Mute words using the subtitles."),
     # Music
     "MUS-01": ("N", "", "Instant mix and artist radio from genres and MusicBrainz tags."),

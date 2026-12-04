@@ -138,3 +138,20 @@ func TestArgsCPU(t *testing.T) {
 		t.Errorf("args = %v", a)
 	}
 }
+
+func TestArgsBurnSubtitle(t *testing.T) {
+	n := 2
+	a := Args(Job{Input: "x", OutDir: "o", Encoder: a2, VideoCodec: "hevc", SourceHeight: 2160, MaxHeight: 1080, BurnSubtitle: &n})
+	if slices.Contains(a, "-hwaccel") || slices.Contains(a, "-sn") || slices.Contains(a, "-vf") ||
+		!has(a, "-filter_complex", "[0:v:0][0:s:2]overlay,scale=-2:1080,format=yuv420p[v]", "-map", "[v]", "-map", "0:a:0?") ||
+		!has(a, "-c:v", "h264_nvenc", "-gpu", "0") {
+		t.Errorf("args = %v", a)
+	}
+	p := Decide(catalog.Version{Container: "mp4", VideoCodec: "h264", AudioCodec: "aac"}, ClientCaps{Containers: []string{"mp4"}, Video: []string{"h264"}, Audio: []string{"aac"}}, a2, 0)
+	if p.Mode != "direct" {
+		t.Fatal(p)
+	}
+	if b := p.Burn(1, a2, 1080); b.Mode != "hls" || *b.BurnSubtitle != 1 || b.MaxHeight != 1080 || len(b.Reasons) != 1 {
+		t.Errorf("burn plan %+v", b)
+	}
+}
