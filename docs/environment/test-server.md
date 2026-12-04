@@ -12,7 +12,7 @@ Set up 26 Nov 2026. A headless Ubuntu VM on Hyper-V, with an NVIDIA A2 passed th
 | OS | Ubuntu 26.04 LTS Server ("resolute"), headless |
 | GPU | NVIDIA A2, 16 GB (GA107GL, PCI ID `10DE:25B6`), passed through with Discrete Device Assignment |
 | GPU address in guest | `3244:00:00.0` (a Hyper-V synthetic PCI domain, which is normal) |
-| Driver | `nvidia-driver-580-server-open`, 580.178.04, CUDA 13.0 |
+| Driver | `nvidia-driver-580-server-open`, 580.196.07 (4 Dec 2026), CUDA 13.0; kept out of automatic updates |
 | Video libraries | `libnvidia-encode-580-server`, `libnvidia-decode-580-server` |
 | FFmpeg | 8.0.1 (Ubuntu package), with `h264_nvenc`, `hevc_nvenc` and CUDA hardware decoding |
 | Persistence mode | Enabled, survives reboots |
@@ -103,6 +103,14 @@ sudo systemctl daemon-reload
 sudo systemctl restart nvidia-persistenced
 nvidia-smi --query-gpu=persistence_mode --format=csv   # expect: Enabled
 ```
+
+**Keep the driver out of automatic updates.** On 4 Dec 2026 unattended-upgrades moved the driver libraries from 580.178 to 580.196 while the old kernel module was still loaded. `nvidia-smi` then said "Driver/library version mismatch", the GPU encoders stopped working, and CineVault fell back to converting on the CPU (the log's `encoders=libx264 listed_but_not_working=h264_nvenc,…`) until a reboot. So NVIDIA packages are left out of automatic updates; everything else still updates itself:
+
+```bash
+echo 'Unattended-Upgrade::Package-Blacklist { "nvidia-"; "libnvidia-"; };' | sudo tee /etc/apt/apt.conf.d/51cinevault-no-nvidia
+```
+
+To update the driver when it suits you: `sudo apt update && sudo apt upgrade`, then `sudo reboot`, then check `nvidia-smi` and that CineVault's start-up log has `gpu index=0 name="NVIDIA A2"` and `encoders=h264_nvenc@gpu0,…`.
 
 **FFmpeg:**
 
