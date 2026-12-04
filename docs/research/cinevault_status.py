@@ -6,6 +6,11 @@ write it into feature-master-list.md, .csv and .html.
 Each entry: (status, what CineVault has, what's left to call it done).
 Status: D done · T built, not yet tested on the server · P partial ·
 N not started · X not planned.
+
+A row that is Done with nothing in "to finish" moves out of its section's
+table into the Completed table at the bottom of the .md (and the Completed
+group of the .html), so the tables above list only work still to do. Give
+it something to finish again and it moves back.
 """
 
 import csv
@@ -29,7 +34,7 @@ STATUS = {
     "LIB-07": ("D", "Audiobooks with chapters, resume and speed; Open Library, Google Books, Audible.", "Series pages (books in order)."),
     "LIB-08": ("N", "", "Podcast feeds: subscribe by RSS, download new episodes."),
     "LIB-09": ("N", "", "Internet radio stations by stream URL."),
-    "LIB-10": ("N", "", "Comes with the photo library (LIB-03): convert HEIC for browsers."),
+    "LIB-10": ("T", "Pictures libraries (4 Dec) show HEIC/HEIF, TIFF and BMP in the browser: ffmpeg makes a full-size copy, turned upright, kept in the cache folder.", "Test on .60 with real phone photos."),
     "LIB-11": ("D", "Editions and versions per movie, from the Edition List (version 5, 2 Dec); the cache knows cuts. The title page shows a non-plain edition as a chip, Play Extended and the chosen edition's running time, and each edition fact's status from the cache (settled, confirmed, one source) in the Cache panel (1 Dec). Files filed by hand (3 Dec, untested on the server): Edit → Files sets each file's edition and the title it belongs to (another title, or one of its own), kept through scans; a \"Same film?\" offer merges two titles matched to the same film; every change can be undone.", "Pick the version per device (transcoding-devices spec). Merge and split for TV episodes and albums; a library-wide list of titles to merge."),
     "LIB-12": ("D", "Missing and upcoming episodes listed with each show.", "A switch to hide missing episodes."),
     "LIB-13": ("N", "", "Local extras folders (Trailers, Behind The Scenes, Deleted Scenes) and online trailers."),
@@ -49,7 +54,7 @@ STATUS = {
     "MET-12": ("P", "A one-season show lists its episodes without a season picker.", "Check it reads as flat everywhere (home rows, Continue)."),
     "MET-13": ("D", "Shows only exist when a scan finds their files.", ""),
     "MET-14": ("N", "", "Ignore files and folders (.cvignore or .plexignore, plus patterns per library)."),
-    "MET-15": ("N", "", "Browse a library by its folders."),
+    "MET-15": ("P", "Pictures libraries group by Folder (4 Dec).", "Browse other kinds of library by their folders."),
     "MET-16": ("P", "Picard's MusicBrainz IDs, original-year tags, disc folders, album joining. Songs and music videos identified by their sound with fpcalc and AcoustID, tagged or not (30 Nov; on .60, 1,043 of 1,054 files matched).", "Artist and album-artist handling; using a song's recording to fix an album's match."),
     "MET-17": ("N", "", "Move and rename new downloads into the library (or leave this to Sonarr and Radarr)."),
     "MET-18": ("N", "", "A search box across all libraries."),
@@ -123,7 +128,7 @@ STATUS = {
     "HOM-06": ("N", "", "A watchlist (needs accounts)."),
     "HOM-07": ("N", "Where playback stopped is saved.", "A watch history page."),
     "HOM-08": ("N", "", "Your own star ratings."),
-    "HOM-09": ("D", "Poster overlays: TMDb rating, IMDb, Rotten Tomatoes and more for subscribers, and age ratings.", ""),
+    "HOM-09": ("D", "Poster overlays: TMDb rating, IMDb, Rotten Tomatoes and more for subscribers, age ratings, quality, audio, edition (the usual cut is never shown, so \"Hide Theatrical\" is built in), year, running time, New. A designer per library with eight spots; spots sit in a grid so pills can't overlap, share the width fairly and never split words (4 Dec).", "A source-type overlay (Blu-ray, WEB, remux), from the earlier notes. Per-user layouts are USR-15."),
     "HOM-10": ("N", "", "Hide a title just for you."),
     "HOM-11": ("N", "", "Mark as watched or unwatched, and favourites."),
     # Social & discovery
@@ -221,23 +226,23 @@ NEW_ROWS = [
 ]
 
 STATUS.update({
-    "LIB-15": ("N", "", "A library type with ThePornDB matching. Needs accounts and permissions first; never shared with or looked up on the CineVault Cache."),
-    "LIB-16": ("N", "", "A clip library type with no lookups, after accounts. Never sent to the cache."),
-    "MET-23": ("P", "Songs and music videos are identified by their sound (Chromaprint and AcoustID, migration 0030). Gather pHash (4 Dec, untested on the server): nine frames of every video hashed in the background after ingestion, with an optional Deep scan (a frame a second through the whole file); automatic per server and per library, and Run now.", "A Duplicates page from the hashes (same video at another quality; trimmed copies from the deep scan; different cuts flagged, not merged); duplicate songs by recording; pHash for pictures."),
-    "MET-24": ("P", "IMDb ID kept; TMDb sends show status but it isn't stored.", "Store studio, country, status, trailer and OMDb ID; tags you add yourself (MET-06)."),
+    "LIB-15": ("T", "Adult movies, a library kind (4 Dec): matched on TMDb with its adult titles (Fix match too); always 18+, hidden from everyone but admins until given access, never shown to a child; never looked up on or shared with the CineVault Cache.", "ThePornDB matching, keeping TPDB, TMDb and OMDb IDs, for films TMDb doesn't have."),
+    "LIB-16": ("T", "Adult clips, a library kind (4 Dec): named from the files, never looked up online or sent to the cache, a still from the video as the card; always 18+, hidden until given access, never shown to a child. Collections work for grouping.", "Genres and tags set by hand (tags aren't built yet, MET-06)."),
+    "MET-23": ("P", "Songs and music videos are identified by their sound (Chromaprint and AcoustID, migration 0030). Gather pHash (4 Dec, untested on the server): nine frames of every video hashed in the background after ingestion, with an optional Deep scan (a frame a second through the whole file); automatic per server and per library, and Run now. Pictures get one hash each.", "A Duplicates page from the hashes (same video at another quality; trimmed copies from the deep scan; different cuts flagged, not merged; duplicate pictures); duplicate songs by recording."),
+    "MET-24": ("P", "IMDb ID kept. Subscribers get studios, countries, languages, network and show status from the cache.", "Store studio, country and status for free servers too (TMDb sends them); trailer URL and OMDb ID; tags you add yourself (MET-06)."),
     "MET-25": ("P", "Film awards from the cache for subscribers.", "Song, album and book awards (Wikidata is a free source)."),
     "MET-26": ("N", "", "Key notes per issue from Comic Vine's character and story-arc data."),
     "MET-27": ("N", "", "Write a Kodi .nfo beside each title, per library."),
-    "MET-28": ("P", "\"Prefer what the files say\" per library.", "A switch that stops lookups altogether."),
+    "MET-28": ("P", "\"Prefer what the files say\" per library. Personal videos, Adult clips and Pictures libraries are never looked up (4 Dec).", "A switch that stops lookups for any other library."),
     "MET-29": ("P", "Fixed: 80% for a close match held for review.", "Settings for the automatic and manual minimums and how many candidates Fix Match lists."),
     "MET-30": ("P", "The Edition List has book editions (Anniversary, Illustrated, Deluxe).", "Printings (1st, 2nd) as versions, not editions (decision 0003)."),
     "PLY-25": ("N", "", "Short preview clips, per library."),
     "MUS-11": ("P", "Albums by artist; Various Artists releases skipped when choosing a music video's album.", "Artist pages and artist art (Fanart.tv, MusicBrainz links)."),
     "USR-12": ("P", "Passwords of 12 characters or more; PINs of 4 to 8 digits; wrong PINs and sign-ins lock for a while.", "Rules set in Settings (length, complexity), per the earlier notes."),
     "USR-13": ("P", "The owner's account is made with a one-time setup code from the server's log.", "Register the server with the owner's account; subscriptions later go through it."),
-    "USR-14": ("N", "", "Comes with accounts (USR-01)."),
+    "USR-14": ("P", "Each person has a coloured tile with their initial.", "Built-in avatars to pick from, or your own upload."),
     "USR-15": ("P", "Overlay layouts per library.", "A per-user layout that overrides the library's."),
-    "HOM-12": ("N", "", "Comes with accounts (USR-01)."),
+    "HOM-12": ("N", "", "Each person orders the side menu's libraries (accounts are built, so this can be done)."),
     "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, whether unrated titles show (hidden by default), downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
     "ADM-15": ("N", "", "HTTPS on/off with an uploaded certificate and key."),
     "MET-31": ("P", "Each file's fingerprint (its size plus a hash of its first and last 64 KiB) is stored; files of a deleted library kept for later get their details back by it, in any folder and under any name.", "Within a library: when a scan finds a new file whose fingerprint matches a missing one, move that file to its new path instead of adding it, keeping progress, edits, edition and analysis results. Matters now that a library can have several folders (30 Nov)."),
@@ -275,6 +280,38 @@ CODE = {"Yes": "Y", "Paid": "$", "Partial": "P", "Plugin": "U", "In progress": "
 
 HERE = Path(__file__).parent
 
+SECTIONS = {"LIB": "Library & media types", "MET": "Metadata & organization", "PLY": "Playback & streaming",
+            "SUB": "Subtitles & tracks", "MUS": "Music", "USR": "Accounts & security", "HOM": "Home screen & personal tracking",
+            "SOC": "Social & discovery", "REM": "Remote access & sharing", "OFF": "Offline & downloads", "LTV": "Live TV & DVR",
+            "APP": "Apps & devices", "ADM": "Server & admin", "INT": "Integrations"}
+COMPLETED_HEAD = "## Completed"
+COMPLETED_NOTE = ("Done, with nothing left to finish. A row moves here from its section's table when `cinevault_status.py` "
+                  "marks it Done with nothing in To finish, and moves back if something is added. Earlier notes stay with "
+                  "the row as a record.")
+ROW = re.compile(r"\| ([A-Z]{3}-\d\d) \|")
+
+
+def completed():
+    """IDs done with nothing left to finish, in the list's order."""
+    order = list(SECTIONS)
+    done = [k for k, (st, _, todo) in STATUS.items() if st == "D" and not todo]
+    return sorted(done, key=lambda k: (order.index(k[:3]), k))
+
+
+def put_back(lines, row):
+    """Insert a row into its section's table, in ID order."""
+    id_ = ROW.match(row).group(1)
+    same = [i for i, l in enumerate(lines) if (m := ROW.match(l)) and m.group(1)[:3] == id_[:3]]
+    later = [i for i in same if ROW.match(lines[i]).group(1) > id_]
+    if later:
+        lines.insert(later[0], row)
+    elif same:
+        lines.insert(same[-1] + 1, row)
+    else:  # every row of the section had moved out: start under its header
+        h = lines.index(f"## {SECTIONS[id_[:3]]}")
+        sep = next(i for i in range(h, len(lines)) if lines[i].startswith("|---"))
+        lines.insert(sep + 1, row)
+
 
 def summary():
     counts = {k: 0 for k in LABEL}
@@ -301,6 +338,15 @@ def todo_text(id_):
 def update_md():
     p = HERE / "feature-master-list.md"
     lines = p.read_text().splitlines()
+    # Rows in the Completed table go back to their sections first; the
+    # table is rebuilt from STATUS at the end.
+    if COMPLETED_HEAD in lines:
+        a = lines.index(COMPLETED_HEAD)
+        b = next(i for i in range(a + 1, len(lines)) if lines[i].startswith("## "))
+        moved = [l for l in lines[a:b] if ROW.match(l)]
+        del lines[a:b]
+        for row in moved:
+            put_back(lines, row)
     have = {m.group(1) for l in lines if (m := re.match(r"\| ([A-Z]{3}-\d\d) \|", l))}
     # New rows go after the last row of their section's table.
     for r in NEW_ROWS:
@@ -324,6 +370,14 @@ def update_md():
             cells += [f"**{LABEL[st]}**", cell(has) or "—", cell(todo_text(m.group(1))) or "—"]
             line = "| " + " | ".join(cells) + " |"
         out.append(line)
+    done = completed()
+    head = next(i for i, l in enumerate(out) if l.startswith("| ID |"))
+    table_head = out[head:head + 2]
+    rows_done = {ROW.match(l).group(1): l for l in out if ROW.match(l) and ROW.match(l).group(1) in done}
+    out = [l for l in out if not (ROW.match(l) and ROW.match(l).group(1) in done)]
+    if done:
+        at = out.index("## Lessons, not features")
+        out[at:at] = [COMPLETED_HEAD, "", COMPLETED_NOTE, "", *table_head, *(rows_done[k] for k in done), ""]
     s = "\n".join(out) + "\n"
     new = {r[0] for r in NEW_ROWS}
     rows = [[c.strip() for c in re.split(r"(?<!\\)\|", l.strip()[1:-1])] for l in out if re.match(r"\| [A-Z]{3}-\d\d \|", l)]
@@ -341,7 +395,7 @@ def update_md():
     c = summary()
     block = (
         f"**CineVault ({UPDATED}):** {c['D']} done · {c['T']} built, not yet tested on the server · {c['P']} partial · "
-        f"{c['N']} not started · {c['X']} not planned. The last three columns track CineVault: what it has and what's left. "
+        f"{c['N']} not started · {c['X']} not planned. The {len(completed())} done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "
         "\"Earlier notes\" in To finish is what the previous version's notes asked for; \"asked for less\" means CineVault already goes further. "
         "To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.\n\n"
         "**CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned."
@@ -388,9 +442,9 @@ def update_html():
         s = "\n".join(lines)
     cv = {k: list(v) + [EARLIER.get(k, "")] for k, v in STATUS.items()}
     data = "const CV=" + json.dumps(cv, ensure_ascii=False) + ";"
-    labels = "const CVL=" + json.dumps(LABEL) + ";"
+    labels = "const CVL=" + json.dumps(LABEL) + ";\nconst CVDONE=" + json.dumps(completed()) + ";"
     if "const CV=" in s:
-        s = re.sub(r"const CV=.*?;\nconst CVL=.*?;", lambda _: data + "\n" + labels, s, flags=re.S)
+        s = re.sub(r"const CV=.*?;\nconst CVL=.*?;(?:\nconst CVDONE=\[[^\]]*\];)?", lambda _: data + "\n" + labels, s, flags=re.S)
     else:
         s = s.replace("const HAS=", data + "\n" + labels + "\nconst HAS=", 1)
         s = s.replace("<th>Top vote count</th></tr>", "<th>Top vote count</th><th>CineVault</th></tr>", 1)
@@ -409,6 +463,13 @@ function cvHTML(r){const c=CV[r.id];if(!c)return'<td class="cv">—</td>';const[
             ".cv-N{background:#555;color:#fff}.cv-X{background:transparent;border:1px solid #888}\n</style>",
             1,
         )
+    # Done rows with nothing to finish are grouped as Completed, after the
+    # categories.
+    old_group = """let h="";Object.keys(CATS).forEach(k=>{const g=list.filter(r=>r.c===k);"""
+    if old_group in s:
+        s = s.replace(old_group, """let h="";Object.keys(CATS).forEach(k=>{const g=list.filter(r=>r.c===k&&!CVDONE.includes(r.id));""", 1)
+        s = s.replace("""+g.map(rowHTML).join("")});\n  $("rows").innerHTML=h;""",
+                      """+g.map(rowHTML).join("")});\n  const d=list.filter(r=>CVDONE.includes(r.id));if(d.length)h+=`<tr class="cat"><td colspan="7">Completed<small>${d.length}</small></td></tr>`+d.map(rowHTML).join("");\n  $("rows").innerHTML=h;""", 1)
     # Pages written before rows were added on 30 Nov only skipped 29 Nov's.
     s = s.replace("&&!/^Added 29 Nov/.test(", "&&!/^Added \\d/.test(", 1)
     p.write_text(s)
