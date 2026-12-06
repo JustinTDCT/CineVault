@@ -19,7 +19,7 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "4 Dec 2026"
+UPDATED = "6 Dec 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
@@ -77,7 +77,7 @@ STATUS = {
     "PLY-12": ("N", "", "Start the next episode's stream before this one ends."),
     "PLY-13": ("D", "Files label Atmos, DTS:X, DTS-HD MA and TrueHD correctly.", ""),
     "PLY-14": ("N", "", "A stats overlay in the player: direct or converted, bitrate, codecs, buffer."),
-    "PLY-15": ("P", "Speed control for audiobooks.", "Speed control in the video player."),
+    "PLY-15": ("P", "Speed control for audiobooks; for video, Chrome's own ⋮ → Playback speed.", "Speed in CineVault's video player for every browser, remembered between films (the owner's task 3)."),
     "PLY-16": ("N", "A Find intros, recaps and credits switch (and Find commercials) in Settings → Analysis, per server and per library, not built yet.", "Detect intros and credits (audio fingerprints or chapters) and offer Skip."),
     "PLY-17": ("N", "Seek-bar previews and Chapter pictures switches in Settings → Analysis, per server and per library, not built yet.", "Seek-bar preview images (trickplay)."),
     "PLY-18": ("N", "", "Trailers and pre-roll before a movie."),
@@ -88,13 +88,13 @@ STATUS = {
     "PLY-23": ("N", "", "Watch together, synced (needs accounts first)."),
     "PLY-24": ("N", "An Even out loudness switch in Settings → Analysis, per server and per library, not built yet.", "ReplayGain or loudness levelling for music."),
     # Subtitles & tracks
-    "SUB-01": ("T", "Subtitles in the player (4 Dec): tracks inside the file and in files beside it (.srt, .ass, .ssa, .vtt, named after the video or in a Subs folder), text ones shown as WebVTT for direct play and converted streams, picture ones (PGS, DVD) burned into a converted stream from where you were. The browser remembers the language.", "Test on .60 with real films (PGS on the GPU path); .sup and .idx/.sub files beside a video; ASS styling."),
+    "SUB-01": ("D", "Subtitles in the player (4 Dec): tracks inside the file and in files beside it (.srt, .ass, .ssa, .vtt, named after the video or in a Subs folder), text ones shown as WebVTT for direct play and converted streams, picture ones (PGS, DVD) burned into a converted stream from where you were. The browser remembers the language. Text tracks are also listed under the video's ⋮ → Captions. Tried on .60 (6 Dec).", "Try a Blu-ray PGS track on .60 (drawn in, GPU encode); .sup and .idx/.sub files beside a video; ASS styling."),
     "SUB-02": ("T", "Subtitle downloads for CineVault Cache subscribers (6 Dec): OpenSubtitles through the cache, Settings → Subtitles, languages per library, a background job for missing languages with retries, Find subtitles… in the player with scores and reasons, Remove.", "Test on .60 with a real OpenSubtitles account; a title-page Find subtitles…; upgrading a weak match when an exact one turns up."),
     "SUB-03": ("T", "Downloaded subtitles are synced to the audio in the background (6 Dec): speech found with FFmpeg, offsets up to 90 s and 23.976/24/25 fps mix-ups tried, left alone unless clearly better.", "Test on .60 with real films; a Sync button for subtitles beside the video that weren't downloaded."),
-    "SUB-04": ("T", "Timing in the Subtitles panel, half a second at a time (4 Dec).", "Remember it per file."),
+    "SUB-04": ("D", "Timing in the Subtitles panel, half a second at a time (4 Dec).", "Remember it per file."),
     "SUB-05": ("N", "", "Remember subtitle and audio choices per show (needs accounts)."),
-    "SUB-06": ("T", "Size, colour (white, yellow) and background (outline, see-through box, black box), remembered by the browser (4 Dec).", "Per person, on the server, once SUB-05 stores choices."),
-    "SUB-07": ("T", "Tracks named from their language, flags and title: \"English · SDH\", \"French · Forced\", \"English · Commentary with …\" (4 Dec).", "The same for audio tracks, when audio can be chosen."),
+    "SUB-06": ("D", "Size, colour (white, yellow) and background (outline, see-through box, black box), remembered by the browser (4 Dec).", "Per person, on the server, once SUB-05 stores choices."),
+    "SUB-07": ("D", "Tracks named from their language, flags and title: \"English · SDH\", \"French · Forced\", \"English · Commentary with …\" (4 Dec).", "The same for audio tracks, when audio can be chosen."),
     "SUB-08": ("N", "", "Mute words using the subtitles."),
     # Music
     "MUS-01": ("N", "", "Instant mix and artist radio from genres and MusicBrainz tags."),

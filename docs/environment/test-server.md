@@ -185,6 +185,8 @@ Albums (MusicBrainz) and books and audiobooks (Open Library) need no key.
 
 **CineVault Cache** URL and subscription token are in `~/.config/cinevault/cache.env` (mode 600) as `CINEVAULT_CACHE_URL=…` and `CINEVAULT_CACHE_TOKEN=…`. `make run` loads it if the file exists. Since 27 Nov 2026 the token can be saved in Settings → CineVault Cache instead; the variable, when set, wins. Without a token the server still shares its titles with the cache (Settings, "Help build the CineVault Cache").
 
+**Downloaded subtitles** (from 6 Dec 2026): the media share is mounted read-only, so subtitles downloaded through Settings → Subtitles can't go beside the videos and are kept in `~/.local/share/cinevault/subtitles/v<file id>/` (`CINEVAULT_DATA_DIR` changes the folder). Back this folder up with the database: each file cost a download.
+
 **Backups:** Hyper-V checkpoints don't work while the GPU is assigned. Use an offline copy of the VM's disk instead: stop the VM, copy its `.vhdx`, then start it again.
 
 ## To do
