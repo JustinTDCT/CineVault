@@ -100,6 +100,28 @@ func fakeCache(t *testing.T) (*Client, *[]*http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		json.NewEncoder(w).Encode(ContributeResponse{Accepted: len(req.Items)})
 	})
+	mux.HandleFunc("POST /v1/subtitles/search", authed(func(w http.ResponseWriter, r *http.Request) {
+		var req SubtitleSearch
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Validate() != nil {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		w.Write(golden("subtitle_results.json"))
+	}))
+	mux.HandleFunc("POST /v1/subtitles/download", authed(func(w http.ResponseWriter, r *http.Request) {
+		var req SubtitleDownload
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Validate() != nil {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		if req.ID != "os-8451200" {
+			w.Header().Set("Retry-After", "3600")
+			w.WriteHeader(http.StatusTooManyRequests)
+			w.Write([]byte(`{"error":{"code":"quota_exceeded","message":"subtitle downloads are used up for today"}}`))
+			return
+		}
+		w.Write(golden("subtitle_file.json"))
+	}))
 	mux.HandleFunc("GET /v1/subscription", authed(func(w http.ResponseWriter, r *http.Request) {
 		w.Write(golden("subscription.json"))
 	}))
@@ -237,5 +259,26 @@ func TestContributeIsAnonymousAndBatched(t *testing.T) {
 	}
 	if _, err := c.Contribute(context.Background(), "short", items[:1]); err == nil {
 		t.Error("a short install ID should be refused before sending")
+	}
+}
+
+func TestSubtitles(t *testing.T) {
+	c, _ := fakeCache(t)
+	ctx := context.Background()
+	res, err := c.SearchSubtitles(ctx, SubtitleSearch{Key: Key{Kind: KindTV, TMDbID: 1399}, Season: 3, Episode: 9, Languages: []string{"eng"}})
+	if err != nil || len(res.Results) != 2 || !res.Results[0].HashMatch || !res.Results[0].Stored {
+		t.Fatalf("search %+v %v", res, err)
+	}
+	f, err := c.DownloadSubtitle(ctx, "os-8451200")
+	if err != nil || f.Format != SubtitleSRT || f.Language != "eng" {
+		t.Fatalf("download %+v %v", f, err)
+	}
+	_, err = c.DownloadSubtitle(ctx, "os-1")
+	var e *Error
+	if !IsQuota(err) || !errors.As(err, &e) || e.RetryAfter != time.Hour {
+		t.Errorf("quota: %v", err)
+	}
+	if _, err := c.DownloadSubtitle(ctx, "../etc"); err == nil {
+		t.Error("bad id sent")
 	}
 }

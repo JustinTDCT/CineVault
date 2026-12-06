@@ -217,6 +217,34 @@ func (c *Client) Contribute(ctx context.Context, install string, items []Contrib
 	return total, nil
 }
 
+// SearchSubtitles looks for subtitles for one file (Subtitle downloads
+// spec §8). It needs a subscription.
+func (c *Client) SearchSubtitles(ctx context.Context, q SubtitleSearch) (SubtitleResults, error) {
+	if err := q.Validate(); err != nil {
+		return SubtitleResults{}, err
+	}
+	var out SubtitleResults
+	return out, c.call(ctx, http.MethodPost, "/subtitles/search", q, &out)
+}
+
+// DownloadSubtitle fetches one search result's file. IsQuota reports a
+// used-up allowance; the error's RetryAfter says until when.
+func (c *Client) DownloadSubtitle(ctx context.Context, id string) (SubtitleFile, error) {
+	req := SubtitleDownload{ID: id}
+	if err := req.Validate(); err != nil {
+		return SubtitleFile{}, err
+	}
+	var out SubtitleFile
+	return out, c.call(ctx, http.MethodPost, "/subtitles/download", req, &out)
+}
+
+// IsQuota reports whether err means the cache's subtitle download allowance
+// is used up for now.
+func IsQuota(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Code == CodeQuotaExceeded
+}
+
 // Subscription returns the token's subscription status. It is also the
 // "Test token" check in Settings.
 func (c *Client) Subscription(ctx context.Context) (Subscription, error) {

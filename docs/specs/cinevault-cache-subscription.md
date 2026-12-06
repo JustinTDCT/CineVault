@@ -223,6 +223,7 @@ This section isn't legal advice. It needs confirming with each provider and with
 - **Lookups are separated from the account.** Authentication uses a subscription token checked at the edge, and lookup logs don't store which subscriber asked for which title.
 - **Shared titles (§5a)** are kept only as counts, plus a keyed hash of each install ID so separate servers can be counted. The hash key changes every 90 days and older rows are deleted, so no long-lived list of what one server has is kept. The cache doesn't store the sender's IP address.
 - **On by default needs care (not legal advice):** in some places, the EU in particular, sharing on by default may need a lawful basis other than consent, a clear notice and an easy opt-out. Check this with counsel before launch; the setup-page notice is designed to meet the notice part.
+- **Subtitle searches** (Subtitle downloads spec §9) send IDs, season and episode, languages and the file's OpenSubtitles fingerprint (hash and size), never its name or path; they aren't logged against the subscriber either.
 - **The privacy policy** states plainly what is sent and kept.
 - **Abuse protection:** tokens are per server, rate limits apply per token, and tokens can be revoked.
 

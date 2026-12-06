@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "id": "os-8451200",
+      "provider": "opensubtitles",
+      "language": "eng",
+      "release": "Game.of.Thrones.S03E09.1080p.BluRay.x264-ROVERS",
+      "hash_match": true,
+      "fps": 23.976,
+      "sdh": true,
+      "trusted": true,
+      "downloads": 48211,
+      "uploaded": "2014-03-02T10:20:00Z",
+      "format": "srt",
+      "stored": true
+    },
+    {
+      "id": "os-9120044",
+      "provider": "opensubtitles",
+      "language": "spa",
+      "release": "Game of Thrones 3x09 WEB-DL",
+      "forced": true,
+      "machine_translated": true,
+      "ai_translated": true,
+      "downloads": 312,
+      "format": "srt"
+    }
+  ]
+}

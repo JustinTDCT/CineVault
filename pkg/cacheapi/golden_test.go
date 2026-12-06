@@ -30,6 +30,10 @@ func TestGoldenFilesRoundTrip(t *testing.T) {
 		"status.json":              func() any { return new(ServiceStatus) },
 		"contribute_request.json":  func() any { return new(ContributeRequest) },
 		"contribute_response.json": func() any { return new(ContributeResponse) },
+		"subtitle_search.json":     func() any { return new(SubtitleSearch) },
+		"subtitle_results.json":    func() any { return new(SubtitleResults) },
+		"subtitle_download.json":   func() any { return new(SubtitleDownload) },
+		"subtitle_file.json":       func() any { return new(SubtitleFile) },
 	}
 	files, err := filepath.Glob("testdata/*.json")
 	if err != nil {

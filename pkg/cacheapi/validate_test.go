@@ -325,3 +325,44 @@ func TestRecordingMarks(t *testing.T) {
 		t.Error("a book with recordings passed")
 	}
 }
+
+func TestSubtitleSearchValidate(t *testing.T) {
+	movie := SubtitleSearch{Key: Key{Kind: KindMovie, TMDbID: 679}, Languages: []string{"eng"}, Hash: "8e245d9679d31e12", Size: 100}
+	if err := movie.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	bad := map[string]func(s *SubtitleSearch){
+		"episode on a movie":  func(s *SubtitleSearch) { s.Episode = 2 },
+		"no languages":        func(s *SubtitleSearch) { s.Languages = nil },
+		"two-letter language": func(s *SubtitleSearch) { s.Languages = []string{"en"} },
+		"short hash":          func(s *SubtitleSearch) { s.Hash = "8e245d" },
+		"upper-case hash":     func(s *SubtitleSearch) { s.Hash = "8E245D9679D31E12" },
+		"hash without size":   func(s *SubtitleSearch) { s.Size = 0 },
+		"bad imdb":            func(s *SubtitleSearch) { s.IMDbID = "123" },
+		"album":               func(s *SubtitleSearch) { s.Key = Key{Kind: KindAlbum, MBID: "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11"} },
+		"too many languages": func(s *SubtitleSearch) {
+			s.Languages = []string{"eng", "spa", "fra", "deu", "ita", "por", "nld", "swe", "nor", "dan", "fin"}
+		},
+	}
+	for name, change := range bad {
+		s := movie
+		s.Languages = append([]string(nil), movie.Languages...)
+		change(&s)
+		if s.Validate() == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	show := SubtitleSearch{Key: Key{Kind: KindTV, TMDbID: 1399}, Season: 0, Episode: 3, Languages: []string{"eng"}}
+	if err := show.Validate(); err != nil {
+		t.Errorf("special: %v", err)
+	}
+	show.Episode = 0
+	if show.Validate() == nil {
+		t.Error("show with no episode")
+	}
+	for id, ok := range map[string]bool{"os-8451200": true, "os-": false, "../x": false, "OS-1": false} {
+		if (SubtitleDownload{ID: id}.Validate() == nil) != ok {
+			t.Errorf("id %q", id)
+		}
+	}
+}

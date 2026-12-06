@@ -572,3 +572,91 @@ const (
 	ArtCharacter  = "character"
 	ArtSeason     = "season_poster"
 )
+
+// Subtitle downloads (Subtitle downloads spec §8): the cache searches its
+// subtitle provider and downloads for subscribers, keeping each file so the
+// next subscriber who needs it costs no quota.
+
+// Limits on subtitle requests.
+const (
+	MaxSubtitleLanguages = 10      // languages in one search
+	MaxSubtitleBytes     = 2 << 20 // largest subtitle file served (2 MB)
+	SubtitleHashLength   = 16      // hex digits in an OpenSubtitles file hash
+)
+
+// Subtitle error codes, in ErrorBody.Error.Code.
+const (
+	// CodeQuotaExceeded (429): the cache's download allowance is used up
+	// until the Retry-After time. Searching still works.
+	CodeQuotaExceeded = "quota_exceeded"
+	// CodeSubtitlesUnavailable (503): the cache has no subtitle provider set up.
+	CodeSubtitlesUnavailable = "subtitles_unavailable"
+)
+
+// Subtitle formats a download can be.
+const (
+	SubtitleSRT = "srt"
+	SubtitleASS = "ass"
+	SubtitleVTT = "vtt"
+)
+
+// SubtitleSearch asks for subtitles for one file. Key is the movie, or the
+// show for an episode (with Season and Episode). Languages are ISO 639-2
+// codes ("eng"). Hash and Size are the file's OpenSubtitles fingerprint (the
+// size plus the sum of the first and last 64 KB as 64-bit words, 16 lowercase
+// hex digits); they find subtitles made for this exact file. The file's name
+// is never sent: the server scores results against it itself.
+type SubtitleSearch struct {
+	Key       Key      `json:"key"`
+	Season    int      `json:"season,omitempty"`
+	Episode   int      `json:"episode,omitempty"`
+	IMDbID    string   `json:"imdb_id,omitempty"`
+	Languages []string `json:"languages"`
+	Hash      string   `json:"hash,omitempty"`
+	Size      int64    `json:"size,omitempty"`
+}
+
+// SubtitleResults is the reply to a search, best known first (the server
+// re-scores them).
+type SubtitleResults struct {
+	Results []SubtitleResult `json:"results"`
+}
+
+// SubtitleResult is one subtitle the cache can download. ID is the cache's
+// own ("os-1234567"). Release is the release name the uploader gave.
+// HashMatch is true when it was made for the searched file.
+type SubtitleResult struct {
+	ID                string    `json:"id"`
+	Provider          string    `json:"provider"`
+	Language          string    `json:"language"`
+	Release           string    `json:"release,omitempty"`
+	HashMatch         bool      `json:"hash_match,omitempty"`
+	FPS               float64   `json:"fps,omitempty"`
+	SDH               bool      `json:"sdh,omitempty"`
+	Forced            bool      `json:"forced,omitempty"`
+	MachineTranslated bool      `json:"machine_translated,omitempty"`
+	AITranslated      bool      `json:"ai_translated,omitempty"`
+	Trusted           bool      `json:"trusted,omitempty"`
+	Downloads         int       `json:"downloads,omitempty"`
+	Uploaded          time.Time `json:"uploaded,omitzero"`
+	Format            string    `json:"format"`
+	// Stored is true when the cache already has the file: downloading it
+	// uses no quota.
+	Stored bool `json:"stored,omitempty"`
+}
+
+// SubtitleDownload asks for one result's file.
+type SubtitleDownload struct {
+	ID string `json:"id"`
+}
+
+// SubtitleFile is a downloaded subtitle: UTF-8 text in Format.
+type SubtitleFile struct {
+	ID       string `json:"id"`
+	Language string `json:"language"`
+	Format   string `json:"format"`
+	Content  string `json:"content"`
+}
+
+// Subtitle providers.
+const ProviderOpenSubtitles = "opensubtitles"

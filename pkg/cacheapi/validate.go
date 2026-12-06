@@ -3,6 +3,7 @@ package cacheapi
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -515,3 +516,57 @@ func validMarks(kind string, marks []RecordingMark) error {
 	}
 	return nil
 }
+
+// Validate checks a subtitle search: a key for a movie or show (with a
+// season and episode for a show), 1 to MaxSubtitleLanguages three-letter
+// languages, and a well-formed hash with a size when either is given.
+func (s SubtitleSearch) Validate() error {
+	if err := s.Key.Validate(); err != nil {
+		return err
+	}
+	switch s.Key.Kind {
+	case KindMovie:
+		if s.Season != 0 || s.Episode != 0 {
+			return errors.New("a movie search has no season or episode")
+		}
+	case KindTV:
+		if s.Season < 0 || s.Episode <= 0 {
+			return errors.New("a show search needs a season (0 for specials) and an episode")
+		}
+	default:
+		return fmt.Errorf("subtitles are for movies and shows, not %q", s.Key.Kind)
+	}
+	if s.IMDbID != "" && !imdbID.MatchString(s.IMDbID) {
+		return fmt.Errorf("imdb_id %q isn't an IMDb ID", s.IMDbID)
+	}
+	if len(s.Languages) == 0 || len(s.Languages) > MaxSubtitleLanguages {
+		return fmt.Errorf("give 1 to %d languages", MaxSubtitleLanguages)
+	}
+	for _, l := range s.Languages {
+		if !language3.MatchString(l) {
+			return fmt.Errorf("language %q isn't a three-letter ISO 639-2 code", l)
+		}
+	}
+	if (s.Hash == "") != (s.Size == 0) {
+		return errors.New("send hash and size together")
+	}
+	if s.Hash != "" && (len(s.Hash) != SubtitleHashLength || !hexLower.MatchString(s.Hash) || s.Size < 0) {
+		return fmt.Errorf("hash %q isn't %d lowercase hex digits", s.Hash, SubtitleHashLength)
+	}
+	return nil
+}
+
+// Validate checks a download request.
+func (d SubtitleDownload) Validate() error {
+	if !subtitleID.MatchString(d.ID) {
+		return fmt.Errorf("subtitle id %q isn't one the cache gave", d.ID)
+	}
+	return nil
+}
+
+var (
+	imdbID     = regexp.MustCompile(`^tt\d{5,10}$`)
+	language3  = regexp.MustCompile(`^[a-z]{3}$`)
+	hexLower   = regexp.MustCompile(`^[0-9a-f]+$`)
+	subtitleID = regexp.MustCompile(`^[a-z]{2,8}-[A-Za-z0-9]{1,40}$`)
+)
