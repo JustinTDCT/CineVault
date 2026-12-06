@@ -189,15 +189,31 @@ export function Menu({ items, at, label, onClose }: { items: MenuItem[]; at: Men
       if (e.type === "mousedown" && box.current?.contains(e.target as Node)) return;
       onClose();
     };
+    // Scrolling the page closes the menu (it would be left behind), but
+    // scrolling the menu itself doesn't; nor does a wheel over it, which
+    // never reaches the page.
+    const onScroll = (e: Event) => {
+      if (box.current && e.target instanceof Node && box.current.contains(e.target)) return;
+      onClose();
+    };
+    const onWheel = (e: WheelEvent) => {
+      const el = box.current;
+      if (!el || !(e.target instanceof Node) || !el.contains(e.target)) return;
+      const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+      if (atTop || atEnd) e.preventDefault();
+    };
     document.addEventListener("mousedown", close, true);
     document.addEventListener("keydown", close, true);
-    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("wheel", onWheel, { capture: true, passive: false });
     window.addEventListener("resize", onClose);
     window.addEventListener("blur", onClose);
     return () => {
       document.removeEventListener("mousedown", close, true);
       document.removeEventListener("keydown", close, true);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("wheel", onWheel, true);
       window.removeEventListener("resize", onClose);
       window.removeEventListener("blur", onClose);
     };
