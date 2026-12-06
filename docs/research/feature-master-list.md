@@ -8,7 +8,7 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features + 20 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (6 Dec 2026):** 25 done · 8 built, not yet tested on the server · 34 partial · 110 not started · 7 not planned. The 12 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (6 Dec 2026):** 29 done · 4 built, not yet tested on the server · 34 partial · 110 not started · 7 not planned. The 16 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -83,7 +83,6 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | PLY-11 | Buffer the main movie during pre-roll **Gap** | Requested | — | — | 589 (Plex) |  | **Not started** | — | Comes with cinema mode (PLY-18). |
 | PLY-12 | Pre-buffer the next episode **Gap** | — | — | Requested | 222 (Jellyfin) |  | **Not started** | — | Start the next episode's stream before this one ends. |
 | PLY-14 | Playback stats overlay (stats for nerds) **Gap** | — | — | Planned | 219 (Jellyfin) | Requested for the Android TV app. | **Not started** | — | A stats overlay in the player: direct or converted, bitrate, codecs, buffer. |
-| PLY-15 | Playback speed control | Yes | Yes | Yes | 1,298 (Plex) | Implemented in Plex. | **Untested** | Speed for audiobooks, and in the video player for every browser (0.5× to 2×, < and >), remembered per profile in each browser (6 Dec). | — |
 | PLY-16 | Skip intro, credits, recap, previews and commercials | Paid | Paid | Yes | 271 (Plex) | Jellyfin segment types: Intro, Outro, Recap, Preview, Commercial. Plex: always-on auto-skip requested. | **Not started** | A Find intros, recaps and credits switch (and Find commercials) in Settings → Analysis, per server and per library, not built yet. | Detect intros and credits (audio fingerprints or chapters) and offer Skip. Earlier notes: Intro, credits and recap detection switches per library; auto-skip for each in Settings. |
 | PLY-17 | Seek-bar preview thumbnails | Yes | Yes | Yes | — |  | **Not started** | Seek-bar previews and Chapter pictures switches in Settings → Analysis, per server and per library, not built yet. | Seek-bar preview images (trickplay). Earlier notes: A timeline images switch per library. |
 | PLY-18 | Cinema mode (trailers and pre-rolls before a movie) | Yes | Paid | Plugin | — |  | **Not started** | — | Trailers and pre-roll before a movie. |
@@ -147,11 +146,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
 | HOM-01 | Continue Watching and Next Up rows | Yes | Yes | Yes | — |  | **Done** | Spotlight, Continue across every kind of title, Recently added, a row per library; the server picks each row, so Home reads only what it shows (29 Nov). | A Next Up row (HOM-03). |
-| HOM-02 | Remove an item from Continue Watching | Yes | Yes | Planned | 1,724 (Jellyfin) |  | **Untested** | Remove from Continue on a title's menu; the place is kept and playing again brings it back (6 Dec). | — |
 | HOM-03 | Merge Next Up and Continue Watching **Gap** | — | — | Requested | 202 (Jellyfin) |  | **Not started** | — | Continue already includes the next episode; decide when Next Up is built. |
 | HOM-04 | Include playlists and collections in Next Up **Gap** | — | Requested | — | 44 (Emby likes) |  | **Not started** | — | Comes with collections and playlists. |
-| HOM-06 | Watchlist | Yes | Requested | Planned | 1,293 (Jellyfin) |  | **Untested** | Each person's watchlist: the menu, a Home row and a Watchlist page; a watched film leaves it, a show stays (6 Dec). | — |
-| HOM-07 | Watch history | Yes | — | Planned | 830 (Jellyfin) |  | **Untested** | A History page and each title's View play history: your own, or everyone's for admins (6 Dec). | — |
 | HOM-08 | Personal ratings | Yes | — | Planned | 453 (Jellyfin) |  | **Not started** | — | Your own star ratings. |
 | HOM-09 | IMDb and Rotten Tomatoes ratings on posters | Yes | — | Requested | 196 (Jellyfin) |  | **Done** | Poster overlays: TMDb rating, IMDb, Rotten Tomatoes and more for subscribers, age ratings, quality, audio, edition (the usual cut is never shown, so "Hide Theatrical" is built in), year, running time, New. A designer per library with eight spots; spots sit in a grid so pills can't overlap, share the width fairly and never split words (4 Dec). | A source-type overlay (Blu-ray, WEB, remux), from the earlier notes. Per-user layouts are USR-15. Earlier notes: Overlays per user (resolution and audio, edition, ratings, content rating, source type), spots in use greyed out, and "Hide Theatrical". |
 | HOM-10 | Hide a title from your own view **Gap** | — | — | Requested | — | Open request on Jellyfin's board. | **Not started** | — | Hide a title just for you. |
@@ -272,9 +268,13 @@ Done, with nothing left to finish. A row moves here from its section's table whe
 | MET-22 | Continuous scrolling in library views (no pages) **Gap** | — | — | In progress | 1,178 (Jellyfin) |  | **Done** | Library pages load more as you scroll, with an A–Z bar. | — |
 | PLY-01 | Direct play and on-the-fly transcoding | Yes | Yes | Yes | — |  | **Done** | Direct play, or conversion to HLS throttled 3 minutes ahead. | — |
 | PLY-13 | Identify Dolby Atmos, DTS:X and DTS-HD MA correctly **Gap** | Requested | — | — | 701 (Plex) |  | **Done** | Files label Atmos, DTS:X, DTS-HD MA and TrueHD correctly. | — |
+| PLY-15 | Playback speed control | Yes | Yes | Yes | 1,298 (Plex) | Implemented in Plex. | **Done** | Speed for audiobooks, and in the video player for every browser (0.5× to 2×, < and >), remembered per profile in each browser (6 Dec). | — |
 | USR-10 | Works without a cloud account | No | Partial | Yes | — |  | **Done** | No account needed; the cache is optional and can be turned off. | — |
 | USR-11 | No tracking or telemetry | No | — | Yes | — |  | **Done** | No telemetry; the cache never logs who asked for what (spec §9). | — |
+| HOM-02 | Remove an item from Continue Watching | Yes | Yes | Planned | 1,724 (Jellyfin) |  | **Done** | Remove from Continue on a title's menu; the place is kept and playing again brings it back (6 Dec). | — |
 | HOM-05 | Customizable home screen sections | Yes | Yes | Planned | 169 (Jellyfin) |  | **Done** | Customize Home: each row on or off, in any order (29 Nov); each person has their own layout, the server's is the default (30 Nov, accounts phase 4). Show on Home per library: whether its titles appear in Spotlight and Recently added (4 Dec). | Earlier notes: An "Include in homepage" switch per library. Customize Home's switch for each library's row does this. |
+| HOM-06 | Watchlist | Yes | Requested | Planned | 1,293 (Jellyfin) |  | **Done** | Each person's watchlist: the menu, a Home row and a Watchlist page; a watched film leaves it, a show stays (6 Dec). | — |
+| HOM-07 | Watch history | Yes | — | Planned | 830 (Jellyfin) |  | **Done** | A History page and each title's View play history: your own, or everyone's for admins (6 Dec). | — |
 | APP-01 | Web app | Yes | Yes | Yes | — |  | **Done** | The web app, with players for video, music, audiobooks, books and comics. | — |
 
 ## Lessons, not features

@@ -1,6 +1,6 @@
 # Watched marks and the watchlist
 
-**Status:** Draft 1, decisions complete, built 6 Dec 2026 (migration 0045), not yet on .60.
+**Status:** Draft 1, decisions complete, built 6 Dec 2026 (migration 0045), tried on .60 by the owner 6 Dec.
 **Feature list:** HOM-02 (Remove from Continue), HOM-06 (watchlist), HOM-07 (watch history), HOM-11 (watched marks; favourites still to come), PLY-15 (speed in the video player).
 
 The title menu's "Soon" items that belong to one person: what they've watched, what they mean to watch, what they've played, and how fast. Built together because they share the per-person tables that accounts phase 4 (playback progress and plays per person) started.
