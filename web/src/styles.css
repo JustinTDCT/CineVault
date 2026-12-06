@@ -2381,3 +2381,30 @@ img {
 
 .player-speed { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--dim); }
 .player-speed .cv-select { width: auto; padding-top: 6px; padding-bottom: 6px; }
+
+/* ---------- The Duplicates page ---------- */
+.dups-find { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+.dups-libs { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.dups-libs legend { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.dups-lib { display: inline-flex; align-items: center; gap: 6px; }
+.dups-run { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 46rem; text-align: right; }
+.dups-tabs { display: flex; gap: 6px; margin: 8px 0 16px; }
+.dups-tabs .cv-btn.is-on { border-color: var(--accent); color: var(--accent); }
+.dup-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 16px 20px; margin-bottom: 16px; }
+.dup-card--cut { border-color: rgba(185, 166, 255, 0.45); }
+.dup-card__kind { margin: 0 0 2px; font-size: 18px; }
+.dup-card__note { margin: 6px 0 0; color: var(--caution); font-size: var(--t-sm); }
+.dup-files { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 10px; }
+.dup-file { display: grid; grid-template-columns: 52px 128px 1fr; gap: 14px; align-items: center; padding: 8px; border-radius: var(--radius-md); }
+.dup-file.is-keep { background: var(--raised); }
+.dup-file.is-gone { opacity: 0.5; }
+.dup-file input[type="radio"] { justify-self: center; width: 18px; height: 18px; }
+.dup-file__mark { justify-self: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.dup-file__thumb { width: 128px; height: 72px; object-fit: cover; border-radius: var(--radius-sm); background: var(--raised); display: block; }
+.dup-file__title { margin: 0 0 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.dup-file__path { margin: 2px 0 0; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--dim); word-break: break-all; }
+.dup-file__error { margin: 4px 0 0; color: var(--alert); font-size: var(--t-sm); }
+.dup-card__actions { flex-wrap: wrap; align-items: center; }
+.cv-app .dup-delete { border-color: var(--removed); color: var(--removed); }
+.cv-app .cv-btn--primary.dup-delete { background: var(--removed); color: var(--accent-ink); }
+.dup-confirm { margin: 0 0 12px; padding-left: 18px; font-family: var(--font-mono, monospace); font-size: 12px; word-break: break-all; }

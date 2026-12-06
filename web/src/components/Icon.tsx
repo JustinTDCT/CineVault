@@ -15,6 +15,7 @@ const paths: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
   analysis: "M3 12h3l3-7 4 14 3-10 2 3h3",
   subtitles: "M3 5h18v14H3zM7 15h4M13 15h4M7 11h10",
+  duplicates: "M8 8h12v12H8zM4 16V4h12",
   watchlist: "M6 3h12v18l-6-4-6 4z",
   history: "M3 12a9 9 0 103-6.7M3 4v5h5M12 7v5l3 3",
   check: "M5 12l5 5 9-10",

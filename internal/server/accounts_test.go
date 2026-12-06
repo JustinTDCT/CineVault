@@ -493,6 +493,8 @@ func TestMemberAllowed(t *testing.T) {
 		"DELETE /api/titles/5/continue":   true,
 		"GET /api/titles/5/plays":         true,
 		"GET /api/me/plays":               true,
+		"GET /api/duplicates":             false,
+		"POST /api/duplicates/decide":     false,
 		"DELETE /api/titles/5":            false,
 		"POST /api/titles/5/report":       true,
 		"PUT /api/me/pin":                 true,

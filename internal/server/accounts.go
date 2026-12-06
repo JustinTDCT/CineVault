@@ -133,6 +133,7 @@ func memberAllowed(r *http.Request) bool {
 	case http.MethodGet, http.MethodHead:
 		switch {
 		case p == "/api/folders", p == "/api/cache", p == "/api/kept", p == "/api/users", p == "/api/libraries/usage",
+			strings.HasPrefix(p, "/api/duplicates"),
 			strings.HasPrefix(p, "/api/users/"), strings.HasPrefix(p, "/api/settings/"),
 			strings.HasSuffix(p, "/match"), strings.HasSuffix(p, "/art"), strings.HasSuffix(p, "/episode-orders"),
 			strings.HasSuffix(p, "/subtitles/search"):

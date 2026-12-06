@@ -513,6 +513,73 @@ export interface TitleCredits {
   confidence?: string;
 }
 
+/** A file of a duplicate group (the Duplicates page). */
+export interface DupFile {
+  version_id: number;
+  title_id: number;
+  title_name: string;
+  year?: number;
+  media_type: MediaType;
+  library_id: number;
+  library_name: string;
+  edition?: string;
+  season?: number;
+  episode?: number;
+  path: string;
+  size_bytes: number;
+  width?: number;
+  height?: number;
+  hdr?: string;
+  video_codec?: string;
+  bitrate?: number;
+  duration_seconds?: number;
+  missing?: boolean;
+  /** No longer in the library: deleted, or gone in a scan. */
+  gone?: boolean;
+}
+
+export type DupKind = "same" | "trimmed" | "cut" | "picture";
+
+export interface DupDecision {
+  action: "ignore" | "merge" | "delete";
+  state: "done" | "delete_failed";
+  keep_version_id?: number;
+  failures?: { version_id: number; path: string; error: string }[];
+  note?: string;
+  decided_at: string;
+}
+
+export interface DupGroup {
+  key: string;
+  kind: DupKind;
+  /** How much of the shorter file the longer holds (Deep scans), 0 to 1. */
+  shared?: number;
+  files: DupFile[];
+  keep_version_id: number;
+  can_merge: boolean;
+  merge_note?: string;
+  can_delete: boolean;
+  decision?: DupDecision;
+  version_ids: number[];
+}
+
+export interface DupRun {
+  id: number;
+  library_ids: number[];
+  started_at: string;
+  finished_at?: string;
+  error?: string;
+  files: number;
+  deep_files: number;
+  unhashed: number;
+}
+
+export interface DuplicatesPage {
+  run?: DupRun;
+  running: boolean;
+  groups: DupGroup[];
+}
+
 /** One sitting in the play history. */
 export interface Play {
   id: number;
@@ -1102,6 +1169,11 @@ export const api = {
   myPlays: (everyone: boolean, before = "") =>
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
+  duplicates: () => request<DuplicatesPage>("GET", "/api/duplicates"),
+  findDuplicates: (libraryIds: number[]) => request<{ run_id: number }>("POST", "/api/duplicates/run", { library_ids: libraryIds }),
+  decideDuplicates: (key: string, action: "ignore" | "merge" | "delete", keepVersionId: number) =>
+    request<DupGroup>("POST", "/api/duplicates/decide", { key, action, keep_version_id: keepVersionId }),
+  showDuplicatesAgain: (key: string) => request<{ ok: boolean }>("POST", "/api/duplicates/forget", { key }),
   /** Fix Match: search the title's source; without a query, by the title's own name. */
   matchSearch: (titleId: number, q?: { name: string; artist: string; year: string }) =>
     request<MatchSearch>("GET", `/api/titles/${titleId}/match${q ? `?${new URLSearchParams(q)}` : ""}`),
