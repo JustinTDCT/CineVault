@@ -202,3 +202,26 @@ func TestWritesToDataFolderWhenReadOnly(t *testing.T) {
 		t.Errorf("file kept: %v", err)
 	}
 }
+
+type shiftStore struct {
+	id int64
+	ms int
+}
+
+func (s *shiftStore) SetSubtitleShift(_ context.Context, id int64, ms int) error {
+	s.id, s.ms = id, ms
+	return nil
+}
+
+func TestSyncQueue(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "x.srt")
+	os.WriteFile(p, []byte("old"), 0o644)
+	st := &shiftStore{}
+	q := &SyncQueue{Store: st, Sync: func(_ context.Context, video string, b []byte) ([]byte, int, error) {
+		return []byte("moved"), 1500, nil
+	}}
+	q.do(context.Background(), syncJob{d: catalog.SubtitleDownload{ID: 4, Path: p}, video: "v.mkv"})
+	if b, _ := os.ReadFile(p); string(b) != "moved" || st.id != 4 || st.ms != 1500 {
+		t.Errorf("%q %+v", b, st)
+	}
+}

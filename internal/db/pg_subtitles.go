@@ -194,3 +194,9 @@ func (d *DB) NextSubtitleTry(ctx context.Context) (*time.Time, error) {
 	err := d.Pool.QueryRow(ctx, `SELECT min(next_at) FROM subtitle_wants WHERE state = 'missing'`).Scan(&t)
 	return t, err
 }
+
+// SetSubtitleShift records how far sync moved a download.
+func (d *DB) SetSubtitleShift(ctx context.Context, id int64, ms int) error {
+	_, err := d.Pool.Exec(ctx, `UPDATE subtitle_downloads SET shift_ms = $2 WHERE id = $1`, id, ms)
+	return err
+}

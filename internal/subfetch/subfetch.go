@@ -88,8 +88,8 @@ type Fetcher struct {
 	Cache func() Cache
 	// DataDir holds downloads that can't be written beside their video.
 	DataDir string
-	// Syncer lines a subtitle up with the audio; nil skips it.
-	Syncer func(ctx context.Context, video string, srt []byte) ([]byte, int, error)
+	// Sync lines downloads up with the audio in the background; nil skips it.
+	Sync *SyncQueue
 }
 
 // Search finds results for a file in the given languages, scored.
@@ -138,12 +138,6 @@ func (f *Fetcher) Download(ctx context.Context, t catalog.SubtitleTarget, r Scor
 		return catalog.SubtitleDownload{}, err
 	}
 	content := []byte(file.Content)
-	shift := 0
-	if sync && f.Syncer != nil {
-		if synced, ms, err := f.Syncer(ctx, t.Path, content); err == nil {
-			content, shift = synced, ms
-		}
-	}
 	ext := "." + file.Format
 	if file.Format == "" {
 		ext = ".srt"
@@ -153,13 +147,18 @@ func (f *Fetcher) Download(ctx context.Context, t catalog.SubtitleTarget, r Scor
 		return catalog.SubtitleDownload{}, err
 	}
 	d, old, err := f.Store.SaveSubtitleDownload(ctx, catalog.SubtitleDownload{VersionID: t.VersionID, Language: r.Language, Forced: r.Forced,
-		SDH: r.SDH, CacheID: r.ID, Release: r.Release, Score: r.Score, HashMatch: r.HashMatch, Path: path, ShiftMS: shift, ByHand: byHand})
+		SDH: r.SDH, CacheID: r.ID, Release: r.Release, Score: r.Score, HashMatch: r.HashMatch, Path: path, ByHand: byHand})
 	if err != nil {
 		os.Remove(path)
 		return d, err
 	}
 	if old != "" {
 		os.Remove(old)
+	}
+	// Syncing reads the whole film's audio, so it happens afterwards; the
+	// subtitle is usable at once and moves when it's done.
+	if sync && f.Sync != nil && ext == ".srt" && !r.HashMatch {
+		f.Sync.Add(d, t.Path)
 	}
 	return d, nil
 }

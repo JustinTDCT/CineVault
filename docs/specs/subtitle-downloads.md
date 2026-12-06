@@ -1,6 +1,6 @@
 # Feature spec: Subtitle downloads (CineVault Cache)
 
-Draft 1, 6 Dec 2026. Decisions complete. Stages 1–3 built (6 Dec, CineVault `pkg/cacheapi` at `0b1d273`, cache `ba7e1e1`); stage 4 (sync) next.
+Draft 1, 6 Dec 2026. Decisions complete. All four stages built (6 Dec; CineVault `pkg/cacheapi` at `0b1d273`, cache `ba7e1e1`); not yet tried with a real OpenSubtitles account.
 
 Finds and downloads subtitles a title is missing, like Bazarr inside CineVault, for servers with a CineVault Cache subscription. The cache does the searching and downloading, so one download serves every subscriber who needs the same file.
 
@@ -63,7 +63,7 @@ In the player's Subtitles panel (built); the title page's ⋯ menu later. Lists 
 
 ## 7. Sync
 
-Lines a subtitle up with the audio: FFmpeg reads the audio, CineVault finds where speech is (10 ms steps), and slides the subtitle's timing to where it best fits speech, trying the usual frame-rate mix-ups (23.976 ↔ 25 ↔ 24) too. If the best fit is no better than leaving it alone, it's left alone. The result says by how much it moved ("Moved 1.2 s later"). Subtitles inside the file are never changed.
+Lines a subtitle up with the audio: FFmpeg reads the audio, CineVault finds where speech is (10 ms steps), and slides the subtitle's timing to where it best fits speech, trying the usual frame-rate mix-ups (23.976 ↔ 25 ↔ 24) too. If the best fit isn't clearly better (4 points of coverage), it's left alone. Syncing reads the whole film's audio, so it runs in the background after the download; the subtitle can be used meanwhile. Subtitles made for the exact file (fingerprint match) aren't synced. The result says by how much it moved ("Moved 1.2 s later"). Subtitles inside the file are never changed.
 
 ## 8. The cache
 

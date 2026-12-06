@@ -44,6 +44,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
 	"github.com/JustinTDCT/CineVault/internal/subfetch"
+	"github.com/JustinTDCT/CineVault/internal/subsync"
 	"github.com/JustinTDCT/CineVault/internal/subtitles"
 	"github.com/JustinTDCT/CineVault/internal/thumb"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
@@ -454,7 +455,10 @@ func run(log *slog.Logger) error {
 		return database.SaveSetting(ctx, settingSubtitles, st)
 	}
 	subFinder := &subtitles.Finder{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Dir: filepath.Join(cfg.CacheDir, "subtitles")}
-	subFetcher := &subfetch.Fetcher{Store: database, DataDir: cfg.DataDir, Cache: func() subfetch.Cache {
+	subSync := &subfetch.SyncQueue{Store: database, Log: log, Sync: func(ctx context.Context, video string, srt []byte) ([]byte, int, error) {
+		return subsync.Sync(ctx, cfg.FFmpegPath, video, srt)
+	}}
+	subFetcher := &subfetch.Fetcher{Store: database, DataDir: cfg.DataDir, Sync: subSync, Cache: func() subfetch.Cache {
 		if c := cache.SubscribedClient(); c != nil {
 			return c
 		}
@@ -624,6 +628,7 @@ func run(log *slog.Logger) error {
 	go prints.Run(ctx)
 	go hashes.Run(ctx)
 	go subJob.Run(ctx)
+	go subSync.Run(ctx)
 	go autoCollections.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
