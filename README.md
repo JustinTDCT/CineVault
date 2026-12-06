@@ -7,6 +7,21 @@ This is a fresh start (November 2026). Earlier work is preserved on these branch
 - `v2-archive`: the previous main branch, archived 26 Nov 2026
 - `v1-archive`: the earlier archive
 
+## Subscribers only (CineVault Cache)
+
+Everything else in CineVault is free, and the free server never depends on the cache: if the cache can't be reached or a subscription ends, it keeps working with TMDb, TVDB, MusicBrainz and the other sources directly. A subscription (a token in Settings → CineVault Cache) adds:
+
+- **Edition intelligence:** every known edition of a film, including the ones you don't own (shown greyed as "Not in library"), with what each cut adds or changes ("What's different in this cut") and each fact's sources and status.
+- **Richer details:** the cache's combined record fills overview, tagline, dates, runtime, genres, cast and more, and adds ratings (IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt…), awards and a clear logo. Fields you edited or locked keep your value.
+- **Age ratings from the cache**, which win over TMDb's, for every kind of library.
+- **Music video credits:** the MTV-style artist, song, album, label and director overlay as a music video plays.
+- **Explicit and clean marks** for songs and music videos agreed across servers and from the cache's research (a file's own mark still wins).
+- **Subtitle downloads:** Settings → Subtitles (greyed out without a subscription), the background job for missing languages, **Find subtitles…** in the player, and sync to the audio.
+- **Report a mistake** on a title's edition, with fixes reaching every subscriber.
+- **Update checks** for changed records (on a schedule you choose, or Check now).
+
+Free servers can still **share which titles they have** (on by default, Settings → CineVault Cache), which helps the cache research them, but get nothing back from it. Personal and adult libraries are never sent.
+
 ## Status (6 Dec 2026)
 
 **Working and tested on the test server** (10.150.125.60, NVIDIA A2):
