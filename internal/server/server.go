@@ -47,6 +47,9 @@ type Options struct {
 	// Fingerprints is "Identify songs by their sound" (fpcalc and AcoustID);
 	// nil: not offered.
 	Fingerprints *Fingerprints
+	// SubtitleDownloads is Settings → Subtitles and Find subtitles…; nil:
+	// not offered.
+	SubtitleDownloads *SubtitleDownloads
 	// Analysis is Settings → Analysis (GET/PUT /api/settings/analysis).
 	Analysis *Analysis
 	// Collections and their "Make collections from TMDb" setting.
@@ -157,6 +160,9 @@ type LibraryStore interface {
 	SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer bool) (catalog.Library, error)
 	// RateTitles rates every title a browse query finds by hand.
 	RateTitles(ctx context.Context, libraryID int64, q catalog.BrowseQuery, region, rating string) (int, error)
+	// SetLibrarySubtitleLanguages sets a library's subtitle languages (nil:
+	// the server's).
+	SetLibrarySubtitleLanguages(ctx context.Context, libraryID int64, langs []string) (catalog.Library, error)
 	// SetLibraryOnHome sets whether a library's titles show on Home.
 	SetLibraryOnHome(ctx context.Context, libraryID int64, on bool) (catalog.Library, error)
 	// SetUnratedMinAge sets what a library's unrated titles count as.
@@ -295,6 +301,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/playback/{session}", s.stopPlayback)
 	mux.HandleFunc("GET /api/versions/{id}/file", s.versionFile)
 	s.subtitleRoutes(mux)
+	s.subtitleDownloadRoutes(mux)
 	mux.HandleFunc("GET /api/versions/{id}/thumb", s.versionThumb)
 	mux.HandleFunc("GET /api/versions/{id}/cover", s.versionCover)
 	mux.HandleFunc("GET /api/versions/{id}/pages/{n}", s.versionPage)

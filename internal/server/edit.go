@@ -143,9 +143,11 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		Analysis map[string]*bool `json:"analysis"`
 		// OnHome: its titles in Home's Spotlight and Recently added.
 		OnHome *bool `json:"on_home"`
+		// SubtitleLanguages: null for the server's, or a list.
+		SubtitleLanguages json.RawMessage `json:"subtitle_languages"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil) {
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
@@ -211,6 +213,17 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.OnHome != nil {
 		if out, err = s.opt.Libraries.SetLibraryOnHome(r.Context(), lib.ID, *body.OnHome); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
+	if body.SubtitleLanguages != nil {
+		langs, msg := subtitleLanguageList(body.SubtitleLanguages)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+		if out, err = s.opt.Libraries.SetLibrarySubtitleLanguages(r.Context(), lib.ID, langs); err != nil {
 			s.internalError(w, "save the library", err)
 			return
 		}

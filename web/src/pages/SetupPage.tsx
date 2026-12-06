@@ -15,6 +15,7 @@ export function createRequest(f: LibraryForm, tasks: AnalysisTask[]): Parameters
   if (matchSource(f.kind) && f.retry !== 7) more.retry_not_found_days = f.retry;
   if (f.unrated !== null) more.unrated_min_age = f.unrated;
   if (showsOnHome(f) === offHomeByDefault(f.kind)) more.on_home = showsOnHome(f);
+  if (f.subtitleLanguages !== null) more.subtitle_languages = f.subtitleLanguages;
   const own = ownTasks(f, tasks);
   if (Object.keys(own).length) more.analysis = own;
   return [f.name.trim() || defaultName(f.kind), f.kind, f.paths, more];

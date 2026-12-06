@@ -1,3 +1,4 @@
+import type { ScoredSubtitle, SubtitleSettings, SubtitleSettingsView } from "./subtitleDownloads";
 import type { SubtitleTrack } from "./subtitles";
 import type { ProfileLock } from "./profileLock";
 import type { Layout } from "./overlays";
@@ -34,6 +35,8 @@ export interface Library {
   scanned_at?: string;
   /** Its titles show in Home's Spotlight and Recently added. */
   on_home?: boolean;
+  /** Languages subtitles are downloaded in; null: the server's. */
+  subtitle_languages?: string[] | null;
 }
 
 /** A collection's counts for the person asking. */
@@ -929,7 +932,14 @@ export const api = {
     name: string,
     kind: LibraryKind,
     paths: string[],
-    more: { prefer_local_metadata?: boolean; retry_not_found_days?: number; unrated_min_age?: number | null; analysis?: Record<string, boolean>; on_home?: boolean } = {},
+    more: {
+      prefer_local_metadata?: boolean;
+      retry_not_found_days?: number;
+      unrated_min_age?: number | null;
+      analysis?: Record<string, boolean>;
+      on_home?: boolean;
+      subtitle_languages?: string[] | null;
+    } = {},
   ) => request<Library>("POST", "/api/libraries", { name, kind, paths, ...more }),
   titles: (libraryId: number) => request<Title[]>("GET", `/api/libraries/${libraryId}/titles`),
   pictures: (libraryId: number, sort: PictureSort, asc: boolean, offset: number, limit: number) =>
@@ -997,6 +1007,18 @@ export const api = {
   chooseCollectionOrder: (id: number, order: string) => request<CollectionPage>("PUT", `/api/collections/${id}/choice`, { order }),
   collectionSettings: () => request<{ auto: boolean }>("GET", "/api/settings/collections"),
   setCollectionSettings: (auto: boolean) => request<{ auto: boolean }>("PUT", "/api/settings/collections", { auto }),
+  subtitleSettings: () => request<SubtitleSettingsView>("GET", "/api/settings/subtitles"),
+  setSubtitleSettings: (s: SubtitleSettings) => request<SubtitleSettingsView>("PUT", "/api/settings/subtitles", s),
+  retrySubtitles: () => request<void>("POST", "/api/settings/subtitles/retry"),
+  /** Subtitles for a file from the CineVault Cache, scored for it. */
+  findSubtitles: (versionId: number, languages: string[]) =>
+    request<{ results: ScoredSubtitle[]; min_auto_score: number }>(
+      "GET",
+      `/api/versions/${versionId}/subtitles/search${languages.length ? `?languages=${encodeURIComponent(languages.join(","))}` : ""}`,
+    ),
+  downloadSubtitle: (versionId: number, result: ScoredSubtitle) =>
+    request<{ id: number; language: string }>("POST", `/api/versions/${versionId}/subtitles/downloads`, result),
+  removeSubtitle: (versionId: number, downloadId: number) => request<void>("DELETE", `/api/versions/${versionId}/subtitles/downloads/${downloadId}`),
   analysis: () => request<AnalysisSettings>("GET", "/api/settings/analysis"),
   setAnalysis: (set: Record<string, boolean>) => request<AnalysisSettings>("PUT", "/api/settings/analysis", set),
   runAnalysis: (run: { task: string; library_id?: number; title_id?: number; deep?: boolean }) =>
@@ -1085,6 +1107,7 @@ export const api = {
       /** true or false sets a task for the library; null follows the server. */
       analysis?: Record<string, boolean | null>;
       on_home?: boolean;
+      subtitle_languages?: string[] | null;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),

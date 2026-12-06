@@ -19,6 +19,7 @@ import { toast } from "../components/Toast";
 import { LibraryEditor } from "../components/LibraryEditor";
 import type { AnalysisSettings } from "../api";
 import { AnalysisSettingsSection } from "../components/AnalysisSettings";
+import { SubtitleSettingsSection } from "../components/SubtitleSettings";
 import type { SpaceUsed } from "../api";
 import { overlaps, sharedNote, spaceLine, totalLine } from "../space";
 
@@ -29,6 +30,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: strin
   { id: "analysis", label: "Analysis", icon: "analysis", blurb: "Work done on your files after a scan. Each library can choose for itself" },
   { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
+  { id: "subtitles", label: "Subtitles", icon: "subtitles", blurb: "Downloading subtitles your films and episodes are missing (CineVault Cache)" },
   { id: "cache", label: "CineVault Cache", icon: "cache", blurb: "Edition details, your subscription and sharing" },
   { id: "users", label: "Users", icon: "users", blurb: "Everyone who uses this server" },
   { id: "account", label: "My account", icon: "user", blurb: "Your PIN and password", everyone: true },
@@ -94,6 +96,8 @@ export function SettingsPage({
           <MetadataKeysSection />
         ) : current.id === "playback" ? (
           <PlaybackSettings />
+        ) : current.id === "subtitles" ? (
+          <SubtitleSettingsSection />
         ) : current.id === "cache" ? (
           <CacheSettingsSection />
         ) : current.id === "users" ? (

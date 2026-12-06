@@ -1,6 +1,9 @@
 package subtitles
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // languages maps ISO 639-2 codes (both B and T forms) to English names.
 // It covers the languages subtitles usually come in; others show their code.
@@ -78,4 +81,17 @@ func Name(code string) string {
 		return n
 	}
 	return strings.ToUpper(code)
+}
+
+// Codes lists the languages CineVault knows (one code each), by name.
+func Codes() []string {
+	var out []string
+	for code := range languages {
+		if _, alias := canonical[code]; alias {
+			continue
+		}
+		out = append(out, code)
+	}
+	sort.Slice(out, func(i, j int) bool { return languages[out[i]] < languages[out[j]] })
+	return out
 }

@@ -37,6 +37,10 @@ type Track struct {
 	SDH        bool `json:"sdh,omitempty"`
 	Commentary bool `json:"commentary,omitempty"`
 	External   bool `json:"external,omitempty"`
+	// Downloaded tracks came through Settings → Subtitles; DownloadID
+	// removes one.
+	Downloaded bool  `json:"downloaded,omitempty"`
+	DownloadID int64 `json:"download_id,omitempty"`
 
 	stream int    // embedded: index among subtitle streams
 	path   string // external: the subtitle file
@@ -76,16 +80,26 @@ type job struct {
 }
 
 // List returns a video's subtitle tracks: those inside the file first, in
-// their order, then files beside it.
-func (f *Finder) List(ctx context.Context, video string) ([]Track, error) {
+// their order, then files beside it, then extra (downloads kept elsewhere).
+func (f *Finder) List(ctx context.Context, video string, extra ...Track) ([]Track, error) {
 	inside, err := f.embedded(ctx, video)
 	if err != nil {
 		return nil, err
 	}
 	out := append(inside, Beside(video)...)
+	out = append(out, extra...)
 	label(out)
 	return out, nil
 }
+
+// Downloaded is a downloaded subtitle file kept outside the video's folder.
+func Downloaded(id, path, language string, forced, sdh bool) Track {
+	return Track{ID: id, External: true, Downloaded: true, path: path, Codec: externalExt[strings.ToLower(filepath.Ext(path))],
+		Text: true, Language: language, Forced: forced, SDH: sdh}
+}
+
+// Path is a file track's path ("" for one inside the video).
+func (t Track) Path() string { return t.path }
 
 func (f *Finder) embedded(ctx context.Context, video string) ([]Track, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -272,6 +286,18 @@ func extraTitle(title string, said []string) string {
 }
 
 func sameKey(t Track) string { return fmt.Sprint(t.External, t.Label) }
+
+// Languages are the languages a file already has subtitles in, leaving out
+// forced-only and commentary tracks.
+func Languages(ts []Track) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range ts {
+		if t.Language != "" && !t.Forced && !t.Commentary {
+			out[t.Language] = true
+		}
+	}
+	return out
+}
 
 func hasWord(s, w string) bool {
 	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return !(r >= 'a' && r <= 'z') }) {

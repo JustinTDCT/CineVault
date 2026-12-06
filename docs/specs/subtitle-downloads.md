@@ -1,6 +1,6 @@
 # Feature spec: Subtitle downloads (CineVault Cache)
 
-Draft 1, 6 Dec 2026. Decisions complete. Building in four stages (§10).
+Draft 1, 6 Dec 2026. Decisions complete. Stages 1–3 built (6 Dec, CineVault `pkg/cacheapi` at `0b1d273`, cache `ba7e1e1`); stage 4 (sync) next.
 
 Finds and downloads subtitles a title is missing, like Bazarr inside CineVault, for servers with a CineVault Cache subscription. The cache does the searching and downloading, so one download serves every subscriber who needs the same file.
 
@@ -32,7 +32,7 @@ A film or episode with no subtitles in the languages the household reads gets th
 
 ## 3. What counts as missing
 
-A file is missing a language when none of its subtitles is in it: not inside the file, not in a file beside it, not downloaded. Forced-only tracks don't count unless forced subtitles are wanted. Files the library can't look up (personal videos, adult clips, pictures) are never searched.
+A file is missing a language when none of its subtitles is in it: not inside the file, not in a file beside it, not downloaded. Forced-only tracks don't count unless forced subtitles are wanted. Personal videos, adult clips, adult movies and pictures are never searched (they never go to the cache).
 
 ## 4. Automatic search
 
@@ -59,7 +59,7 @@ Automatic downloads need 60 or more; Find subtitles… shows every result with i
 
 ## 6. Find subtitles… (by hand)
 
-In the player's Subtitles panel and the title page's ⋯ menu (per file when there are several). Lists results for the chosen language: name, score and reasons, SDH, downloads, uploaded date. Picking one downloads it, syncs it if sync is on, and it's chosen in the player at once. Downloaded subtitles can be removed from the same place.
+In the player's Subtitles panel (built); the title page's ⋯ menu later. Lists results for the chosen language: name, score and reasons, SDH, downloads, uploaded date. Picking one downloads it, syncs it if sync is on, and it's chosen in the player at once. Downloaded subtitles can be removed from the same place.
 
 ## 7. Sync
 

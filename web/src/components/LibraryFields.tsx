@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { languageNames, type SubtitleLanguage } from "../subtitleDownloads";
+import { LanguagePicker } from "./SubtitleSettings";
 import type { AnalysisTask, Library, LibraryKind } from "../api";
 import { OPTION_TEXT, TASK_TEXT, serverOn, taskLabel, tasksFor } from "../analysis";
 import { RunNow } from "./AnalysisSettings";
@@ -21,7 +24,12 @@ export interface LibraryForm {
   analysis: Record<string, boolean>;
   /** Shown in Home's Spotlight and Recently added; null: the kind's default. */
   onHome: boolean | null;
+  /** Subtitle languages; null: the server's (Settings → Subtitles). */
+  subtitleLanguages: string[] | null;
 }
+
+/** Kinds subtitles are downloaded for: films and shows, not private ones. */
+export const subtitleKind = (k: LibraryKind) => k === "movie" || k === "tv";
 
 /** Whether the form's library shows on Home, its own choice or its kind's. */
 export const showsOnHome = (f: LibraryForm) => f.onHome ?? !offHomeByDefault(f.kind);
@@ -36,11 +44,12 @@ export function formFor(lib: Library): LibraryForm {
     unrated: lib.unrated_min_age ?? null,
     analysis: { ...(lib.analysis ?? {}) },
     onHome: lib.on_home ?? null,
+    subtitleLanguages: lib.subtitle_languages ?? null,
   };
 }
 
 export function newForm(kind: LibraryKind = "movie"): LibraryForm {
-  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null };
+  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null, subtitleLanguages: null };
 }
 
 /** The name a new library gets when none is typed: the kind's. */
@@ -197,6 +206,7 @@ export function LibraryFields({
       >
         <Switch on={showsOnHome(form)} label="Show on Home" onChange={(v) => set({ onHome: v })} />
       </Row>
+      {subtitleKind(form.kind) ? <SubtitleLanguagesRow value={form.subtitleLanguages} onChange={(subtitleLanguages) => set({ subtitleLanguages })} /> : null}
       {source ? (
         <Row label="Look up titles not found again" note={`${source} adds titles all the time, so titles it didn't have are looked up again on this schedule.`}>
           <select className="cv-select" aria-label="How often titles not found are looked up again" value={form.retry} onChange={(e) => set({ retry: Number(e.target.value) })}>
@@ -287,4 +297,35 @@ export function ownTasks(form: LibraryForm, tasks: AnalysisTask[]): Record<strin
     }
   }
   return out;
+}
+
+/** A library's subtitle languages: the server's, or its own list. */
+function SubtitleLanguagesRow({ value, onChange }: { value: string[] | null; onChange: (v: string[] | null) => void }) {
+  const [info, setInfo] = useState<{ server: string[]; all: SubtitleLanguage[]; subscribed: boolean } | null>(null);
+  useEffect(() => {
+    api.subtitleSettings().then(
+      (v) => setInfo({ server: v.settings.languages, all: v.languages, subscribed: v.subscribed }),
+      () => {},
+    );
+  }, []);
+  if (!info) return null;
+  const own = value !== null;
+  return (
+    <>
+      <Row
+        label="Subtitle languages"
+        note={
+          own
+            ? "This library's own languages for downloaded subtitles."
+            : `The server's: ${languageNames(info.server, info.all) || "none"} (Settings → Subtitles).${info.subscribed ? "" : " Downloads come with a CineVault Cache subscription."}`
+        }
+      >
+        <select className="cv-select" value={own ? "own" : "server"} onChange={(e) => onChange(e.target.value === "own" ? [...info.server] : null)}>
+          <option value="server">The server's</option>
+          <option value="own">Its own</option>
+        </select>
+      </Row>
+      {own ? <LanguagePicker value={value} all={info.all} onChange={onChange} /> : null}
+    </>
+  );
 }

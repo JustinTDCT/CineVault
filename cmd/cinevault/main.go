@@ -43,6 +43,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/probe"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
+	"github.com/JustinTDCT/CineVault/internal/subfetch"
 	"github.com/JustinTDCT/CineVault/internal/subtitles"
 	"github.com/JustinTDCT/CineVault/internal/thumb"
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
@@ -441,6 +442,27 @@ func run(log *slog.Logger) error {
 		return p, nil
 	}
 	var api *server.Server
+	// Subtitle downloads through the CineVault Cache (Subtitle downloads
+	// spec): Settings → Subtitles, a background job, Find subtitles….
+	const settingSubtitles = "subtitle_downloads"
+	subSettings := func(ctx context.Context) (subfetch.Settings, error) {
+		st := subfetch.DefaultSettings()
+		_, err := database.Setting(ctx, settingSubtitles, &st)
+		return st, err
+	}
+	saveSubSettings := func(ctx context.Context, st subfetch.Settings) error {
+		return database.SaveSetting(ctx, settingSubtitles, st)
+	}
+	subFinder := &subtitles.Finder{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Dir: filepath.Join(cfg.CacheDir, "subtitles")}
+	subFetcher := &subfetch.Fetcher{Store: database, DataDir: cfg.DataDir, Cache: func() subfetch.Cache {
+		if c := cache.SubscribedClient(); c != nil {
+			return c
+		}
+		return nil
+	}}
+	subJob := &subfetch.Worker{Fetcher: subFetcher, Store: database, Finder: subFinder, Settings: subSettings, Log: log,
+		Busy: func() bool { return api != nil && api.Busy() }}
+
 	hashes := &phash.Worker{Store: database, Hasher: phash.FFmpeg{Path: cfg.FFmpegPath}, Plan: phashPlan, Log: log,
 		Busy: func() bool { return api != nil && api.Busy() }}
 	analysisOpt.PHash = &server.PHashGathering{
@@ -541,7 +563,7 @@ func run(log *slog.Logger) error {
 			Render: &picture.Renderer{FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.CacheDir, "pictures")}},
 		Images:          images,
 		Artwork:         art,
-		AfterJob:        hashes.Wake,
+		AfterJob:        func() { hashes.Wake(); subJob.Wake() },
 		AnalysisChanged: hashes.Wake,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -553,11 +575,12 @@ func run(log *slog.Logger) error {
 		Playback: &server.Playback{
 			Versions: database, Streamer: streamer,
 			Encoder: enc, EncoderOK: encOK, Note: note, MaxHeight: 1080,
-			Thumbs: thumb.New(cfg.FFmpegPath, filepath.Join(cfg.CacheDir, "thumbs")),
-			Comics: comics,
-			Subtitles: &subtitles.Finder{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath,
-				Dir: filepath.Join(cfg.CacheDir, "subtitles")},
+			Thumbs:    thumb.New(cfg.FFmpegPath, filepath.Join(cfg.CacheDir, "thumbs")),
+			Comics:    comics,
+			Subtitles: subFinder,
 		},
+		SubtitleDownloads: &server.SubtitleDownloads{Settings: subSettings, Save: saveSubSettings, Fetcher: subFetcher,
+			Store: database, Worker: subJob, Subscribed: cache.Subscribed},
 		Cache:         cache,
 		TitleCacheKey: database.TitleCacheKey,
 		Log:           log,
@@ -600,6 +623,7 @@ func run(log *slog.Logger) error {
 	go cache.Run(ctx)
 	go prints.Run(ctx)
 	go hashes.Run(ctx)
+	go subJob.Run(ctx)
 	go autoCollections.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 

@@ -201,6 +201,19 @@ func (d *DB) SetPreferLocalMetadata(ctx context.Context, libraryID int64, prefer
 	return d.Library(ctx, libraryID)
 }
 
+// SetLibrarySubtitleLanguages sets a library's subtitle languages; nil
+// uses the server's.
+func (d *DB) SetLibrarySubtitleLanguages(ctx context.Context, libraryID int64, langs []string) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET subtitle_languages = $2 WHERE id = $1`, libraryID, langs)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetLibraryOnHome sets whether a library's titles show in Home's Spotlight
 // and Recently added.
 func (d *DB) SetLibraryOnHome(ctx context.Context, libraryID int64, on bool) (catalog.Library, error) {

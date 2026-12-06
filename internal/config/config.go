@@ -29,6 +29,10 @@ type Config struct {
 	TranscodeDir string
 	// CacheDir holds things CineVault can make again, like video thumbnails.
 	CacheDir string
+	// DataDir holds things it can't make again without cost, like
+	// downloaded subtitles (CINEVAULT_DATA_DIR; default
+	// ~/.local/share/cinevault).
+	DataDir string
 	// PauseAhead, ResumeAhead and KeepBehind throttle conversions: FFmpeg
 	// pauses once it is PauseAhead ahead of the player, resumes when the lead
 	// drops to ResumeAhead, and segments more than KeepBehind behind the
@@ -81,6 +85,7 @@ func load(getenv func(string) string) (Config, error) {
 		TranscodeGPU:   getenv("CINEVAULT_TRANSCODE_GPU"),
 		TranscodeDir:   getenv("CINEVAULT_TRANSCODE_DIR"),
 		CacheDir:       getenv("CINEVAULT_CACHE_DIR"),
+		DataDir:        getenv("CINEVAULT_DATA_DIR"),
 		CacheURL:       getenv("CINEVAULT_CACHE_URL"),
 		CacheToken:     getenv("CINEVAULT_CACHE_TOKEN"),
 		ProbeTimeout:   15 * time.Second,
@@ -102,6 +107,15 @@ func load(getenv func(string) string) (Config, error) {
 	}
 	if c.TranscodeDir == "" {
 		c.TranscodeDir = filepath.Join(os.TempDir(), "cinevault-transcode")
+	}
+	if c.DataDir == "" {
+		if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+			c.DataDir = filepath.Join(d, "cinevault")
+		} else if h, err := os.UserHomeDir(); err == nil {
+			c.DataDir = filepath.Join(h, ".local", "share", "cinevault")
+		} else {
+			c.DataDir = filepath.Join(os.TempDir(), "cinevault-data")
+		}
 	}
 	if c.CacheDir == "" {
 		if d, err := os.UserCacheDir(); err == nil {

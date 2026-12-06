@@ -3,6 +3,8 @@ import type Hls from "hls.js";
 import { api, type PlayResponse, type TitleCredits } from "../api";
 import { MusicVideoCredits, creditsPlacement, creditsShowing } from "./MusicVideoCredits";
 import { detectCaps } from "../caps";
+import { useOptionalProfile } from "../pages/AuthGate";
+import { matchLabel, resultFacts, type ScoredSubtitle, type SubtitleLanguage } from "../subtitleDownloads";
 import {
   BACKGROUND_LABEL,
   COLOUR_LABEL,
@@ -88,6 +90,16 @@ export function Player({
     [],
   );
 
+  // After Find subtitles… or Remove: list the tracks again, choosing pick.
+  const reloadTracks = useCallback(
+    async (pickDownload?: number) => {
+      const ts = await api.subtitles(target.versionId);
+      setTracks(ts);
+      if (pickDownload !== undefined) choose(ts.find((t) => t.download_id === pickDownload));
+      else if (chosenRef.current && !ts.some((t) => t.id === chosenRef.current)) choose(undefined, false);
+    },
+    [target.versionId, choose],
+  );
   useEffect(() => {
     let live = true;
     setTracks([]);
@@ -325,6 +337,8 @@ export function Player({
           }}
           status={subStatus}
           onClose={() => setSubsOpen(false)}
+          versionId={target.versionId}
+          onTracksChanged={reloadTracks}
         />
       ) : null}
       <style>{cueCSS(cueStyle)}</style>
@@ -377,7 +391,11 @@ function SubtitlePanel({
   onStyle,
   status,
   onClose,
+  versionId,
+  onTracksChanged,
 }: {
+  versionId: number;
+  onTracksChanged: (pickDownload?: number) => Promise<void>;
   tracks: SubtitleTrack[];
   chosen?: SubtitleTrack;
   onChoose: (t: SubtitleTrack | undefined) => void;
@@ -388,6 +406,9 @@ function SubtitlePanel({
   status: string;
   onClose: () => void;
 }) {
+  const who = useOptionalProfile();
+  const admin = !who || who.profile.is_admin;
+  const [findProblem, setFindProblem] = useState("");
   const pick = <K extends keyof SubtitleStyle>(k: K, labels: Record<SubtitleStyle[K], string>) => (
     <label className="subs-panel__field">
       <span>{k === "size" ? "Size" : k === "colour" ? "Colour" : "Background"}</span>
@@ -419,8 +440,25 @@ function SubtitlePanel({
             <span>
               {t.label}
               {!t.text ? <small> · drawn into the picture (converts the video)</small> : null}
-              {t.external ? <small> · from a file beside the video</small> : null}
+              {t.downloaded ? <small> · downloaded</small> : t.external ? <small> · from a file beside the video</small> : null}
             </span>
+            {t.download_id && admin ? (
+              <button
+                type="button"
+                className="cv-btn cv-btn--small subs-panel__remove"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await api.removeSubtitle(versionId, t.download_id!);
+                    await onTracksChanged();
+                  } catch (err) {
+                    setFindProblem((err as Error).message);
+                  }
+                }}
+              >
+                Remove
+              </button>
+            ) : null}
           </label>
         ))}
       </div>
@@ -450,6 +488,122 @@ function SubtitlePanel({
         </>
       ) : chosen ? (
         <p className="cv-caption">Subtitles drawn into the picture keep their own timing and look.</p>
+      ) : null}
+      {admin ? (
+        <FindSubtitles
+          versionId={versionId}
+          onDownloaded={(id) => onTracksChanged(id)}
+          problem={findProblem}
+          setProblem={setFindProblem}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Find subtitles…: search the CineVault Cache for this file and download one. */
+function FindSubtitles({
+  versionId,
+  onDownloaded,
+  problem,
+  setProblem,
+}: {
+  versionId: number;
+  onDownloaded: (downloadId: number) => Promise<void>;
+  problem: string;
+  setProblem: (s: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [langs, setLangs] = useState<SubtitleLanguage[]>([]);
+  const [lang, setLang] = useState("");
+  const [results, setResults] = useState<ScoredSubtitle[] | null>(null);
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    if (!open || langs.length) return;
+    api.subtitleSettings().then(
+      (v) => {
+        setLangs(v.languages);
+        if (!v.subscribed) setProblem("Subtitle downloads come with a CineVault Cache subscription.");
+      },
+      () => {},
+    );
+  }, [open, langs.length, setProblem]);
+  async function search() {
+    setBusy("search");
+    setProblem("");
+    setResults(null);
+    try {
+      setResults((await api.findSubtitles(versionId, lang ? [lang] : [])).results);
+    } catch (e) {
+      setProblem((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  if (!open) {
+    return (
+      <div className="subs-panel__row">
+        <button type="button" className="cv-btn" onClick={() => setOpen(true)}>
+          Find subtitles…
+        </button>
+        {problem ? <span className="cv-caption">{problem}</span> : null}
+      </div>
+    );
+  }
+  return (
+    <div className="subs-find">
+      <div className="subs-panel__row">
+        <select className="cv-select" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language">
+          <option value="">The languages this library wants</option>
+          {langs.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="cv-btn cv-btn--primary" onClick={search} disabled={busy !== ""}>
+          {busy === "search" ? "Searching…" : "Search"}
+        </button>
+      </div>
+      {problem ? <p className="cv-caption subs-find__problem">{problem}</p> : null}
+      {results && !results.length ? <p className="cv-caption">Nothing found.</p> : null}
+      {results?.length ? (
+        <ul className="subs-find__results">
+          {results.map((r) => (
+            <li key={r.id} className="subs-find__result">
+              <div className="subs-find__text">
+                <strong>
+                  {matchLabel(r)} · {langs.find((l) => l.code === r.language)?.name ?? r.language}
+                </strong>
+                <span className="subs-find__release" title={r.release}>
+                  {r.release || "No release name"}
+                </span>
+                <small title={r.reasons.join(" · ")}>{[r.reasons.join(" · "), resultFacts(r)].filter(Boolean).join(" — ")}</small>
+              </div>
+              <button
+                type="button"
+                className="cv-btn cv-btn--small"
+                disabled={busy !== ""}
+                onClick={async () => {
+                  setBusy(r.id);
+                  setProblem("");
+                  try {
+                    const d = await api.downloadSubtitle(versionId, r);
+                    await onDownloaded(d.id);
+                    setResults(null);
+                    setOpen(false);
+                  } catch (e) {
+                    setProblem((e as Error).message);
+                  } finally {
+                    setBusy("");
+                  }
+                }}
+              >
+                {busy === r.id ? "Downloading…" : "Download"}
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

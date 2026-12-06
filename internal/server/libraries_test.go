@@ -529,6 +529,16 @@ func (f *fakeLibraries) RateTitles(_ context.Context, id int64, q catalog.Browse
 	return 2, nil
 }
 
+func (f *fakeLibraries) SetLibrarySubtitleLanguages(_ context.Context, id int64, langs []string) (catalog.Library, error) {
+	for i := range f.libs {
+		if f.libs[i].ID == id {
+			f.libs[i].SubtitleLanguages = langs
+			return f.libs[i], nil
+		}
+	}
+	return catalog.Library{}, catalog.ErrNotFound
+}
+
 func (f *fakeLibraries) SetLibraryOnHome(_ context.Context, id int64, on bool) (catalog.Library, error) {
 	for i := range f.libs {
 		if f.libs[i].ID == id {

@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
+	"github.com/JustinTDCT/CineVault/internal/subfetch"
 	"github.com/JustinTDCT/CineVault/internal/subtitles"
 )
 
@@ -50,7 +53,7 @@ func (s *Server) listSubtitles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ts, err := s.opt.Playback.Subtitles.List(r.Context(), v.Path)
+	ts, err := s.subtitleTracks(r.Context(), v)
 	if err != nil {
 		s.opt.Log.Warn("subtitles", "file", v.Path, "error", err)
 		writeError(w, http.StatusInternalServerError, "couldn't read this file's subtitles")
@@ -70,7 +73,7 @@ func (s *Server) subtitleVTT(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := s.opt.Playback.Subtitles
-	ts, err := f.List(r.Context(), v.Path)
+	ts, err := s.subtitleTracks(r.Context(), v)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't read this file's subtitles")
 		return
@@ -95,4 +98,29 @@ func (s *Server) subtitleVTT(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeFile(w, r, path)
+}
+
+// subtitleTracks lists a file's tracks with its downloaded subtitles: those
+// kept in the data folder are added, and those beside the video are marked.
+func (s *Server) subtitleTracks(ctx context.Context, v catalog.Version) ([]subtitles.Track, error) {
+	var downloads []catalog.SubtitleDownload
+	if sd := s.opt.SubtitleDownloads; sd != nil {
+		ds, err := sd.Store.SubtitleDownloads(ctx, v.ID)
+		if err != nil {
+			return nil, err
+		}
+		downloads = ds
+	}
+	ts, err := s.opt.Playback.Subtitles.List(ctx, v.Path, subfetch.Tracks(downloads, v.Path)...)
+	if err != nil {
+		return nil, err
+	}
+	for i := range ts {
+		for _, d := range downloads {
+			if ts[i].Path() == d.Path || ts[i].ID == fmt.Sprintf("d%d", d.ID) {
+				ts[i].Downloaded, ts[i].DownloadID = true, d.ID
+			}
+		}
+	}
+	return ts, nil
 }

@@ -2330,3 +2330,22 @@ img {
   overflow: hidden;
 }
 .access-warn { color: var(--warn); }
+
+/* Settings → Subtitles and the language picker. */
+.subtitle-settings.is-off .subtitle-settings__fields { opacity: 0.5; }
+.subtitle-settings__fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lang-picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0 16px; }
+.lang-picker__chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--rule); }
+.lang-picker__chip button { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 1.1em; line-height: 1; padding: 0 4px; }
+.lang-picker__chip button:hover { color: var(--text); }
+.lang-picker__add { width: auto; }
+
+/* Find subtitles… in the player's Subtitles panel. */
+.subs-panel__remove { margin-left: auto; }
+.subs-find { display: grid; gap: 10px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.subs-find__results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.subs-find__result { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: var(--radius-sm, 6px); background: var(--raised); }
+.subs-find__text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.subs-find__release { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sm); }
+.subs-find__text small { color: var(--dim); }
+.subs-find__problem { color: var(--warn); }

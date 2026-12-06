@@ -89,7 +89,7 @@ STATUS = {
     "PLY-24": ("N", "An Even out loudness switch in Settings → Analysis, per server and per library, not built yet.", "ReplayGain or loudness levelling for music."),
     # Subtitles & tracks
     "SUB-01": ("T", "Subtitles in the player (4 Dec): tracks inside the file and in files beside it (.srt, .ass, .ssa, .vtt, named after the video or in a Subs folder), text ones shown as WebVTT for direct play and converted streams, picture ones (PGS, DVD) burned into a converted stream from where you were. The browser remembers the language.", "Test on .60 with real films (PGS on the GPU path); .sup and .idx/.sub files beside a video; ASS styling."),
-    "SUB-02": ("N", "", "Download subtitles (OpenSubtitles)."),
+    "SUB-02": ("T", "Subtitle downloads for CineVault Cache subscribers (6 Dec): OpenSubtitles through the cache, Settings → Subtitles, languages per library, a background job for missing languages with retries, Find subtitles… in the player with scores and reasons, Remove.", "Sync to the audio (stage 4); test on .60 with a real OpenSubtitles account; a title-page Find subtitles…; upgrading a weak match when an exact one turns up."),
     "SUB-03": ("N", "", "Sync subtitles to the audio automatically."),
     "SUB-04": ("T", "Timing in the Subtitles panel, half a second at a time (4 Dec).", "Remember it per file."),
     "SUB-05": ("N", "", "Remember subtitle and audio choices per show (needs accounts)."),

@@ -130,6 +130,9 @@ type Library struct {
 	// OnHome is whether its titles show in Home's Spotlight and Recently
 	// added; by default on, except for private kinds (PrivateKind).
 	OnHome bool `json:"on_home"`
+	// SubtitleLanguages are the languages subtitles are downloaded in for
+	// this library (ISO 639-2); nil uses the server's (Settings → Subtitles).
+	SubtitleLanguages []string `json:"subtitle_languages"`
 }
 
 // TheKind is the library's kind, its media type when not set.

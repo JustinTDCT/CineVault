@@ -15,6 +15,7 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   if (f.preferLocal !== lib.prefer_local_metadata) out.prefer_local_metadata = f.preferLocal;
   if (matchSource(libraryKind(lib)) && f.retry !== (lib.retry_not_found_days ?? 7)) out.retry_not_found_days = f.retry;
   if (f.unrated !== (lib.unrated_min_age ?? null)) out.unrated_min_age = f.unrated;
+  if (JSON.stringify(f.subtitleLanguages) !== JSON.stringify(lib.subtitle_languages ?? null)) out.subtitle_languages = f.subtitleLanguages;
   if (f.onHome !== null && lib.on_home !== undefined && showsOnHome(f) !== lib.on_home) out.on_home = showsOnHome(f);
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};

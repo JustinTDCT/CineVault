@@ -183,6 +183,16 @@ func (s *Service) conn() *connection {
 // Enabled reports whether the cache is turned on in Settings.
 func (s *Service) Enabled() bool { return s.conn().enabled }
 
+// SubscribedClient is the cache client when the server is subscribed, else
+// nil (Subtitle downloads go through it).
+func (s *Service) SubscribedClient() *cacheapi.Client {
+	c := s.conn()
+	if !c.enabled || c.client == nil || c.client.Token == "" {
+		return nil
+	}
+	return c.client
+}
+
 // Subscribed reports whether the cache is on and a token is set.
 func (s *Service) Subscribed() bool {
 	c := s.conn()

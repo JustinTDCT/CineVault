@@ -15,6 +15,9 @@ export interface SubtitleTrack {
   sdh?: boolean;
   commentary?: boolean;
   external?: boolean;
+  /** Downloaded through Settings → Subtitles; download_id removes it. */
+  downloaded?: boolean;
+  download_id?: number;
 }
 
 /** What this browser remembers: the language last chosen ("" for off). */
