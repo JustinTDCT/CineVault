@@ -91,6 +91,9 @@ type Options struct {
 	// which rows show, in what order; nil means the default layout.
 	Home       HomeStore
 	HomeLayout *HomeSettings
+	// Watching keeps each person's watched marks, watchlist, Remove from
+	// Continue and play history; nil turns them off.
+	Watching WatchingStore
 	// EpisodeOrders lists and changes shows' episode orders; nil without
 	// TMDb.
 	EpisodeOrders EpisodeOrders
@@ -306,6 +309,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/versions/{id}/cover", s.versionCover)
 	mux.HandleFunc("GET /api/versions/{id}/pages/{n}", s.versionPage)
 	mux.HandleFunc("GET /api/titles/{id}/tracks", s.albumTracks)
+	s.watchingRoutes(mux)
 	mux.HandleFunc("GET /api/titles/{id}/progress", s.getProgress)
 	mux.HandleFunc("PUT /api/titles/{id}/progress", s.putProgress)
 	mux.HandleFunc("GET /api/cache", s.cacheStatus)

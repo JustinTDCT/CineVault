@@ -13,6 +13,7 @@ const (
 	HomeSpotlight = "spotlight"
 	HomeContinue  = "continue"
 	HomeRecent    = "recent"
+	HomeWatchlist = "watchlist"
 	HomeLibraries = "libraries" // a tile per library
 	homeLibrary   = "library:"
 )
@@ -54,7 +55,7 @@ func LibraryRowLibrary(rowID string) (int64, bool) {
 // libraries, or every row when nothing is saved) are added on, a new
 // library's row after the last library row. Unknown IDs are dropped.
 func ResolveHomeLayout(saved HomeLayout, libraries []Library) HomeLayout {
-	exists := map[string]bool{HomeSpotlight: true, HomeContinue: true, HomeRecent: true, HomeLibraries: true}
+	exists := map[string]bool{HomeSpotlight: true, HomeContinue: true, HomeWatchlist: true, HomeRecent: true, HomeLibraries: true}
 	for _, l := range libraries {
 		exists[LibraryRowID(l.ID)] = true
 	}
@@ -90,6 +91,18 @@ func ResolveHomeLayout(saved HomeLayout, libraries []Library) HomeLayout {
 			at := min(i, len(out.Rows))
 			out.Rows = append(out.Rows[:at], append([]HomeRow{{ID: id, On: true}}, out.Rows[at:]...)...)
 		}
+	}
+	// The watchlist (new on 6 Dec, so missing from layouts saved before)
+	// goes right after Continue, wherever that is.
+	if !seen[HomeWatchlist] {
+		seen[HomeWatchlist] = true
+		at := len(out.Rows)
+		for i, r := range out.Rows {
+			if r.ID == HomeContinue {
+				at = i + 1
+			}
+		}
+		out.Rows = append(out.Rows[:at], append([]HomeRow{{ID: HomeWatchlist, On: true}}, out.Rows[at:]...)...)
 	}
 	for _, l := range libraries {
 		if id := LibraryRowID(l.ID); !seen[id] {
@@ -149,7 +162,7 @@ func ProgressFraction(t Title) (float64, bool) {
 // InProgress is started and not finished: worth a place in Continue.
 // Albums don't count.
 func InProgress(t Title) bool {
-	if t.MediaType == "music" {
+	if t.MediaType == "music" || (t.Progress != nil && t.Progress.OffContinue) {
 		return false
 	}
 	f, ok := ProgressFraction(t)

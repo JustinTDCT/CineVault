@@ -527,6 +527,7 @@ func run(log *slog.Logger) error {
 		Lookups:            lookups,
 		EpisodeOrders:      episodeOrders,
 		Home:               database,
+		Watching:           database,
 		HomeLayout: &server.HomeSettings{
 			Get: func(ctx context.Context) (catalog.HomeLayout, error) {
 				var l catalog.HomeLayout

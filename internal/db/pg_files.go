@@ -207,8 +207,9 @@ func copyTitle(ctx context.Context, tx pgx.Tx, from int64) (int64, error) {
 	return id, err
 }
 
-// carryWatching moves each person's progress on the moved files, and their
-// plays of them, from one title to another. Where the person already has
+// carryWatching moves each person's progress on the moved files, their
+// plays of them, and their watched marks and watchlist places, from one
+// title to another. Where the person already has
 // progress on the other title, the newer of the two is kept.
 func carryWatching(ctx context.Context, tx pgx.Tx, from, to int64, versions []int64) error {
 	if _, err := tx.Exec(ctx, `UPDATE plays SET title_id = $1 WHERE version_id = ANY($2) AND title_id IS DISTINCT FROM $1`,
@@ -226,6 +227,19 @@ func carryWatching(ctx context.Context, tx pgx.Tx, from, to int64, versions []in
 		   SET version_id = EXCLUDED.version_id, position_seconds = EXCLUDED.position_seconds,
 		       locator = EXCLUDED.locator, updated_at = EXCLUDED.updated_at
 		   WHERE playback_progress.updated_at < EXCLUDED.updated_at`, from, to, versions)
+	if err != nil {
+		return err
+	}
+	// A film's watched marks and watchlist places go with its files too
+	// (copied: the old title may keep other files). A show's episodes stay.
+	if _, err := tx.Exec(ctx, `INSERT INTO watched (user_id, title_id, watched_at)
+		SELECT user_id, $2, watched_at FROM watched WHERE title_id = $1 AND episode_id IS NULL
+		ON CONFLICT DO NOTHING`, from, to); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO watchlist (user_id, title_id, added_at)
+		SELECT user_id, $2, added_at FROM watchlist WHERE title_id = $1
+		ON CONFLICT DO NOTHING`, from, to)
 	return err
 }
 

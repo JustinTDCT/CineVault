@@ -773,7 +773,8 @@ img {
   min-width: 0;
 }
 
-.player-actions .cv-btn:first-child:not(:last-child) {
+.player-actions .cv-btn:first-child:not(:last-child),
+.player-actions .player-speed + .cv-btn:not(:last-child) {
   max-width: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2350,3 +2351,33 @@ img {
 .subs-find__release { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sm); }
 .subs-find__text small { color: var(--dim); }
 .subs-find__problem { color: var(--warn); }
+
+/* ---------- Watched marks, watchlist, history and speed (task 3) ---------- */
+/* A watched title's check sits where the ⋯ button appears on hover. */
+.cv-card__watched {
+  position: absolute; top: 8px; right: 8px; z-index: 1; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-ink); pointer-events: none; transition: opacity 0.12s;
+}
+.cv-card__watched svg { width: 15px; height: 15px; stroke-width: 3; }
+.cv-card:hover .cv-card__watched, .cv-card:focus-within .cv-card__watched, .cv-card.is-menu-open .cv-card__watched { opacity: 0; }
+@media (hover: none) { .cv-card__watched { top: auto; bottom: 8px; } }
+
+.season-marks { display: flex; justify-content: flex-end; margin: 0 0 0.8rem; }
+.episode-watched {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0.6rem 0 0 0; padding: 3px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); background: transparent; color: var(--dim);
+  font: inherit; font-size: var(--t-sm); cursor: pointer;
+}
+.episode-note + .episode-watched { margin-left: 10px; }
+.episode-watched svg { width: 14px; height: 14px; }
+.episode-watched:hover { color: var(--ink); border-color: var(--line-strong); }
+.episode-watched.is-on { color: var(--accent); border-color: var(--accent); }
+
+.history-head { align-items: center; }
+.history-toggle { display: flex; gap: 6px; }
+.history-toggle .cv-btn.is-on { border-color: var(--accent); color: var(--accent); }
+.play-history td:first-child { white-space: nowrap; }
+.history-page .cv-table-wrap { margin-bottom: 16px; }
+
+.player-speed { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--dim); }
+.player-speed .cv-select { width: auto; padding-top: 6px; padding-bottom: 6px; }

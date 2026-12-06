@@ -10,6 +10,8 @@ export type Route =
   | { page: "title"; libraryId: number; titleId: number }
   | { page: "collections" }
   | { page: "collection"; collectionId: number }
+  | { page: "watchlist" }
+  | { page: "history" }
   | { page: "notFound" };
 
 /** The groups of Settings, each its own page (as in Plex and Jellyfin). */
@@ -25,6 +27,8 @@ export function parseRoute(path: string): Route {
     return { page: "settings", section: parts[1] as SettingsSection };
   }
   if (parts[0] === "collections" && parts.length === 1) return { page: "collections" };
+  if (parts[0] === "watchlist" && parts.length === 1) return { page: "watchlist" };
+  if (parts[0] === "history" && parts.length === 1) return { page: "history" };
   if (parts[0] === "collections" && parts.length === 2) {
     const collectionId = Number(parts[1]);
     return Number.isInteger(collectionId) && collectionId > 0 ? { page: "collection", collectionId } : { page: "notFound" };

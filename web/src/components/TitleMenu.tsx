@@ -10,6 +10,9 @@ import { EditTitleDialog } from "./EditTitle";
 import { AddToCollectionDialog } from "./CollectionDialogs";
 import { toast } from "./Toast";
 import { canEditLibrary, useOptionalProfile } from "../pages/AuthGate";
+import { isInProgress } from "../home";
+import { markable, watchedActions, watchedToast } from "../watching";
+import { PlayHistoryDialog } from "./PlayHistory";
 
 /** One line of a title's menu. Items marked soon are shown, dimmed, for
  *  features that aren't built yet. */
@@ -36,6 +39,11 @@ export function titleMenuItems(
     report: () => void;
     episodeOrder?: () => void;
     addToCollection?: () => void;
+    /** The person's own marks; without them the lines show as Soon. */
+    setWatched?: (watched: boolean) => void;
+    setWatchlist?: (on: boolean) => void;
+    removeFromContinue?: () => void;
+    history?: () => void;
   },
   opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean; extra?: MenuItem[] } = {},
 ): MenuItem[] {
@@ -47,7 +55,14 @@ export function titleMenuItems(
   const item = (id: string, label: string, run: () => void): MenuItem => ({ kind: "item", id, label, run });
 
   if (!opts.onTitlePage) items.push(item("play", t.media_type === "movie" ? "Play" : "Open", t.media_type === "movie" ? act.play : act.open));
-  items.push(soon("watchlist", "Add to watchlist"), soon("play-next", "Play next"), soon("queue", "Add to queue"));
+  if (act.removeFromContinue && isInProgress(t)) items.push(item("continue", "Remove from Continue", act.removeFromContinue));
+  if (markable(t)) {
+    const setList = act.setWatchlist;
+    if (!setList) items.push(soon("watchlist", "Add to watchlist"));
+    else if (t.on_watchlist) items.push(item("watchlist", "Remove from watchlist", () => setList(false)));
+    else items.push(item("watchlist", "Add to watchlist", () => setList(true)));
+  }
+  items.push(soon("play-next", "Play next"), soon("queue", "Add to queue"));
   if (opts.admin && act.addToCollection && (t.media_type === "movie" || t.media_type === "tv")) {
     items.push(item("collection", "Add to collection…", act.addToCollection));
   }
@@ -57,7 +72,14 @@ export function titleMenuItems(
   if (opts.extra?.length) items.push({ kind: "divider", id: "d-extra" }, ...opts.extra);
 
   items.push({ kind: "divider", id: "d1" });
-  items.push(soon("watched", video ? "Mark as watched" : "Mark as finished"));
+  const setWatched = act.setWatched;
+  if (!setWatched) {
+    if (markable(t)) items.push(soon("watched", video ? "Mark as watched" : "Mark as finished"));
+  } else {
+    const w = watchedActions(t);
+    if (w.mark) items.push(item("watched", w.mark, () => setWatched(true)));
+    if (w.unmark) items.push(item("unwatched", w.unmark, () => setWatched(false)));
+  }
   if (source && canEdit) {
     items.push(item("refresh", t.match_status === "matched" ? "Match again" : "Match", act.refresh));
     items.push(item("fix", "Fix match…", act.fixMatch));
@@ -73,7 +95,8 @@ export function titleMenuItems(
   items.push({ kind: "item", id: "delete", label: "Delete…", soon: true, danger: true });
 
   items.push({ kind: "divider", id: "d2" });
-  items.push(soon("history", "View play history"));
+  if (act.history) items.push(item("history", "View play history", act.history));
+  else items.push(soon("history", "View play history"));
   if (t.cache_state === "cached") items.push(item("report", "Report a mistake…", act.report));
   if (!opts.onTitlePage) items.push(item("info", "Get info", act.open));
   return items;
@@ -86,7 +109,7 @@ export function titleMenuItems(
  */
 export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean; extra?: MenuItem[] } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
-  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | null>(null);
+  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | "history" | null>(null);
   const href = `/libraries/${title.library_id}/titles/${title.id}`;
 
   const reload = async () => {
@@ -94,6 +117,17 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
       onChanged?.(await api.title(title.id));
     } catch {
       // The page shows what it had; the next load corrects it.
+    }
+  };
+
+  // A change to the person's own marks: the server answers the title as it is now.
+  const mark = async (run: () => Promise<Title>, done: string) => {
+    try {
+      const t = await run();
+      toast(done);
+      onChanged?.(t);
+    } catch (e) {
+      toast((e as Error).message, true);
     }
   };
 
@@ -105,6 +139,13 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     episodeOrder: () => setDialog("order"),
     addToCollection: () => setDialog("collection"),
     edit: () => setDialog("edit"),
+    history: () => setDialog("history"),
+    setWatched: (watched: boolean) =>
+      mark(() => api.setWatched(title.id, watched), watchedToast(title, watched)),
+    setWatchlist: (on: boolean) =>
+      mark(() => api.setWatchlist(title.id, on), on ? `${title.name} is on your watchlist.` : `${title.name} is off your watchlist.`),
+    removeFromContinue: () =>
+      mark(() => api.removeFromContinue(title.id), `${title.name} is out of Continue. Playing it again brings it back.`),
     refresh: async () => {
       toast(`Matching ${title.name} with ${matchSource(titleKind(title))}…`);
       try {
@@ -149,6 +190,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
         {dialog === "edit" ? <EditTitleDialog title={title} onClose={() => setDialog(null)} onSaved={reload} /> : null}
         {dialog === "order" ? <EpisodeOrderDialog title={title} onClose={() => setDialog(null)} onChanged={reload} /> : null}
         {dialog === "collection" ? <AddToCollectionDialog title={title} onClose={() => setDialog(null)} /> : null}
+        {dialog === "history" ? <PlayHistoryDialog title={title} onClose={() => setDialog(null)} /> : null}
       </>
     ),
   };

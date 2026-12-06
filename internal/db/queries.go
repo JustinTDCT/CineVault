@@ -139,7 +139,7 @@ const (
 		              WHERE v.id = $2 AND e.title_id = $1)
 		ON CONFLICT ((COALESCE(user_id, 0)), title_id) DO UPDATE
 		   SET version_id = EXCLUDED.version_id, position_seconds = EXCLUDED.position_seconds,
-		       locator = EXCLUDED.locator, updated_at = now()
+		       locator = EXCLUDED.locator, updated_at = now(), off_continue = false
 		RETURNING updated_at`
 
 	// A play: the person's sitting on this title goes on when their last

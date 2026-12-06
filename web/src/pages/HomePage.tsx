@@ -4,14 +4,15 @@ import { PosterCard } from "../components/PosterCard";
 import { Icon } from "../components/Icon";
 import { linkTo } from "../router";
 import { isUnowned, itemNoun, libraryKind, ownedEditions } from "../format";
-import { progressCaption, progressFraction } from "../home";
+import { isInProgress, progressCaption, progressFraction } from "../home";
+import { episodesWatched } from "../watching";
 import { Dialog } from "../components/Dialog";
 import { useOptionalProfile } from "./AuthGate";
 
 /** How long each spotlight title shows before the next. */
 const SPOTLIGHT_MS = 9000;
 
-/** Home: the rows the server picks (spotlight, Continue, Recently added, a row per
+/** Home: the rows the server picks (spotlight, Continue, Watchlist, Recently added, a row per
  *  library, a tile per library), in the order chosen with Customize Home. Each row
  *  arrives filled and only as long as it's shown, so Home never loads whole libraries. */
 export function HomePage({ libraries }: { libraries: Library[] | null }) {
@@ -95,15 +96,24 @@ function HomeRowView({
   onChanged: (t: Title) => void;
   admin: boolean;
 }) {
-  const titles = row.titles ?? [];
+  // A title removed from Continue, finished, or taken off the watchlist
+  // from its menu leaves the row at once.
+  const titles = (row.titles ?? []).filter((t) =>
+    row.id === "continue" ? isInProgress(t) : row.id === "watchlist" ? t.on_watchlist : true,
+  );
   if (row.id === "spotlight") return titles.length ? <Spotlight titles={titles} /> : null;
-  if (row.id === "continue" || row.id === "recent") {
+  if (row.id === "continue" || row.id === "recent" || row.id === "watchlist") {
     if (!titles.length) return null;
-    const label = row.id === "continue" ? "Continue" : "Recently added";
+    const label = row.id === "continue" ? "Continue" : row.id === "watchlist" ? "Watchlist" : "Recently added";
     return (
       <section className="cv-section" aria-label={label}>
         <div className="cv-section-head">
           <h2 className="cv-section-title">{label}</h2>
+          {row.id === "watchlist" ? (
+            <a className="cv-link" {...linkTo("/watchlist")}>
+              See all
+            </a>
+          ) : null}
         </div>
         <div className="cv-row cv-row--posters">
           {titles.map((t) =>
@@ -116,6 +126,8 @@ function HomeRowView({
                 href={`/libraries/${t.library_id}/titles/${t.id}${t.media_type === "movie" || t.media_type === "tv" ? "?play=1" : ""}`}
                 onChanged={onChanged}
               />
+            ) : row.id === "watchlist" ? (
+              <PosterCard key={t.id} title={t} caption={episodesWatched(t) || libraryName(libraries, t.library_id)} onChanged={onChanged} />
             ) : (
               <PosterCard key={t.id} title={t} caption={libraryName(libraries, t.library_id)} onChanged={onChanged} />
             ),

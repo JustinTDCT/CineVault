@@ -444,6 +444,11 @@ export interface Title {
   added_at: string;
   /** Where playback or reading stopped; absent when never started. */
   progress?: TitleProgress;
+  /** The person's own marks: watched (a show: every episode with a file),
+   *  how many of a show's episodes are, and on their watchlist. */
+  watched?: boolean;
+  watched_episodes?: number;
+  on_watchlist?: boolean;
   /** Music videos: the MusicBrainz match, its album and year, and the cache's
    *  credits (sent only to subscribed servers) for the MTV-style overlay. */
   mbid?: string;
@@ -508,6 +513,33 @@ export interface TitleCredits {
   confidence?: string;
 }
 
+/** One sitting in the play history. */
+export interface Play {
+  id: number;
+  /** Absent when the title has since been deleted. */
+  title_id?: number;
+  library_id?: number;
+  title_name: string;
+  media_type?: MediaType | "";
+  edition?: string;
+  season_number?: number;
+  episode_number?: number;
+  episode_name?: string;
+  user_id?: number;
+  viewer_name: string;
+  source: "household" | "guest" | "link";
+  started_at: string;
+  last_at: string;
+  seconds: number;
+}
+
+/** A page of plays; next is where the following page starts. */
+export interface PlaysPage {
+  plays: Play[];
+  everyone: boolean;
+  next?: string;
+}
+
 export interface CastMember {
   name: string;
   character?: string;
@@ -524,6 +556,8 @@ export interface TitleProgress extends Progress {
   season_number?: number;
   episode_number?: number;
   episode_name?: string;
+  /** Removed from Continue; playing it again brings it back. */
+  off_continue?: boolean;
 }
 
 export interface Episode {
@@ -538,6 +572,8 @@ export interface Episode {
   rating?: number;
   /** Set when this episode is inside another episode's file: that episode's number. */
   part_of?: number;
+  /** The person marked it, or played it to the end. */
+  watched?: boolean;
   /** Empty when the library has no file for this episode. */
   versions: Version[];
 }
@@ -1056,6 +1092,16 @@ export const api = {
   clearCacheToken: () => request<null>("DELETE", "/api/cache/token"),
   health: () => request<Health>("GET", "/api/health"),
   title: (titleId: number) => request<Title>("GET", `/api/titles/${titleId}`),
+  /** Marks a title watched or not; for a show, some episodes (none: all). Answers the title as it is now. */
+  setWatched: (titleId: number, watched: boolean, episodeIds?: number[]) =>
+    request<Title>("PUT", `/api/titles/${titleId}/watched`, { watched, episode_ids: episodeIds }),
+  setWatchlist: (titleId: number, on: boolean) => request<Title>("PUT", `/api/titles/${titleId}/watchlist`, { on }),
+  removeFromContinue: (titleId: number) => request<Title>("DELETE", `/api/titles/${titleId}/continue`),
+  titlePlays: (titleId: number, before = "") =>
+    request<PlaysPage>("GET", `/api/titles/${titleId}/plays${before ? `?before=${encodeURIComponent(before)}` : ""}`),
+  myPlays: (everyone: boolean, before = "") =>
+    request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
+  myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
   /** Fix Match: search the title's source; without a query, by the title's own name. */
   matchSearch: (titleId: number, q?: { name: string; artist: string; year: string }) =>
     request<MatchSearch>("GET", `/api/titles/${titleId}/match${q ? `?${new URLSearchParams(q)}` : ""}`),

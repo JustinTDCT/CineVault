@@ -192,7 +192,11 @@ func (d *DB) queryTitles(ctx context.Context, sql string, args ...any) ([]catalo
 			ed.Versions = append(ed.Versions, v)
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return out, d.addMarks(ctx, out)
 }
 
 // KnownVersions implements scan.Store.
@@ -422,8 +426,9 @@ func (d *DB) TitleEpisodes(ctx context.Context, titleID int64) ([]catalog.Season
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
 	catalog.LinkMultiEpisodeFiles(out)
-	return out, nil
+	return out, d.markEpisodesWatched(ctx, titleID, out)
 }
 
 // FindOrCreateTrack implements scan.Store.
@@ -591,6 +596,9 @@ func (d *DB) SaveProgress(ctx context.Context, titleID int64, p catalog.Progress
 	}
 	if err == nil && who != nil {
 		_, err = d.Pool.Exec(ctx, sqlRecordPlay, *who, titleID, p.VersionID)
+	}
+	if err == nil {
+		err = d.markFinished(ctx, titleID, p)
 	}
 	return p, err
 }

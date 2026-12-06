@@ -117,6 +117,11 @@ export function PosterCard({
       <a className={`cv-card__art${shape}`} {...linkTo(href)} aria-label={`${title.name}${title.year ? ` (${title.year})` : ""}`}>
         <Poster title={title} />
         <PosterOverlays title={title} layout={layout} />
+        {title.watched ? (
+          <span className="cv-card__watched" title={title.media_type === "book" || title.media_type === "comic" || title.media_type === "audiobook" ? "Finished" : "Watched"}>
+            <Icon name="check" />
+          </span>
+        ) : null}
         {progress !== undefined ? (
           <span className="cv-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Progress">
             <span style={{ width: `${Math.round(progress * 100)}%` }} />

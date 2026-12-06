@@ -15,6 +15,8 @@ import { LibrariesContext } from "./components/Overlays";
 import { JobsProvider, useJobs } from "./components/Jobs";
 import { isActive, jobLine } from "./jobs";
 import { Avatar, useOptionalProfile } from "./pages/AuthGate";
+import { WatchlistPage } from "./pages/WatchlistPage";
+import { HistoryPage } from "./components/PlayHistory";
 
 export function App() {
   const route = useRoute();
@@ -61,6 +63,14 @@ export function App() {
           <a {...linkTo("/collections")} {...current(route.page === "collections" || route.page === "collection")}>
             <Icon name="collection" />
             Collections
+          </a>
+          <a {...linkTo("/watchlist")} {...current(route.page === "watchlist")}>
+            <Icon name="watchlist" />
+            Watchlist
+          </a>
+          <a {...linkTo("/history")} {...current(route.page === "history")}>
+            <Icon name="history" />
+            History
           </a>
           {libraries?.length ? <div className="cv-nav-label">Libraries</div> : null}
           {libraries?.map((l) => (
@@ -147,6 +157,14 @@ export function App() {
           ) : route.page === "collection" ? (
             <div className="cv-page">
               <CollectionPage key={route.collectionId} collectionId={route.collectionId} />
+            </div>
+          ) : route.page === "watchlist" ? (
+            <div className="cv-page">
+              <WatchlistPage />
+            </div>
+          ) : route.page === "history" ? (
+            <div className="cv-page">
+              <HistoryPage />
             </div>
           ) : route.page === "title" ? (
             <TitlePage key={route.titleId} libraryId={route.libraryId} titleId={route.titleId} />

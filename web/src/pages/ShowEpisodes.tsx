@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Episode, type Progress, type Season, type Title } from "../api";
 import { Player, type PlayTarget } from "../components/Player";
+import { Icon } from "../components/Icon";
+import { toast } from "../components/Toast";
 import {
   episodeCode,
   formatDate,
@@ -82,10 +84,26 @@ export function ShowEpisodes({ title, autoplay = false }: { title: Title; autopl
     startAt,
   });
   const next = playing ? nextEpisode(seasons, playing.episode.id) : undefined;
+  // Watched marks: an episode, or a season's episodes with files.
+  const seasonFiles = season.episodes.filter((e) => e.versions.length > 0);
+  const seasonWatched = seasonFiles.length > 0 && seasonFiles.every((e) => e.watched);
+  const mark = async (eps: Episode[], watched: boolean) => {
+    try {
+      await api.setWatched(title.id, watched, eps.map((e) => e.id));
+      const [s, p] = await Promise.all([api.episodes(title.id), api.progress(title.id).catch(() => undefined)]);
+      setSeasons(s);
+      setProgress(p);
+    } catch (err) {
+      toast((err as Error).message, true);
+    }
+  };
   const close = () => {
     setPlaying(null);
-    // Pick up the position the player just saved.
-    window.setTimeout(() => api.progress(title.id).then(setProgress, () => {}), 300);
+    // Pick up the position the player just saved, and episodes it finished.
+    window.setTimeout(() => {
+      api.progress(title.id).then(setProgress, () => {});
+      api.episodes(title.id).then(setSeasons, () => {});
+    }, 300);
   };
 
   return (
@@ -150,9 +168,16 @@ export function ShowEpisodes({ title, autoplay = false }: { title: Title; autopl
         aria-labelledby={seasons.length > 1 ? `season-tab-${season.number}` : undefined}
       >
         {season.overview ? <p className="season-overview">{season.overview}</p> : null}
+        {seasonFiles.length ? (
+          <div className="season-marks">
+            <button type="button" className="cv-btn cv-btn--small" onClick={() => mark(seasonFiles, !seasonWatched)}>
+              {seasonWatched ? `Mark ${seasonLabel(season)} unwatched` : `Mark ${seasonLabel(season)} watched`}
+            </button>
+          </div>
+        ) : null}
         <ol className="episode-list">
           {season.episodes.map((e) => (
-            <EpisodeRow key={e.id} episode={e} onPlay={() => setPlaying({ episode: e })} />
+            <EpisodeRow key={e.id} episode={e} onPlay={() => setPlaying({ episode: e })} onMark={(w) => mark([e], w)} />
           ))}
         </ol>
       </div>
@@ -169,7 +194,7 @@ export function ShowEpisodes({ title, autoplay = false }: { title: Title; autopl
   );
 }
 
-function EpisodeRow({ episode: e, onPlay }: { episode: Episode; onPlay: () => void }) {
+function EpisodeRow({ episode: e, onPlay, onMark }: { episode: Episode; onPlay: () => void; onMark: (watched: boolean) => void }) {
   const v = playableVersion(e);
   const owned = e.versions.length > 0;
   const facts = [isUpcoming(e.air_date) ? "" : formatDate(e.air_date), e.runtime_minutes ? `${e.runtime_minutes} min` : "", v ? resolution(v) : ""].filter(Boolean);
@@ -200,6 +225,17 @@ function EpisodeRow({ episode: e, onPlay }: { episode: Episode; onPlay: () => vo
         {facts.length ? <p className="episode-facts">{facts.join("   ")}</p> : null}
         {e.overview ? <p className="episode-overview">{e.overview}</p> : null}
         {status}
+        {owned ? (
+          <button
+            type="button"
+            className={`episode-watched${e.watched ? " is-on" : ""}`}
+            aria-pressed={!!e.watched}
+            title={e.watched ? "Watched. Click to mark unwatched." : "Mark as watched"}
+            onClick={() => onMark(!e.watched)}
+          >
+            <Icon name="check" /> {e.watched ? "Watched" : "Mark watched"}
+          </button>
+        ) : null}
       </div>
     </li>
   );

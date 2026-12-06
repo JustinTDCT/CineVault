@@ -82,7 +82,7 @@ func (d *DB) ContinueTitles(ctx context.Context, limit int, f catalog.TitleFilte
 	// More than needed, since some turn out finished.
 	args := []any{limit * 6, catalog.Person(ctx)}
 	ids, err := d.ids(ctx, `SELECT pp.title_id FROM playback_progress pp JOIN titles t ON t.id = pp.title_id
-		WHERE pp.user_id IS NOT DISTINCT FROM $2::bigint AND `+filtered(f, &args)+` AND `+onHome+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
+		WHERE pp.user_id IS NOT DISTINCT FROM $2::bigint AND NOT pp.off_continue AND `+filtered(f, &args)+` AND `+onHome+` ORDER BY pp.updated_at DESC, pp.title_id DESC LIMIT $1`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -12,9 +12,10 @@ export function progressFraction(t: Pick<Title, "media_type" | "progress">): num
   return p.duration_seconds ? Math.min(1, p.position_seconds / p.duration_seconds) : undefined;
 }
 
-/** Started and not finished: worth a place in "Continue". Albums don't count. */
+/** Started and not finished: worth a place in "Continue". Albums don't count, nor
+ *  a title the person removed from Continue (until it's played again). */
 export function isInProgress(t: Pick<Title, "media_type" | "progress">): boolean {
-  if (t.media_type === "music") return false;
+  if (t.media_type === "music" || t.progress?.off_continue) return false;
   const f = progressFraction(t);
   if (f === undefined) return false;
   if (t.media_type === "comic") return (t.progress?.position_seconds ?? 0) > 0 && f < 1;

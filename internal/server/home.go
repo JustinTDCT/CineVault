@@ -144,6 +144,11 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 			v.Titles, err = s.opt.Home.ContinueTitles(ctx, catalog.HomeRowLength, access)
 		case catalog.HomeRecent:
 			v.Titles, err = s.opt.Home.RecentTitles(ctx, catalog.HomeRowLength, access)
+		case catalog.HomeWatchlist:
+			if s.opt.Watching == nil {
+				continue
+			}
+			v.Titles, err = s.opt.Watching.WatchlistTitles(ctx, catalog.HomeRowLength, access)
 		case catalog.HomeLibraries:
 		default:
 			id, _ := catalog.LibraryRowLibrary(row.ID)
@@ -178,7 +183,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 func (s *Server) layoutView(layout catalog.HomeLayout, libs []catalog.Library) HomeLayoutView {
 	names := map[string]string{
 		catalog.HomeSpotlight: "Spotlight", catalog.HomeContinue: "Continue",
-		catalog.HomeRecent: "Recently added", catalog.HomeLibraries: "Your libraries (a tile each)",
+		catalog.HomeRecent: "Recently added", catalog.HomeWatchlist: "Watchlist", catalog.HomeLibraries: "Your libraries (a tile each)",
 	}
 	for _, l := range libs {
 		names[catalog.LibraryRowID(l.ID)] = l.Name

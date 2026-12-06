@@ -221,6 +221,12 @@ type Title struct {
 	AddedAt time.Time `json:"added_at"`
 	// Progress is where playback or reading stopped; nil when never started.
 	Progress *TitleProgress `json:"progress,omitempty"`
+	// The person's own marks (watching.go): watched (for a show, every
+	// episode with a file, EpisodeCount), how many of those are, and
+	// whether it's on their watchlist.
+	Watched         bool `json:"watched,omitempty"`
+	WatchedEpisodes int  `json:"watched_episodes,omitempty"`
+	OnWatchlist     bool `json:"on_watchlist,omitempty"`
 	// Music videos: the MusicBrainz recording matched, its album and year,
 	// and the CineVault Cache's credits (subscribers only), shown MTV-style
 	// as the video plays.
@@ -299,17 +305,19 @@ type Season struct {
 // for it, unless it's part of a multi-episode file: then PartOf is the
 // episode number whose file holds it.
 type Episode struct {
-	ID             int64     `json:"id"`
-	Season         int       `json:"season"`
-	Number         int       `json:"number"`
-	Name           string    `json:"name,omitempty"`
-	Overview       string    `json:"overview,omitempty"`
-	AirDate        string    `json:"air_date,omitempty"`
-	RuntimeMinutes int       `json:"runtime_minutes,omitempty"`
-	StillURL       string    `json:"still_url,omitempty"`
-	Rating         float64   `json:"rating,omitempty"`
-	PartOf         int       `json:"part_of,omitempty"`
-	Versions       []Version `json:"versions"`
+	ID             int64   `json:"id"`
+	Season         int     `json:"season"`
+	Number         int     `json:"number"`
+	Name           string  `json:"name,omitempty"`
+	Overview       string  `json:"overview,omitempty"`
+	AirDate        string  `json:"air_date,omitempty"`
+	RuntimeMinutes int     `json:"runtime_minutes,omitempty"`
+	StillURL       string  `json:"still_url,omitempty"`
+	Rating         float64 `json:"rating,omitempty"`
+	PartOf         int     `json:"part_of,omitempty"`
+	// Watched is the person's mark on the episode.
+	Watched  bool      `json:"watched,omitempty"`
+	Versions []Version `json:"versions"`
 }
 
 // Edition is one cut of a title, such as the Director's Cut, with its files.
@@ -436,6 +444,9 @@ type TitleProgress struct {
 	SeasonNumber    int     `json:"season_number,omitempty"`
 	EpisodeNumber   int     `json:"episode_number,omitempty"`
 	EpisodeName     string  `json:"episode_name,omitempty"`
+	// OffContinue: the person removed the title from Continue; playing it
+	// again brings it back.
+	OffContinue bool `json:"off_continue,omitempty"`
 }
 
 // Progress is where playback of a title stopped.

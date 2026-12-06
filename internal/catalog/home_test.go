@@ -31,7 +31,7 @@ func eq(a, b []string) bool {
 
 func TestResolveHomeLayout(t *testing.T) {
 	libs := []Library{{ID: 1}, {ID: 2}}
-	if got := ids(ResolveHomeLayout(HomeLayout{}, libs)); !eq(got, []string{"spotlight", "continue", "recent", "library:1", "library:2", "libraries"}) {
+	if got := ids(ResolveHomeLayout(HomeLayout{}, libs)); !eq(got, []string{"spotlight", "continue", "watchlist", "recent", "library:1", "library:2", "libraries"}) {
 		t.Errorf("default %v", got)
 	}
 	saved := HomeLayout{Rows: []HomeRow{
@@ -39,10 +39,11 @@ func TestResolveHomeLayout(t *testing.T) {
 		{ID: "libraries", On: true}, {ID: "continue", On: true}, {ID: "library:2", On: false}, {ID: "bogus", On: true},
 	}}
 	// Library 9 is gone, the repeat and the unknown row are dropped,
-	// spotlight comes back on at the top, and libraries 1 and 3 go after
-	// the last library row.
+	// spotlight comes back on at the top, libraries 1 and 3 go after
+	// the last library row, and the watchlist (saved before it existed)
+	// after Continue.
 	got := ids(ResolveHomeLayout(saved, append(libs, Library{ID: 3})))
-	want := []string{"spotlight", "library:2", "library:1", "library:3", "recent(off)", "libraries", "continue"}
+	want := []string{"spotlight", "library:2", "library:1", "library:3", "recent(off)", "libraries", "continue", "watchlist"}
 	if !eq(got, want) {
 		t.Errorf("resolved %v, want %v", got, want)
 	}
@@ -51,7 +52,7 @@ func TestResolveHomeLayout(t *testing.T) {
 func TestResolveHomeLayoutNoLibraryRows(t *testing.T) {
 	saved := HomeLayout{Rows: []HomeRow{{ID: "continue", On: true}, {ID: "libraries", On: true}, {ID: "recent", On: true}}}
 	got := ids(ResolveHomeLayout(saved, []Library{{ID: 4}}))
-	want := []string{"spotlight", "continue", "library:4", "libraries", "recent"}
+	want := []string{"spotlight", "continue", "watchlist", "library:4", "libraries", "recent"}
 	if !eq(got, want) {
 		t.Errorf("resolved %v, want %v", got, want)
 	}

@@ -5,6 +5,7 @@ import { MusicVideoCredits, creditsPlacement, creditsShowing } from "./MusicVide
 import { detectCaps } from "../caps";
 import { useOptionalProfile } from "../pages/AuthGate";
 import { matchLabel, resultFacts, type ScoredSubtitle, type SubtitleLanguage } from "../subtitleDownloads";
+import { SPEEDS, readSpeed, speedKey, speedLabel, stepSpeed, storeSpeed } from "../watching";
 import {
   BACKGROUND_LABEL,
   COLOUR_LABEL,
@@ -76,6 +77,52 @@ export function Player({
   const chosenRef = useRef("");
   const originals = useRef(new WeakMap<TextTrackCue, [number, number]>());
   const chosenTrack = tracks.find((t) => t.id === chosen);
+
+  // Speed: the person's own, remembered in this browser between films and
+  // shows. The browser's own menu (Chrome's ⋮ → Playback speed) changes it too.
+  const who = useOptionalProfile();
+  const speedStore = speedKey(who?.profile.id);
+  const [speed, setSpeedState] = useState(() => readSpeed(speedStore));
+  const setSpeed = useCallback(
+    (s: number) => {
+      setSpeedState(s);
+      storeSpeed(speedStore, s);
+    },
+    [speedStore],
+  );
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const apply = () => {
+      v.defaultPlaybackRate = speed;
+      if (v.playbackRate !== speed) v.playbackRate = speed;
+    };
+    apply();
+    // A new source (a converted stream, burned-in subtitles) starts at the default.
+    v.addEventListener("loadedmetadata", apply);
+    const onRate = () => {
+      if (v.playbackRate !== speed && (SPEEDS as readonly number[]).includes(v.playbackRate)) setSpeed(v.playbackRate);
+    };
+    v.addEventListener("ratechange", onRate);
+    return () => {
+      v.removeEventListener("loadedmetadata", apply);
+      v.removeEventListener("ratechange", onRate);
+    };
+  }, [speed, setSpeed]);
+  // > and < step the speed, as on YouTube.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA")) return;
+      if (e.key === ">" || e.key === "<") {
+        e.preventDefault();
+        setSpeed(stepSpeed(speed, e.key === ">" ? 1 : -1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [speed, setSpeed]);
 
   const choose = useCallback(
     (t: SubtitleTrack | undefined, remember = true) => {
@@ -308,6 +355,16 @@ export function Player({
           </p>
         </div>
         <div className="player-actions">
+          <label className="player-speed" title="Playback speed (or press < and >)">
+            <span>Speed</span>
+            <select className="cv-select" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+              {SPEEDS.map((x) => (
+                <option key={x} value={x}>
+                  {speedLabel(x)}
+                </option>
+              ))}
+            </select>
+          </label>
           {tracks.length ? (
             <button className="cv-btn" onClick={() => setSubsOpen((o) => !o)} aria-expanded={subsOpen} title="Subtitles">
               Subtitles: {chosenTrack ? chosenTrack.label : "Off"}
