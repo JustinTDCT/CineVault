@@ -12,11 +12,10 @@ export type Route =
   | { page: "collection"; collectionId: number }
   | { page: "watchlist" }
   | { page: "history" }
-  | { page: "duplicates" }
   | { page: "notFound" };
 
 /** The groups of Settings, each its own page (as in Plex and Jellyfin). */
-export const SETTINGS_SECTIONS = ["general", "libraries", "analysis", "metadata", "playback", "subtitles", "cache", "users", "account", "about"] as const;
+export const SETTINGS_SECTIONS = ["general", "libraries", "analysis", "duplicates", "metadata", "playback", "subtitles", "cache", "users", "account", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export function parseRoute(path: string): Route {
@@ -30,7 +29,8 @@ export function parseRoute(path: string): Route {
   if (parts[0] === "collections" && parts.length === 1) return { page: "collections" };
   if (parts[0] === "watchlist" && parts.length === 1) return { page: "watchlist" };
   if (parts[0] === "history" && parts.length === 1) return { page: "history" };
-  if (parts[0] === "duplicates" && parts.length === 1) return { page: "duplicates" };
+  // The Duplicates page moved into Settings (6 Dec).
+  if (parts[0] === "duplicates" && parts.length === 1) return { page: "settings", section: "duplicates" };
   if (parts[0] === "collections" && parts.length === 2) {
     const collectionId = Number(parts[1]);
     return Number.isInteger(collectionId) && collectionId > 0 ? { page: "collection", collectionId } : { page: "notFound" };

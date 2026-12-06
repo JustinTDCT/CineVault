@@ -7,9 +7,10 @@ import { linkTo } from "../router";
 import { timeAgo } from "../format";
 import { KIND_LABEL, KIND_NOTE, decisionLine, duplicateLibraries, fileFacts, fileTitle, runLine, sections, toDelete } from "../duplicates";
 
-/** The Duplicates page (admins): pick libraries or all, Find duplicates, then
- *  Ignore, Merge or Delete each group found. */
-export function DuplicatesPage() {
+/** Settings → Duplicates (admins): pick libraries or all, Find duplicates, then
+ *  Ignore, Merge or Delete each group found. embedded leaves out the page's own
+ *  heading (Settings shows the section's). */
+export function DuplicatesPage({ embedded = false }: { embedded?: boolean }) {
   const libraries = duplicateLibraries(useContext(LibrariesContext) ?? []);
   const [page, setPage] = useState<Page | null>(null);
   const [problem, setProblem] = useState("");
@@ -54,12 +55,14 @@ export function DuplicatesPage() {
 
   return (
     <section className="dups" aria-label="Duplicates">
-      <header className="cv-page-head">
-        <div>
-          <h1 className="cv-page-title">Duplicates</h1>
-          <p className="cv-sub">Copies found from each file's pHash (Settings → Analysis → Gather pHash). Nothing changes until you choose.</p>
-        </div>
-      </header>
+      {embedded ? null : (
+        <header className="cv-page-head">
+          <div>
+            <h1 className="cv-page-title">Duplicates</h1>
+            <p className="cv-sub">Copies found from each file's pHash (Settings → Analysis → Gather pHash). Nothing changes until you choose.</p>
+          </div>
+        </header>
+      )}
 
       <div className="dups-find cv-panel">
         <fieldset className="dups-libs">

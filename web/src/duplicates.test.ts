@@ -9,8 +9,9 @@ const g = (key: string, more: Partial<DupGroup> = {}): DupGroup =>
   ({ key, kind: "same", files: [f(1), f(2)], keep_version_id: 1, can_merge: true, can_delete: true, version_ids: [1, 2], ...more }) as DupGroup;
 
 describe("the Duplicates page", () => {
-  it("has its address", () => {
-    expect(parseRoute("/duplicates")).toEqual({ page: "duplicates" });
+  it("lives in Settings, and its old address leads there", () => {
+    expect(parseRoute("/settings/duplicates")).toEqual({ page: "settings", section: "duplicates" });
+    expect(parseRoute("/duplicates")).toEqual({ page: "settings", section: "duplicates" });
   });
   it("looks only in libraries with pHashes", () => {
     const libs = [{ id: 1, media_type: "movie" }, { id: 2, media_type: "music" }, { id: 3, media_type: "picture" }] as Library[];

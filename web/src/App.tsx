@@ -17,7 +17,6 @@ import { isActive, jobLine } from "./jobs";
 import { Avatar, useOptionalProfile } from "./pages/AuthGate";
 import { WatchlistPage } from "./pages/WatchlistPage";
 import { HistoryPage } from "./components/PlayHistory";
-import { DuplicatesPage } from "./pages/DuplicatesPage";
 
 export function App() {
   const route = useRoute();
@@ -81,12 +80,6 @@ export function App() {
               <NavBusy libraryId={l.id} />
             </a>
           ))}
-          {admin ? (
-            <a {...linkTo("/duplicates")} {...current(route.page === "duplicates")}>
-              <Icon name="duplicates" />
-              Duplicates
-            </a>
-          ) : null}
           {admin ? (
             <a {...linkTo("/setup")} {...current(route.page === "setup")}>
               <Icon name="plus" />
@@ -168,10 +161,6 @@ export function App() {
           ) : route.page === "watchlist" ? (
             <div className="cv-page">
               <WatchlistPage />
-            </div>
-          ) : route.page === "duplicates" && admin ? (
-            <div className="cv-page">
-              <DuplicatesPage />
             </div>
           ) : route.page === "history" ? (
             <div className="cv-page">

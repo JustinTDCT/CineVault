@@ -1,4 +1,4 @@
-# The Duplicates page
+# The Duplicates page (Settings → Duplicates)
 
 **Status:** Draft 1, decisions complete, built 6 Dec 2026 (migration 0046), not yet on .60.
 **Feature list:** MET-23 (duplicate detection by pHash). Uses the hashes from Gather pHash (Settings → Analysis; migration 0040).
@@ -8,7 +8,7 @@
 | # | Question | Decision |
 |---|---|---|
 | 1 | What can be done with a group? | Each group gets **Ignore**, **Merge** or **Delete**. If a delete fails, the copy is **merged instead**, and the group **stays listed** so it can be deleted by hand. |
-| 2 | Where does it live? | **A page of its own** (side menu, admins), where you pick **libraries, or all**. |
+| 2 | Where does it live? | **Its own page**, where you pick **libraries, or all**. Moved the same evening into **Settings → Duplicates** (after Analysis), out of the side menu; `/duplicates` leads there. Admins only. |
 | 3 | (From the task list, 4 Dec) | Same video at another quality; trimmed copies from Deep scans; **different cuts flagged as editions, never deleted or moved**; duplicate pictures. Lessons from the owner's `duplicate_chcker`: it missed a trimmed re-encode, grouped an Extended cut with the theatrical, and moved every copy. |
 
 ## 2. Finding them (`internal/dupes`)
