@@ -33,6 +33,9 @@ export interface PlayTarget {
   startAt?: number;
   /** A music video's credits, shown MTV-style in the corner as it plays. */
   credits?: TitleCredits;
+  /** Also show the credits for 10 seconds from startAt (tuning in to a
+   *  channel part way through a music video). */
+  creditsOnJoin?: boolean;
   /** A song (on a channel): played from the file as it is, with its cover. */
   audioOnly?: boolean;
   poster?: string;
@@ -438,7 +441,11 @@ export function Player({
             lastTick.current = Date.now();
             onTick(e.currentTarget.currentTime);
           }
-          if (target.credits) setShowCredits(creditsShowing(e.currentTarget.currentTime, e.currentTarget.duration));
+          if (target.credits) {
+            const t = e.currentTarget.currentTime;
+            const joined = target.creditsOnJoin && target.startAt !== undefined && t >= target.startAt && t < target.startAt + 10;
+            setShowCredits(joined || creditsShowing(t, e.currentTarget.duration));
+          }
         }}
         onPause={() => save()}
         onEnded={() => {

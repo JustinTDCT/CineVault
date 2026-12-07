@@ -48,6 +48,7 @@ A channel plays your own libraries back to back like a TV station: an all-music-
 
 - Opening a channel asks what's on now and how far in; the player starts that file at that point (direct play or converted, as now) and goes straight on to the next entry when it ends. The bar shows the channel's number and logo, what's on, and what's next.
 - **Songs** show the album cover, song, artist and album (decision 5), with the next song shown near the end.
+- **Music videos** show the MTV-style credits (the cache's, else artist, song, album and year from the library) at the start and end, and for 10 seconds after tuning in live part way through (owner, 6 Dec).
 - **Up and down** (and a channel list in the player) change channel; numbers can be typed.
 - Nothing is marked watched; plays go to History only when the channel says so, with source "channel" (decision 6).
 - **The Guide:** a grid of every channel the person has, by time, now to 48 hours ahead; pick a slot to tune in now (live) or see what's coming.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Channel, type ChannelEntry } from "../api";
+import { api, type Channel, type ChannelEntry, type TitleCredits } from "../api";
 import { channelLabel, clock, entryTitle, neighbours, useChannels } from "../channels";
 import { Player } from "./Player";
 import { toast } from "./Toast";
@@ -31,6 +31,21 @@ export function ChannelPlayer({
   const [next, setNext] = useState<ChannelEntry[]>([]);
   const [problem, setProblem] = useState("");
   const [loads, setLoads] = useState(0);
+  // A music video's MTV-style credits: the cache's, else what the
+  // library knows (song, artist, album, year).
+  const [credits, setCredits] = useState<{ version: number; credits?: TitleCredits } | null>(null);
+  useEffect(() => {
+    if (!entry || entry.media_type !== "musicvideo") return;
+    let live = true;
+    const own: TitleCredits = { song: entry.title, artist: entry.artist ?? "", album: entry.album || undefined, year: entry.year || undefined };
+    api.title(entry.title_id).then(
+      (t) => live && setCredits({ version: entry.version_id, credits: t.credits?.song ? t.credits : own }),
+      () => live && setCredits({ version: entry.version_id, credits: own }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [entry]);
   const { list } = useChannels();
   const around = neighbours(list?.channels ?? [], channel.id);
 
@@ -150,6 +165,19 @@ export function ChannelPlayer({
     );
   }
 
+  // Wait for a music video's credits so the player starts with them.
+  if (entry.media_type === "musicvideo" && credits?.version !== entry.version_id) {
+    return (
+      <div className="player" role="dialog" aria-modal="true" aria-label={`Channel ${channelLabel(channel)}`}>
+        <div className="player-bar">
+          <div className="player-meta">
+            <p className="player-title">{channelLabel(channel)}</p>
+            <p className="player-status">Tuning in…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const song = entry.media_type === "music";
   const following = next[0];
   return (
@@ -160,6 +188,8 @@ export function ChannelPlayer({
         heading: `${channelLabel(channel)} — ${entryTitle(entry)}`,
         startAt,
         audioOnly: song,
+        credits: entry.media_type === "musicvideo" ? credits?.credits : undefined,
+        creditsOnJoin: mode === "live" && startAt > 1,
         poster: song ? `/api/versions/${entry.version_id}/cover` : undefined,
       }}
       onClose={onClose}
