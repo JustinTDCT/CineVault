@@ -8,7 +8,7 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 
 **Totals:** 164 features + 20 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (6 Dec 2026):** 29 done · 4 built, not yet tested on the server · 34 partial · 110 not started · 7 not planned. The 16 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (6 Dec 2026):** 29 done · 5 built, not yet tested on the server · 35 partial · 108 not started · 7 not planned. The 16 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -200,8 +200,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | LTV-03 | Program guide (XMLTV, Schedules Direct, built-in) | Paid | Paid | Yes | — | Emby includes free guide data for the US, Canada and UK. | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-04 | DVR recording and series rules | Paid | Paid | Yes | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-05 | Multiple guide sources for multiple tuners | Requested | — | Yes | 611 (Plex) |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
-| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). | **Not started** | — | Channel numbers and ordering come with Channels (one list per server; each person orders their Guide). |
-| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  | **Not started** | — | Channels (docs/specs/channels.md, decided 6 Dec; subscribers): rules over any libraries, live or on demand, numbers and a Guide. Phase 1 is next. |
+| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). | **Partial** | Channel numbers, one list per server (Channels, 6 Dec). | Each person reordering their own Guide; channel groups. |
+| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  | **Untested** | Channels phase 1 (6 Dec; subscribers): rules over any libraries mixed, live (a 48-hour schedule for everyone) or on demand, numbers and a Guide; personal, shared and server-wide. | Sharing channels between servers; other apps (M3U, XMLTV); logos; more filters. |
 | LTV-08 | Skip commercials in recordings | Paid | — | Partial | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-09 | Tvheadend and Vu+ backends **Gap** | No | Plugin | Plugin | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 

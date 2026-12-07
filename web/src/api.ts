@@ -513,6 +513,91 @@ export interface TitleCredits {
   confidence?: string;
 }
 
+/** A channel's rules (Channels spec §2). */
+export interface ChannelGroup {
+  libraries: number[];
+  genres?: string[];
+  year_from?: number;
+  year_to?: number;
+  min_minutes?: number;
+  max_minutes?: number;
+}
+export type ChannelOrder = "shuffle" | "release" | "episodes" | "rotate";
+export interface ChannelRules {
+  groups: ChannelGroup[];
+  rated_up_to?: string;
+  include_unrated?: boolean;
+  order: ChannelOrder;
+}
+export type ChannelScope = "personal" | "shared" | "server";
+
+export interface Channel {
+  id: number;
+  number: number;
+  name: string;
+  owner_id?: number;
+  owner_name?: string;
+  scope: ChannelScope;
+  share_with: "everyone" | "picked";
+  picks: number[];
+  rules: ChannelRules;
+  record_history: boolean;
+  rating?: string;
+  item_count: number;
+  total_seconds: number;
+  mine: boolean;
+  added?: boolean;
+  hidden?: boolean;
+  editable: boolean;
+}
+
+export interface ChannelsList {
+  subscribed: boolean;
+  channels: Channel[];
+  offered: Channel[];
+  hidden: Channel[];
+  /** The server's region's ratings, mildest first (for "Rated up to"). */
+  scale?: { rating: string; age: number }[];
+}
+
+/** One slot of a channel's schedule. */
+export interface ChannelEntry {
+  channel_id: number;
+  start: string;
+  seconds: number;
+  version_id: number;
+  title_id: number;
+  library_id: number;
+  media_type: MediaType;
+  title: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  episode_name?: string;
+  song?: string;
+  artist?: string;
+  album?: string;
+  explicit?: boolean;
+}
+
+export interface NowPlaying {
+  channel: Channel;
+  now?: ChannelEntry;
+  offset_seconds: number;
+  next: ChannelEntry[];
+  empty?: string;
+}
+
+export interface ChannelSave {
+  name: string;
+  number?: number;
+  scope: ChannelScope;
+  share_with: "everyone" | "picked";
+  picks: number[];
+  rules: ChannelRules;
+  record_history: boolean;
+}
+
 /** A file of a duplicate group (the Duplicates page). */
 export interface DupFile {
   version_id: number;
@@ -1169,6 +1254,21 @@ export const api = {
   myPlays: (everyone: boolean, before = "") =>
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
+  channels: () => request<ChannelsList>("GET", "/api/channels"),
+  channel: (id: number) => request<Channel>("GET", `/api/channels/${id}`),
+  saveChannel: (c: ChannelSave, id?: number) => request<Channel>(id ? "PUT" : "POST", id ? `/api/channels/${id}` : "/api/channels", c),
+  deleteChannel: (id: number) => request<{ ok: boolean }>("DELETE", `/api/channels/${id}`),
+  copyChannel: (id: number) => request<Channel>("POST", `/api/channels/${id}/copy`),
+  channelMember: (id: number, state: "added" | "hidden" | "") => request<{ ok: boolean }>("PUT", `/api/channels/${id}/member`, { state }),
+  previewChannel: (rules: ChannelRules) => request<{ items: number; seconds: number; rating?: string }>("POST", "/api/channels/preview", { rules }),
+  channelPeople: () => request<{ id: number; name: string; kind: string }[]>("GET", "/api/channels/people"),
+  channelNow: (id: number) => request<NowPlaying>("GET", `/api/channels/${id}/now`),
+  channelGuide: (hours = 6) => request<{ from: string; hours: number; rows: { channel: Channel; entries: ChannelEntry[] }[] }>("GET", `/api/channels/guide?hours=${hours}`),
+  channelOnDemand: (id: number, action?: "next" | "fresh" | "save", position?: number) =>
+    action
+      ? request<{ entry: ChannelEntry; position_seconds: number }>("POST", `/api/channels/${id}/ondemand`, { action, position_seconds: position ?? 0 })
+      : request<{ entry: ChannelEntry; position_seconds: number }>("GET", `/api/channels/${id}/ondemand`),
+  channelPlayed: (id: number, versionId: number) => request<{ recorded: boolean }>("POST", `/api/channels/${id}/played`, { version_id: versionId }),
   duplicates: () => request<DuplicatesPage>("GET", "/api/duplicates"),
   findDuplicates: (libraryIds: number[]) => request<{ run_id: number }>("POST", "/api/duplicates/run", { library_ids: libraryIds }),
   decideDuplicates: (key: string, action: "ignore" | "merge" | "delete", keepVersionId: number) =>

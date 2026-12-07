@@ -1,4 +1,5 @@
 import { DuplicatesPage } from "./DuplicatesPage";
+import { ChannelSettings } from "../components/ChannelSettings";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
@@ -30,6 +31,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: strin
   { id: "libraries", label: "Libraries", icon: "folders", blurb: "Folders, scanning and adding libraries" },
   { id: "analysis", label: "Analysis", icon: "analysis", blurb: "Work done on your files after a scan. Each library can choose for itself" },
   { id: "duplicates", label: "Duplicates", icon: "duplicates", blurb: "Copies of the same film, episode or picture, found from their pHashes (Analysis → Gather pHash). Nothing changes until you choose" },
+  { id: "channels", label: "Channels", icon: "channels", blurb: "Your channels, and channels others shared with you (CineVault Cache)", everyone: true },
   { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "subtitles", label: "Subtitles", icon: "subtitles", blurb: "Downloading subtitles your films and episodes are missing (CineVault Cache)" },
@@ -96,6 +98,8 @@ export function SettingsPage({
           <AnalysisSettingsSection libraries={libraries} />
         ) : current.id === "duplicates" ? (
           <DuplicatesPage embedded />
+        ) : current.id === "channels" ? (
+          <ChannelSettings />
         ) : current.id === "metadata" ? (
           <MetadataKeysSection />
         ) : current.id === "playback" ? (

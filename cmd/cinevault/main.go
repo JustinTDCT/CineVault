@@ -529,6 +529,7 @@ func run(log *slog.Logger) error {
 		Home:               database,
 		Watching:           database,
 		Duplicates:         database,
+		Channels:           database,
 		HomeLayout: &server.HomeSettings{
 			Get: func(ctx context.Context) (catalog.HomeLayout, error) {
 				var l catalog.HomeLayout
@@ -569,7 +570,7 @@ func run(log *slog.Logger) error {
 			Render: &picture.Renderer{FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.CacheDir, "pictures")}},
 		Images:          images,
 		Artwork:         art,
-		AfterJob:        func() { hashes.Wake(); subJob.Wake() },
+		AfterJob:        func() { hashes.Wake(); subJob.Wake(); api.ChannelsChanged() },
 		AnalysisChanged: hashes.Wake,
 		AfterMatch: func() {
 			c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -632,6 +633,7 @@ func run(log *slog.Logger) error {
 	go subJob.Run(ctx)
 	go subSync.Run(ctx)
 	go autoCollections.Run(ctx)
+	go api.RunChannels(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
 	errc := make(chan error, 1)

@@ -76,9 +76,17 @@ func (s *Server) titleFilter(ctx context.Context, r *http.Request) (catalog.Titl
 	if !v.Limited() {
 		return f, nil
 	}
-	inUse, err := s.opt.Accounts.Store.RatingsInUse(ctx, v.Region, f.Subscribed)
-	if err != nil {
-		return f, err
+	var inUse []string
+	if s.opt.Accounts != nil {
+		var err error
+		if inUse, err = s.opt.Accounts.Store.RatingsInUse(ctx, v.Region, f.Subscribed); err != nil {
+			return f, err
+		}
+	} else {
+		// Without accounts (tests), the region's scale.
+		for _, r := range catalog.RatingScale(v.Region) {
+			inUse = append(inUse, r.Rating)
+		}
 	}
 	f.Limited, f.Region, f.AllowUnrated = true, v.Region, v.AllowUnrated
 	f.Allowed = v.AllowedRatings(inUse)

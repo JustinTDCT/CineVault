@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Library } from "./api";
+import { api, type ChannelsList, type Library } from "./api";
 import { linkTo, navigate, useRoute } from "./router";
 import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -17,10 +17,21 @@ import { isActive, jobLine } from "./jobs";
 import { Avatar, useOptionalProfile } from "./pages/AuthGate";
 import { WatchlistPage } from "./pages/WatchlistPage";
 import { HistoryPage } from "./components/PlayHistory";
+import { ChannelPage } from "./pages/ChannelPage";
+import { ChannelEditor } from "./pages/ChannelEditor";
+import { GuidePage } from "./pages/GuidePage";
+import { ChannelsContext } from "./channels";
 
 export function App() {
   const route = useRoute();
+
   const who = useOptionalProfile();
+  // Channels (subscribers): read at start and after any change.
+  const [channelList, setChannelList] = useState<ChannelsList | null>(null);
+  const loadChannels = useCallback(() => {
+    api.channels().then(setChannelList, () => setChannelList(null));
+  }, []);
+  useEffect(loadChannels, [loadChannels, who?.profile.id]);
   // Without accounts (tests) everything shows, as before.
   const admin = !who || who.profile.is_admin;
   const [libraries, setLibraries] = useState<Library[] | null>(null);
@@ -51,6 +62,7 @@ export function App() {
     <AudioProvider>
       <JobsProvider>
       <LibrariesContext.Provider value={libraries}>
+      <ChannelsContext.Provider value={{ list: channelList, reload: loadChannels }}>
       <div className="cv-app">
         <nav className="cv-sidebar" aria-label="Main">
           <a className="cv-brand" {...linkTo("/")}>
@@ -72,6 +84,25 @@ export function App() {
             <Icon name="history" />
             History
           </a>
+          {channelList?.subscribed ? (
+            <>
+              <div className="cv-nav-label">Channels</div>
+              <a {...linkTo("/guide")} {...current(route.page === "guide")}>
+                <Icon name="guide" />
+                Guide
+              </a>
+              {channelList.channels.map((c) => (
+                <a key={c.id} {...linkTo(`/channels/${c.id}`)} {...current(route.page === "channel" && route.channelId === c.id)}>
+                  <span className="cv-nav-number">{c.number}</span>
+                  {c.name}
+                </a>
+              ))}
+              <a {...linkTo("/channels/new")} {...current(route.page === "channelEdit" && route.channelId === 0)}>
+                <Icon name="plus" />
+                <span className="cv-nav-add">New channel</span>
+              </a>
+            </>
+          ) : null}
           {libraries?.length ? <div className="cv-nav-label">Libraries</div> : null}
           {libraries?.map((l) => (
             <a key={l.id} {...linkTo(`/libraries/${l.id}`)} {...current(l.id === currentLibraryId)}>
@@ -162,6 +193,18 @@ export function App() {
             <div className="cv-page">
               <WatchlistPage />
             </div>
+          ) : route.page === "guide" && channelList?.subscribed ? (
+            <div className="cv-page">
+              <GuidePage />
+            </div>
+          ) : route.page === "channel" && channelList?.subscribed ? (
+            <div className="cv-page">
+              <ChannelPage key={route.channelId + location.search} channelId={route.channelId} />
+            </div>
+          ) : route.page === "channelEdit" && channelList?.subscribed ? (
+            <div className="cv-page">
+              <ChannelEditor key={route.channelId} channelId={route.channelId} />
+            </div>
           ) : route.page === "history" ? (
             <div className="cv-page">
               <HistoryPage />
@@ -182,6 +225,7 @@ export function App() {
         </main>
         <Toaster />
       </div>
+      </ChannelsContext.Provider>
       </LibrariesContext.Provider>
       </JobsProvider>
     </AudioProvider>

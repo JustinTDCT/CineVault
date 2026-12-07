@@ -1,6 +1,6 @@
 # Channels
 
-**Status:** Draft 1, decisions complete (the owner, 6 Dec 2026), not built. Phase 1 is next on the task list.
+**Status:** Draft 1, decisions complete (the owner, 6 Dec 2026). **Phase 1 built 6 Dec** (migration 0047), not yet on .60; see §12 for what phase 1 leaves out.
 **Feature list:** LTV-07, virtual channels from your own library (622 votes on Plex; Plex, Jellyfin and Emby don't have it, people add ErsatzTV or Tunarr). LTV-06 (channel groups, numbering) in part.
 
 A channel plays your own libraries back to back like a TV station: an all-music-video channel that runs like MTV, an 80s channel, a cartoons channel, a films-and-music-videos mix. Each one is built from rules over the libraries you already have, mixing any kinds, and plays **live** (everyone sees the same thing at the same time) or **on demand**.
@@ -83,6 +83,20 @@ So Plex, Jellyfin, VLC or a TV app can tune in: an M3U playlist of channels (num
 3. **Other apps:** M3U, XMLTV and the continuous stream.
 4. **Extras if wanted:** filler between items, padding to the hour, time blocks (Saturday-morning cartoons, a 9pm film).
 
-## 11. Open questions
+## 11. Built in phase 1 (6 Dec)
+
+- `internal/channels`: rules, orders, rounds (a seeded shuffle per round, the item that ended a round never starting the next), `Extend` (back to back from a time) and `Now`.
+- Migration 0047: `channels` (number unique per server, scope, share_with, rules, cursor, rating, counts, stale), `channel_picks`, `channel_members` (added / hidden), `channel_items`, `channel_schedule`, `channel_ondemand`.
+- The server's channel loop builds stale channels' items and extends every schedule to 48 hours, every 10 minutes, after scans and on save; a changed channel keeps the item playing and replaces what follows.
+- API: `GET/POST /api/channels`, `GET/PUT/DELETE /api/channels/{id}`, `POST /api/channels/preview`, `GET /api/channels/guide`, `GET /api/channels/people`, `POST /api/channels/{id}/copy`, `PUT /api/channels/{id}/member`, `GET /api/channels/{id}/now`, `GET/POST /api/channels/{id}/ondemand`, `POST /api/channels/{id}/played`. 402 without a subscription (the list answers `subscribed: false`).
+- Web: the side menu's Channels group, the Guide, a channel's page (On now, Watch live, On demand, Edit, Make a copy, Remove or Hide), the editor (with a live count of what it plays), the channel player (Live / On demand, Skip, Start fresh, ▲ ▼, songs with cover and details), Settings → Channels (Shared with you → Add, Your channels, Hidden → Show).
+
+## 12. Not in phase 1 yet
+
+- Uploaded logos (letters from the name for now); each person reordering their own Guide.
+- Filters by collection, show, artist or album, unwatched only, and weights per rule group.
+- A song with no cover shows black behind its details.
+
+## 13. Open questions
 
 None yet; the details of the rule editor and the Guide will be shown as screens for the owner to react to before they're finished.

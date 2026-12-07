@@ -94,6 +94,8 @@ type Options struct {
 	// Duplicates keeps the Duplicates page's runs and decisions; nil turns
 	// it off. RemoveFile deletes a file from disk (os.Remove by default).
 	Duplicates DuplicateStore
+	// Channels keeps channels (subscribers only); nil turns them off.
+	Channels   ChannelStore
 	RemoveFile func(path string) error
 	// Watching keeps each person's watched marks, watchlist, Remove from
 	// Continue and play history; nil turns them off.
@@ -214,6 +216,7 @@ type Server struct {
 	scanning sync.Mutex
 	jobs     jobQueue
 	dups     dupRunner
+	chans    channelLoop
 	// dupsWait makes Find duplicates answer when it's done (tests).
 	dupsWait *struct{}
 }
@@ -318,6 +321,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/titles/{id}/tracks", s.albumTracks)
 	s.watchingRoutes(mux)
 	s.duplicateRoutes(mux)
+	s.channelRoutes(mux)
 	mux.HandleFunc("GET /api/titles/{id}/progress", s.getProgress)
 	mux.HandleFunc("PUT /api/titles/{id}/progress", s.putProgress)
 	mux.HandleFunc("GET /api/cache", s.cacheStatus)

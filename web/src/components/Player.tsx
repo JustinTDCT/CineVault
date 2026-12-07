@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type Hls from "hls.js";
 import { api, type PlayResponse, type TitleCredits } from "../api";
 import { MusicVideoCredits, creditsPlacement, creditsShowing } from "./MusicVideoCredits";
@@ -33,6 +33,9 @@ export interface PlayTarget {
   startAt?: number;
   /** A music video's credits, shown MTV-style in the corner as it plays. */
   credits?: TitleCredits;
+  /** A song (on a channel): played from the file as it is, with its cover. */
+  audioOnly?: boolean;
+  poster?: string;
 }
 
 /** How often the position is saved while playing. */
@@ -45,6 +48,9 @@ export function Player({
   onClose,
   upNext,
   onEnded,
+  onTick,
+  actions,
+  overlay,
 }: {
   target: PlayTarget;
   onClose: () => void;
@@ -52,11 +58,18 @@ export function Player({
   upNext?: string;
   /** Called when the video finishes, e.g. to play the next episode. */
   onEnded?: () => void;
+  /** Called every 30 seconds while playing, with where it's got to (channels). */
+  onTick?: (seconds: number) => void;
+  /** More buttons for the bar (a channel's). */
+  actions?: ReactNode;
+  /** Shown over the picture (a song's details on a channel). */
+  overlay?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [info, setInfo] = useState<PlayResponse | null>(null);
   const [error, setError] = useState("");
   const lastSave = useRef(0);
+  const lastTick = useRef(Date.now());
   const frame = useRef<HTMLDivElement>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [creditsPlace, setCreditsPlace] = useState<ReturnType<typeof creditsPlacement>>();
@@ -280,6 +293,18 @@ export function Player({
 
     (async () => {
       try {
+        if (target.audioOnly) {
+          // A song: the browser plays the file itself.
+          const video = videoRef.current!;
+          setInfo({ mode: "direct", url: "", reasons: [] } as unknown as PlayResponse);
+          if (resumeAt.current && resumeAt.current > 0) {
+            const start = resumeAt.current;
+            video.addEventListener("loadedmetadata", () => (video.currentTime = start), { once: true });
+          }
+          video.src = `/api/versions/${target.versionId}/file`;
+          video.play().catch(() => {});
+          return;
+        }
         const res = await api.play(target.versionId, detectCaps(), burn);
         sessionId = res.session_id;
         if (cancelled) {
@@ -370,6 +395,7 @@ export function Player({
               Subtitles: {chosenTrack ? chosenTrack.label : "Off"}
             </button>
           ) : null}
+          {actions}
           {upNext && onEnded ? (
             <button className="cv-btn" onClick={onEnded} title={`Play ${upNext}`}>
               Next: {upNext}
@@ -405,8 +431,13 @@ export function Player({
         className="player-video"
         controls
         playsInline
+        poster={target.poster}
         onTimeUpdate={(e) => {
           if (Date.now() - lastSave.current > SAVE_EVERY_MS) save();
+          if (onTick && Date.now() - lastTick.current > 30_000) {
+            lastTick.current = Date.now();
+            onTick(e.currentTarget.currentTime);
+          }
           if (target.credits) setShowCredits(creditsShowing(e.currentTarget.currentTime, e.currentTarget.duration));
         }}
         onPause={() => save()}
@@ -432,6 +463,7 @@ export function Player({
           ))}
       </video>
       {target.credits ? <MusicVideoCredits credits={target.credits} visible={showCredits} place={creditsPlace} /> : null}
+      {overlay}
       </div>
     </div>
   );

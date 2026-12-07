@@ -157,8 +157,8 @@ STATUS = {
     "OFF-05": ("N", "", "Downloads in desktop apps."),
     # Live TV & DVR
     **{f"LTV-0{i}": ("N", "", "Live TV and DVR aren't on the plan yet.") for i in range(1, 10)},
-    "LTV-07": ("N", "", "Channels (docs/specs/channels.md, decided 6 Dec; subscribers): rules over any libraries, live or on demand, numbers and a Guide. Phase 1 is next."),
-    "LTV-06": ("N", "", "Channel numbers and ordering come with Channels (one list per server; each person orders their Guide)."),
+    "LTV-07": ("T", "Channels phase 1 (6 Dec; subscribers): rules over any libraries mixed, live (a 48-hour schedule for everyone) or on demand, numbers and a Guide; personal, shared and server-wide.", "Sharing channels between servers; other apps (M3U, XMLTV); logos; more filters."),
+    "LTV-06": ("P", "Channel numbers, one list per server (Channels, 6 Dec).", "Each person reordering their own Guide; channel groups."),
     # Apps & devices
     "APP-01": ("D", "The web app, with players for video, music, audiobooks, books and comics.", ""),
     "APP-02": ("N", "", "Desktop apps."),

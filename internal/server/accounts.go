@@ -124,7 +124,8 @@ var (
 )
 
 // memberAllowed are the calls any profile may make besides reading: playing,
-// saving progress, its own watched marks, watchlist and Continue,
+// saving progress, its own watched marks, watchlist and Continue, its
+// channels (the handlers check whose they are),
 // reporting a mistake, and its own account. The rest of
 // the writes, and the reads below, are for admins.
 func memberAllowed(r *http.Request) bool {
@@ -141,13 +142,14 @@ func memberAllowed(r *http.Request) bool {
 		}
 		return true
 	case http.MethodPost:
-		return p == "/api/playback" || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/report"))
+		return p == "/api/playback" || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/report")) ||
+			strings.HasPrefix(p, "/api/channels")
 	case http.MethodPut:
-		return strings.HasPrefix(p, "/api/me/") ||
+		return strings.HasPrefix(p, "/api/me/") || strings.HasPrefix(p, "/api/channels/") ||
 			(strings.HasPrefix(p, "/api/titles/") && (strings.HasSuffix(p, "/progress") || strings.HasSuffix(p, "/watched") || strings.HasSuffix(p, "/watchlist"))) ||
 			(strings.HasPrefix(p, "/api/collections/") && strings.HasSuffix(p, "/choice"))
 	case http.MethodDelete:
-		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home" ||
+		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home" || strings.HasPrefix(p, "/api/channels/") ||
 			(strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/continue"))
 	}
 	return false

@@ -12,10 +12,13 @@ export type Route =
   | { page: "collection"; collectionId: number }
   | { page: "watchlist" }
   | { page: "history" }
+  | { page: "channel"; channelId: number }
+  | { page: "channelEdit"; channelId: number } // 0: a new channel
+  | { page: "guide" }
   | { page: "notFound" };
 
 /** The groups of Settings, each its own page (as in Plex and Jellyfin). */
-export const SETTINGS_SECTIONS = ["general", "libraries", "analysis", "duplicates", "metadata", "playback", "subtitles", "cache", "users", "account", "about"] as const;
+export const SETTINGS_SECTIONS = ["general", "libraries", "analysis", "duplicates", "channels", "metadata", "playback", "subtitles", "cache", "users", "account", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export function parseRoute(path: string): Route {
@@ -29,6 +32,13 @@ export function parseRoute(path: string): Route {
   if (parts[0] === "collections" && parts.length === 1) return { page: "collections" };
   if (parts[0] === "watchlist" && parts.length === 1) return { page: "watchlist" };
   if (parts[0] === "history" && parts.length === 1) return { page: "history" };
+  if (parts[0] === "guide" && parts.length === 1) return { page: "guide" };
+  if (parts[0] === "channels" && parts.length === 2 && parts[1] === "new") return { page: "channelEdit", channelId: 0 };
+  if (parts[0] === "channels" && (parts.length === 2 || (parts.length === 3 && parts[2] === "edit"))) {
+    const channelId = Number(parts[1]);
+    if (!Number.isInteger(channelId) || channelId <= 0) return { page: "notFound" };
+    return parts.length === 3 ? { page: "channelEdit", channelId } : { page: "channel", channelId };
+  }
   // The Duplicates page moved into Settings (6 Dec).
   if (parts[0] === "duplicates" && parts.length === 1) return { page: "settings", section: "duplicates" };
   if (parts[0] === "collections" && parts.length === 2) {
