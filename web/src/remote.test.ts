@@ -10,7 +10,7 @@ describe("remote access", () => {
     expect(parseRoute("/settings/remote")).toEqual({ page: "settings", section: "remote" });
   });
   it("reads lists one per line or with commas", () => {
-    expect(lines(" 100.64.0.0/10\n\n192.168.5.2, 10.1.1.1 ")).toEqual(["100.64.0.0/10", "192.168.5.2", "10.1.1.1"]);
+    expect(lines(" 100.64.0.0/10\n\n192.168.5.2, 10.1.1.1 10.2.2.0/24;10.3.3.3 ")).toEqual(["100.64.0.0/10", "192.168.5.2", "10.1.1.1", "10.2.2.0/24", "10.3.3.3"]);
   });
   it("says what to set up on the router", () => {
     const le = routerSteps({ ...base, port: 443 }, ["fe80::1", "10.150.125.60"]);

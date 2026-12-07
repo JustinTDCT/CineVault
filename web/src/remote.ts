@@ -13,7 +13,7 @@ export const MODES: { id: RemoteMode; label: string; note: string }[] = [
 /** "One per line" lists in and out of a textarea. */
 export function lines(text: string): string[] {
   return text
-    .split(/[\n,]+/)
+    .split(/[\s,;]+/)
     .map((x) => x.trim())
     .filter(Boolean);
 }
