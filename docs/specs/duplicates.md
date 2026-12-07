@@ -1,6 +1,6 @@
 # The Duplicates page (Settings → Duplicates)
 
-**Status:** Draft 1, decisions complete, built 6 Dec 2026 (migration 0046), not yet on .60.
+**Status:** Draft 1, decisions complete, built 6 Dec 2026 (migration 0046), on .60 but not tried yet.
 **Feature list:** MET-23 (duplicate detection by pHash). Uses the hashes from Gather pHash (Settings → Analysis; migration 0040).
 
 ## 1. Decisions (the owner, 6 Dec)

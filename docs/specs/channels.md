@@ -1,6 +1,6 @@
 # Channels
 
-**Status:** Draft 1, decisions complete (the owner, 6 Dec 2026). **Phase 1 built 6 Dec** (migration 0047), not yet on .60; see §12 for what phase 1 leaves out.
+**Status:** Draft 1, decisions complete (the owner, 6 Dec 2026). **Phase 1 built 6 Dec** (migrations 0047, 0048) and **tried on .60 by the owner 6 Dec** (a 90's music video channel, live and on demand). §11 is what was built, §12 what phase 1 leaves out.
 **Feature list:** LTV-07, virtual channels from your own library (622 votes on Plex; Plex, Jellyfin and Emby don't have it, people add ErsatzTV or Tunarr). LTV-06 (channel groups, numbering) in part.
 
 A channel plays your own libraries back to back like a TV station: an all-music-video channel that runs like MTV, an 80s channel, a cartoons channel, a films-and-music-videos mix. Each one is built from rules over the libraries you already have, mixing any kinds, and plays **live** (everyone sees the same thing at the same time) or **on demand**.
@@ -91,6 +91,11 @@ So Plex, Jellyfin, VLC or a TV app can tune in: an M3U playlist of channels (num
 - The server's channel loop builds stale channels' items and extends every schedule to 48 hours, every 10 minutes, after scans and on save; a changed channel keeps the item playing and replaces what follows.
 - API: `GET/POST /api/channels`, `GET/PUT/DELETE /api/channels/{id}`, `POST /api/channels/preview`, `GET /api/channels/guide`, `GET /api/channels/people`, `POST /api/channels/{id}/copy`, `PUT /api/channels/{id}/member`, `GET /api/channels/{id}/now`, `GET/POST /api/channels/{id}/ondemand`, `POST /api/channels/{id}/played`. 402 without a subscription (the list answers `subscribed: false`).
 - Web: the side menu's Channels group, the Guide, a channel's page (On now, Watch live, On demand, Edit, Make a copy, Remove or Hide), the editor (with a live count of what it plays), the channel player (Live / On demand, Skip, Start fresh, ▲ ▼, songs with cover and details), Settings → Channels (Shared with you → Add, Your channels, Hidden → Show).
+
+Changes from the owner's first use (6 Dec):
+- Music videos show the MTV-style credits on a channel, live and on demand (§4).
+- The side menu has one **Channels** line (the Guide) with each person's **pinned** channels under it, in a group that folds (decision 15; `channel_pins`, migration 0048).
+- Nothing plays in the background: a channel is a timetable, and tuning in opens the scheduled file where the timetable says.
 
 ## 12. Not in phase 1 yet
 
