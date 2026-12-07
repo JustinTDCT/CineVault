@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Channel, ChannelEntry, ChannelOrder, ChannelRules, ChannelsList, Library } from "./api";
+import { api, type Channel, type ChannelEntry, type ChannelOrder, type ChannelRules, type ChannelsList, type Library } from "./api";
 import { episodeCode, formatRuntime } from "./format";
 
 // Channels (Channels spec): labels, the Guide's layout, and the app-wide list.
@@ -106,3 +106,41 @@ export function neighbours(list: Channel[], id: number): { up?: Channel; down?: 
 /** The app's channels, and a way to read them again after a change. */
 export const ChannelsContext = createContext<{ list: ChannelsList | null; reload: () => void }>({ list: null, reload: () => {} });
 export const useChannels = () => useContext(ChannelsContext);
+
+/** Whether the side menu's Channels group is open: per profile, in this browser (open by default). */
+export function navOpenKey(profileId: number | undefined): string {
+  return profileId ? `cv-nav-channels-${profileId}` : "cv-nav-channels";
+}
+export function readNavOpen(key: string, storage: Pick<Storage, "getItem"> | undefined = safeStorage()): boolean {
+  try {
+    return storage?.getItem(key) !== "closed";
+  } catch {
+    return true;
+  }
+}
+export function storeNavOpen(key: string, open: boolean, storage: Pick<Storage, "setItem" | "removeItem"> | undefined = safeStorage()) {
+  try {
+    if (open) storage?.removeItem(key);
+    else storage?.setItem(key, "closed");
+  } catch {
+    /* not remembered */
+  }
+}
+function safeStorage(): Storage | undefined {
+  try {
+    return typeof localStorage === "undefined" ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Pin or unpin a channel, saying so. */
+export async function togglePin(c: Pick<Channel, "id" | "name" | "pinned">, reload: () => void, say: (msg: string, error?: boolean) => void) {
+  try {
+    await api.pinChannel(c.id, !c.pinned);
+    say(c.pinned ? `${c.name} is off your side menu.` : `${c.name} is pinned to your side menu.`);
+    reload();
+  } catch (e) {
+    say((e as Error).message, true);
+  }
+}

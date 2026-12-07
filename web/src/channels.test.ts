@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Channel, ChannelEntry, Library } from "./api";
-import { channelLetters, entryTitle, guideBlock, neighbours, rulesSummary, scopeLabel, sizeLine } from "./channels";
+import { channelLetters, entryTitle, guideBlock, navOpenKey, neighbours, readNavOpen, rulesSummary, scopeLabel, sizeLine, storeNavOpen } from "./channels";
 import { parseRoute } from "./router";
 
 const e = (more: Partial<ChannelEntry>): ChannelEntry =>
@@ -45,5 +45,19 @@ describe("channels", () => {
     const list = [{ id: 1 }, { id: 2 }, { id: 3 }] as Channel[];
     expect(neighbours(list, 1)).toEqual({ up: list[1], down: list[2] });
     expect(neighbours([list[0]], 1)).toEqual({});
+  });
+});
+
+describe("the side menu's Channels group", () => {
+  it("is open by default and remembers being folded, per profile", () => {
+    const m = new Map<string, string>();
+    const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    const k = navOpenKey(7);
+    expect(readNavOpen(k, st)).toBe(true);
+    storeNavOpen(k, false, st);
+    expect(readNavOpen(k, st)).toBe(false);
+    expect(readNavOpen(navOpenKey(8), st)).toBe(true);
+    storeNavOpen(k, true, st);
+    expect(m.size).toBe(0);
   });
 });

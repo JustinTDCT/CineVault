@@ -22,13 +22,14 @@ const personalNumbers = 100
 const sqlChannelCols = `c.id, c.number, c.name, COALESCE(c.owner_id, 0), COALESCE(u.name, ''), c.scope, c.share_with,
 	COALESCE((SELECT array_agg(p.user_id ORDER BY p.user_id) FROM channel_picks p WHERE p.channel_id = c.id), '{}'),
 	c.rules, c.record_history, c.rating, c.item_count, c.total_seconds, c.stale, c.cursor,
-	COALESCE((SELECT m.state FROM channel_members m WHERE m.channel_id = c.id AND m.user_id = $1::bigint), '')`
+	COALESCE((SELECT m.state FROM channel_members m WHERE m.channel_id = c.id AND m.user_id = $1::bigint), ''),
+	EXISTS (SELECT 1 FROM channel_pins p WHERE p.channel_id = c.id AND p.user_id = $1::bigint)`
 
 func scanChannel(r pgx.Row) (catalog.Channel, error) {
 	var c catalog.Channel
 	var rules, cursor []byte
 	err := r.Scan(&c.ID, &c.Number, &c.Name, &c.OwnerID, &c.OwnerName, &c.Scope, &c.ShareWith, &c.Picks,
-		&rules, &c.RecordHistory, &c.Rating, &c.ItemCount, &c.TotalSeconds, &c.Stale, &cursor, &c.Member)
+		&rules, &c.RecordHistory, &c.Rating, &c.ItemCount, &c.TotalSeconds, &c.Stale, &cursor, &c.Member, &c.Pinned)
 	if err != nil {
 		return c, err
 	}
@@ -156,6 +157,20 @@ func (d *DB) SetChannelMember(ctx context.Context, id int64, state string) error
 	}
 	_, err := d.Pool.Exec(ctx, `INSERT INTO channel_members (channel_id, user_id, state) VALUES ($1, $2, $3)
 		ON CONFLICT (channel_id, user_id) DO UPDATE SET state = EXCLUDED.state`, id, *who, state)
+	return err
+}
+
+// PinChannel pins a channel to the person's side menu, or unpins it.
+func (d *DB) PinChannel(ctx context.Context, id int64, pinned bool) error {
+	who := catalog.Person(ctx)
+	if who == nil {
+		return nil
+	}
+	if !pinned {
+		_, err := d.Pool.Exec(ctx, `DELETE FROM channel_pins WHERE channel_id = $1 AND user_id = $2`, id, *who)
+		return err
+	}
+	_, err := d.Pool.Exec(ctx, `INSERT INTO channel_pins (channel_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, *who)
 	return err
 }
 

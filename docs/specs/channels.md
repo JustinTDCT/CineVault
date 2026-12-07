@@ -23,7 +23,7 @@ A channel plays your own libraries back to back like a TV station: an all-music-
 | 12 | Live and shared channels | Live is **one schedule per channel**: Bob's live channel shows Joe the same thing if Joe adds it. |
 | 13 | A channel that runs out | A fresh shuffle each time round, no repeats until everything has played once, and never the same item twice in a row. |
 | 14 | Numbers | **Channel numbers, one list for the server.** Admins number server-wide channels; personal channels take the next free number. Each person can reorder their own Guide. |
-| 15 | Where it lives | A **Channels** group in the side menu with **+ New channel** and a **Guide**; **Settings → Channels** lists channels shared with you, to Add. |
+| 15 | Where it lives | One **Channels** line in the side menu opens the **Guide** (which has **+ New channel**). Each person **pins** the channels they want; pinned ones sit under Channels in a group that **folds away** (changed 6 Dec, so channels don't fill the side menu; pins in `channel_pins`, migration 0048; folded or not is kept per person in the browser). **Settings → Channels** lists channels shared with you, to Add. |
 | 16 | When | **Phase 1 next** (it needs nothing new from HTTPS), then HTTPS, remote access and linked servers; sharing channels between servers comes with linked servers. |
 
 ## 2. A channel

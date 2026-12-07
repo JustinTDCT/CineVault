@@ -16,6 +16,7 @@ const paths: Record<string, string> = {
   analysis: "M3 12h3l3-7 4 14 3-10 2 3h3",
   subtitles: "M3 5h18v14H3zM7 15h4M13 15h4M7 11h10",
   channels: "M3 7h18v13H3zM8 2l4 5 4-5",
+  pin: "M9 3h6l-1 6 4 4H6l4-4zM12 13v8",
   guide: "M3 4h18v16H3zM3 9h18M9 9v11",
   duplicates: "M8 8h12v12H8zM4 16V4h12",
   watchlist: "M6 3h12v18l-6-4-6 4z",

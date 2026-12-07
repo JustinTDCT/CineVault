@@ -29,6 +29,7 @@ type ChannelStore interface {
 	SaveChannel(ctx context.Context, c catalog.Channel) (int64, error)
 	DeleteChannel(ctx context.Context, id int64) error
 	SetChannelMember(ctx context.Context, id int64, state string) error
+	PinChannel(ctx context.Context, id int64, pinned bool) error
 	MarkChannelsStale(ctx context.Context) error
 	ChannelPreview(ctx context.Context, rules channels.Rules, f catalog.ChannelItemFilter) (catalog.ChannelSummary, error)
 	RebuildChannelItems(ctx context.Context, c catalog.Channel, f catalog.ChannelItemFilter) ([]channels.Item, error)
@@ -188,6 +189,7 @@ func (s *Server) channelRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/channels/{id}", s.deleteChannel)
 	mux.HandleFunc("POST /api/channels/{id}/copy", s.copyChannel)
 	mux.HandleFunc("PUT /api/channels/{id}/member", s.channelMember)
+	mux.HandleFunc("PUT /api/channels/{id}/pin", s.pinChannel)
 	mux.HandleFunc("GET /api/channels/{id}/now", s.channelNow)
 	mux.HandleFunc("GET /api/channels/{id}/ondemand", s.channelOnDemand)
 	mux.HandleFunc("POST /api/channels/{id}/ondemand", s.channelOnDemand)
@@ -576,6 +578,27 @@ func (s *Server) channelMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// pinChannel is PUT /api/channels/{id}/pin {"pinned": true}: the person's
+// side menu.
+func (s *Server) pinChannel(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.watchable(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Pinned bool `json:"pinned"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, `Send {"pinned": true or false}.`)
+		return
+	}
+	if err := s.opt.Channels.PinChannel(r.Context(), c.ID, body.Pinned); err != nil {
+		s.internalError(w, "pin the channel", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"pinned": body.Pinned})
 }
 
 func (s *Server) previewChannel(w http.ResponseWriter, r *http.Request) {

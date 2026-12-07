@@ -15,6 +15,7 @@ type fakeChannels struct {
 	list   []catalog.Channel
 	saved  []catalog.Channel
 	member map[int64]string
+	pins   []int64
 }
 
 func (f *fakeChannels) Channels(context.Context) ([]catalog.Channel, error) {
@@ -47,6 +48,10 @@ func (f *fakeChannels) SetChannelMember(_ context.Context, id int64, st string) 
 	return nil
 }
 func (f *fakeChannels) MarkChannelsStale(context.Context) error { return nil }
+func (f *fakeChannels) PinChannel(_ context.Context, id int64, on bool) error {
+	f.pins = append(f.pins, id)
+	return nil
+}
 func (f *fakeChannels) ChannelPreview(context.Context, channels.Rules, catalog.ChannelItemFilter) (catalog.ChannelSummary, error) {
 	return catalog.ChannelSummary{Items: 3}, nil
 }
@@ -183,6 +188,9 @@ func TestChannelsNeedASubscription(t *testing.T) {
 	}
 	if code, body := do("POST", "/api/channels", `{"name": "80s", "scope": "shared", "rules": {"groups": [{"libraries": [1], "year_from": 1980, "year_to": 1989}]}}`); code != 200 || !strings.Contains(body, `"name": "80s"`) {
 		t.Errorf("save: %d %s", code, body)
+	}
+	if code, _ := do("PUT", "/api/channels/1/pin", `{"pinned": true}`); code != 200 || len(store.pins) != 1 {
+		t.Errorf("pin: %d", code)
 	}
 	if code, body := do("POST", "/api/channels/preview", `{"rules": {"groups": [{"libraries": [1]}]}}`); code != 200 || !strings.Contains(body, `"items": 3`) {
 		t.Errorf("preview: %d %s", code, body)

@@ -36,6 +36,8 @@ type Channel struct {
 	Added    bool `json:"added,omitempty"`
 	Hidden   bool `json:"hidden,omitempty"`
 	Editable bool `json:"editable"`
+	// Pinned to the person's side menu.
+	Pinned bool `json:"pinned,omitempty"`
 	// Member is the person's own list entry: "added", "hidden" or "".
 	Member string `json:"-"`
 	Stale  bool   `json:"-"`

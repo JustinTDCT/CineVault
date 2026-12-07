@@ -549,6 +549,8 @@ export interface Channel {
   added?: boolean;
   hidden?: boolean;
   editable: boolean;
+  /** Pinned to the person's side menu. */
+  pinned?: boolean;
 }
 
 export interface ChannelsList {
@@ -1259,6 +1261,7 @@ export const api = {
   saveChannel: (c: ChannelSave, id?: number) => request<Channel>(id ? "PUT" : "POST", id ? `/api/channels/${id}` : "/api/channels", c),
   deleteChannel: (id: number) => request<{ ok: boolean }>("DELETE", `/api/channels/${id}`),
   copyChannel: (id: number) => request<Channel>("POST", `/api/channels/${id}/copy`),
+  pinChannel: (id: number, pinned: boolean) => request<{ pinned: boolean }>("PUT", `/api/channels/${id}/pin`, { pinned }),
   channelMember: (id: number, state: "added" | "hidden" | "") => request<{ ok: boolean }>("PUT", `/api/channels/${id}/member`, { state }),
   previewChannel: (rules: ChannelRules) => request<{ items: number; seconds: number; rating?: string }>("POST", "/api/channels/preview", { rules }),
   channelPeople: () => request<{ id: number; name: string; kind: string }[]>("GET", "/api/channels/people"),

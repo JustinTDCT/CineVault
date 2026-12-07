@@ -20,7 +20,7 @@ import { HistoryPage } from "./components/PlayHistory";
 import { ChannelPage } from "./pages/ChannelPage";
 import { ChannelEditor } from "./pages/ChannelEditor";
 import { GuidePage } from "./pages/GuidePage";
-import { ChannelsContext } from "./channels";
+import { ChannelsContext, navOpenKey, readNavOpen, storeNavOpen } from "./channels";
 
 export function App() {
   const route = useRoute();
@@ -32,6 +32,9 @@ export function App() {
     api.channels().then(setChannelList, () => setChannelList(null));
   }, []);
   useEffect(loadChannels, [loadChannels, who?.profile.id]);
+  // The Channels group's pinned channels, folded or not (per profile, this browser).
+  const [channelsOpen, setChannelsOpen] = useState(() => readNavOpen(navOpenKey(who?.profile.id)));
+  useEffect(() => setChannelsOpen(readNavOpen(navOpenKey(who?.profile.id))), [who?.profile.id]);
   // Without accounts (tests) everything shows, as before.
   const admin = !who || who.profile.is_admin;
   const [libraries, setLibraries] = useState<Library[] | null>(null);
@@ -56,6 +59,7 @@ export function App() {
   }, [route, libraries, admin]);
 
   const currentLibraryId = route.page === "library" || route.page === "title" ? route.libraryId : null;
+  const sub = (p: { className: string }) => ({ ...p, className: `${p.className} cv-nav-sub` });
   const current = (yes: boolean) => (yes ? { "aria-current": "page" as const, className: "cv-nav-item is-current" } : { className: "cv-nav-item" });
 
   return (
@@ -86,21 +90,37 @@ export function App() {
           </a>
           {channelList?.subscribed ? (
             <>
-              <div className="cv-nav-label">Channels</div>
-              <a {...linkTo("/guide")} {...current(route.page === "guide")}>
-                <Icon name="guide" />
-                Guide
-              </a>
-              {channelList.channels.map((c) => (
-                <a key={c.id} {...linkTo(`/channels/${c.id}`)} {...current(route.page === "channel" && route.channelId === c.id)}>
-                  <span className="cv-nav-number">{c.number}</span>
-                  {c.name}
+              <div className="cv-nav-group">
+                <a {...linkTo("/guide")} {...current(route.page === "guide")}>
+                  <Icon name="channels" />
+                  Channels
                 </a>
-              ))}
-              <a {...linkTo("/channels/new")} {...current(route.page === "channelEdit" && route.channelId === 0)}>
-                <Icon name="plus" />
-                <span className="cv-nav-add">New channel</span>
-              </a>
+                {channelList.channels.some((c) => c.pinned) ? (
+                  <button
+                    type="button"
+                    className={`cv-nav-toggle${channelsOpen ? " is-open" : ""}`}
+                    aria-expanded={channelsOpen}
+                    aria-label={channelsOpen ? "Hide pinned channels" : "Show pinned channels"}
+                    title={channelsOpen ? "Hide pinned channels" : "Show pinned channels"}
+                    onClick={() => {
+                      storeNavOpen(navOpenKey(who?.profile.id), !channelsOpen);
+                      setChannelsOpen(!channelsOpen);
+                    }}
+                  >
+                    <Icon name="chevron" />
+                  </button>
+                ) : null}
+              </div>
+              {channelsOpen
+                ? channelList.channels
+                    .filter((c) => c.pinned)
+                    .map((c) => (
+                      <a key={c.id} {...linkTo(`/channels/${c.id}`)} {...sub(current(route.page === "channel" && route.channelId === c.id))}>
+                        <span className="cv-nav-number">{c.number}</span>
+                        {c.name}
+                      </a>
+                    ))
+                : null}
             </>
           ) : null}
           {libraries?.length ? <div className="cv-nav-label">Libraries</div> : null}

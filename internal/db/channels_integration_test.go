@@ -123,6 +123,21 @@ func TestIntegrationChannels(t *testing.T) {
 	if s, _ := d.Channel(me, srv); s.Member != "hidden" {
 		t.Errorf("member %q", s.Member)
 	}
+	if err := d.PinChannel(me, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := d.Channel(me, id); !c.Pinned {
+		t.Error("not pinned")
+	}
+	if c, _ := d.Channel(ctx, id); c.Pinned {
+		t.Error("pinned for nobody in particular")
+	}
+	if err := d.PinChannel(me, id, false); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := d.Channel(me, id); c.Pinned {
+		t.Error("still pinned")
+	}
 	if _, _, _, ok, _ := d.OnDemand(me, id); ok {
 		t.Error("an On demand place before any")
 	}

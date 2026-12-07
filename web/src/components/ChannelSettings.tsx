@@ -1,5 +1,5 @@
 import { api, type Channel } from "../api";
-import { channelLabel, scopeLabel, sizeLine, useChannels } from "../channels";
+import { channelLabel, scopeLabel, sizeLine, togglePin, useChannels } from "../channels";
 import { linkTo } from "../router";
 import { toast } from "./Toast";
 
@@ -36,7 +36,14 @@ export function ChannelSettings() {
           {c.rating ? ` · ${c.rating}` : ""}
         </p>
       </div>
-      <div className="cv-actions">{action}</div>
+      <div className="cv-actions">
+        {list.channels.some((x) => x.id === c.id) ? (
+          <button type="button" className="cv-btn cv-btn--small" onClick={() => togglePin(c, reload, toast)}>
+            {c.pinned ? "Unpin" : "Pin"}
+          </button>
+        ) : null}
+        {action}
+      </div>
     </li>
   );
   return (

@@ -3,7 +3,7 @@ import { api, type Channel, type NowPlaying } from "../api";
 import { ChannelPlayer } from "../components/ChannelPlayer";
 import { LibrariesContext } from "../components/Overlays";
 import { toast } from "../components/Toast";
-import { channelLetters, clock, entryEnd, entryTitle, rulesSummary, scopeLabel, sizeLine, useChannels } from "../channels";
+import { channelLetters, clock, entryEnd, entryTitle, rulesSummary, scopeLabel, sizeLine, togglePin, useChannels } from "../channels";
 import { linkTo, navigate } from "../router";
 
 /** A channel's page: what's on now and next, Watch live or On demand, and
@@ -87,6 +87,18 @@ export function ChannelPage({ channelId }: { channelId: number }) {
             Edit…
           </a>
         ) : null}
+        <button
+          type="button"
+          className="cv-btn"
+          onClick={() =>
+            togglePin(channel, () => {
+              reload();
+              load();
+            }, toast)
+          }
+        >
+          {channel.pinned ? "Unpin from side menu" : "Pin to side menu"}
+        </button>
         <button type="button" className="cv-btn" onClick={() => act(() => api.copyChannel(channel.id).then((c) => navigate(`/channels/${c.id}/edit`)), "Copied: it's yours to change.")}>
           Make a copy
         </button>

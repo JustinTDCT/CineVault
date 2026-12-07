@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type Channel, type ChannelEntry } from "../api";
-import { channelLetters, clock, entryTitle, guideBlock, useChannels } from "../channels";
+import { channelLetters, clock, entryTitle, guideBlock, togglePin, useChannels } from "../channels";
+import { Icon } from "../components/Icon";
+import { toast } from "../components/Toast";
 import { linkTo, navigate } from "../router";
 
 const HOURS = 4;
@@ -8,7 +10,7 @@ const HOURS = 4;
 /** The Guide: every channel the person has, what's on now and over the next
  *  few hours. A slot tunes in live. */
 export function GuidePage() {
-  const { list } = useChannels();
+  const { list, reload } = useChannels();
   const [data, setData] = useState<{ from: string; rows: { channel: Channel; entries: ChannelEntry[] }[] } | null>(null);
   const [problem, setProblem] = useState("");
   const [now, setNow] = useState(() => new Date());
@@ -55,6 +57,7 @@ export function GuidePage() {
         <div className="guide-grid" role="grid" aria-label="Channels by time">
           <div className="guide-row guide-row--times" role="row">
             <div className="guide-channel" role="columnheader" />
+            <div className="guide-pin-col" />
             <div className="guide-track">
               {marks.map((m, i) => (
                 <span key={i} className="guide-time" style={{ left: `${(i / marks.length) * 100}%` }}>
@@ -72,6 +75,16 @@ export function GuidePage() {
                 </span>
                 <span className="guide-name">{channel.name}</span>
               </a>
+              <button
+                type="button"
+                className={`guide-pin${channel.pinned ? " is-on" : ""}`}
+                aria-pressed={!!channel.pinned}
+                aria-label={channel.pinned ? `Unpin ${channel.name} from the side menu` : `Pin ${channel.name} to the side menu`}
+                title={channel.pinned ? "Pinned to your side menu (click to unpin)" : "Pin to your side menu"}
+                onClick={() => togglePin(channel, reload, toast)}
+              >
+                <Icon name="pin" />
+              </button>
               <div className="guide-track">
                 {nowLeft >= 0 && nowLeft <= 100 ? <span className="guide-now" style={{ left: `${nowLeft}%` }} aria-hidden="true" /> : null}
                 {entries.map((e) => {
