@@ -16,6 +16,7 @@ Everything else in CineVault is free, and the free server never depends on the c
 - **Age ratings from the cache**, which win over TMDb's, for every kind of library.
 - **Music video credits:** the MTV-style artist, song, album, label and director overlay as a music video plays.
 - **Explicit and clean marks** for songs and music videos agreed across servers and from the cache's research (a file's own mark still wins).
+- **Channels** (planned, next): your libraries played back to back like TV stations, live or on demand ([docs/specs/channels.md](docs/specs/channels.md)).
 - **Subtitle downloads:** Settings → Subtitles (greyed out without a subscription), the background job for missing languages, **Find subtitles…** in the player, and sync to the audio.
 - **Report a mistake** on a title's edition, with fixes reaching every subscriber.
 - **Update checks** for changed records (on a schedule you choose, or Check now).
@@ -77,12 +78,13 @@ Free servers can still **share which titles they have** (on by default, Settings
 **Next, in order** (the owner's list of 4 Dec; the full picture is the CineVault columns of [docs/research/feature-master-list.md](docs/research/feature-master-list.md)):
 1. Subtitle downloads on .59 and .60: the OpenSubtitles key and account in the cache's review UI, then Find subtitles…, the background job and sync on real films
 2. Try the Duplicates page on .60 (built 6 Dec): Gather pHash with Deep scan on a library first, then Find duplicates
-3. Remote access over HTTPS, then linked servers and play reports ([docs/specs/accounts-and-sharing.md](docs/specs/accounts-and-sharing.md) §5–§7)
-4. Collections phase 2: one card or members in library grids, Part of on title pages, Play and Up Next in collection order; then phase 3 (seasons and episodes as entries, pinned editions, placeholders from a TMDb search)
-5. Keep a title's progress and edits when its files move or are renamed within a library (MET-31)
-6. Search, with an Include in search switch per library (as Show on Home), then favourites
-7. The analysis tasks shown as "Coming later": intros and credits, seek-bar previews, chapter pictures, loudness, commercials
-8. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service
+3. Channels, phase 1 ([docs/specs/channels.md](docs/specs/channels.md); subscribers only): channels built from rules over any libraries, played live or on demand, with numbers and a Guide; personal, shared and server-wide
+4. Remote access over HTTPS, then linked servers and play reports ([docs/specs/accounts-and-sharing.md](docs/specs/accounts-and-sharing.md) §5–§7)
+5. Collections phase 2: one card or members in library grids, Part of on title pages, Play and Up Next in collection order; then phase 3 (seasons and episodes as entries, pinned editions, placeholders from a TMDb search)
+6. Keep a title's progress and edits when its files move or are renamed within a library (MET-31)
+7. Search, with an Include in search switch per library (as Show on Home), then favourites
+8. The analysis tasks shown as "Coming later": intros and credits, seek-bar previews, chapter pictures, loudness, commercials
+9. A Settings section for transcoding (device, throttle values), QSV and VA-API, running as a systemd service
 
 ## Development quick start
 

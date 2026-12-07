@@ -200,8 +200,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | LTV-03 | Program guide (XMLTV, Schedules Direct, built-in) | Paid | Paid | Yes | — | Emby includes free guide data for the US, Canada and UK. | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-04 | DVR recording and series rules | Paid | Paid | Yes | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-05 | Multiple guide sources for multiple tuners | Requested | — | Yes | 611 (Plex) |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
-| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). | **Not started** | — | Live TV and DVR aren't on the plan yet. |
-| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
+| LTV-06 | Channel groups, renaming and reordering **Gap** | Requested | — | Planned | 437 (Plex) | Jellyfin: IPTV channel groups planned (376). | **Not started** | — | Channel numbers and ordering come with Channels (one list per server; each person orders their Guide). |
+| LTV-07 | Virtual channels from your own library (PseudoTV) **Gap** | Requested | — | — | 622 (Plex) |  | **Not started** | — | Channels (docs/specs/channels.md, decided 6 Dec; subscribers): rules over any libraries, live or on demand, numbers and a Guide. Phase 1 is next. |
 | LTV-08 | Skip commercials in recordings | Paid | — | Partial | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 | LTV-09 | Tvheadend and Vu+ backends **Gap** | No | Plugin | Plugin | — |  | **Not started** | — | Live TV and DVR aren't on the plan yet. |
 
