@@ -25,6 +25,10 @@ type RemoteControl struct {
 	Set       func(ctx context.Context, s remote.Settings) error
 	Certs     *remote.Certs
 	Listeners *remote.Listeners
+	Router    *remote.Router
+	// Handoff checks an own domain's CNAME to the free name (tests
+	// replace it; nil: remote.HandoffOK).
+	Handoff func(ctx context.Context, from, to string) error
 }
 
 // DeviceStore keeps where signed-in devices were last seen, for the
@@ -178,6 +182,7 @@ func (s *Server) remoteRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/settings/remote", s.putRemote)
 	mux.HandleFunc("POST /api/settings/remote/certificate", s.uploadCertificate)
 	mux.HandleFunc("POST /api/settings/remote/renew", s.renewCertificate)
+	mux.HandleFunc("POST /api/settings/remote/retry", s.retryRemote)
 	mux.HandleFunc("GET /api/me/devices", s.myDevices)
 	mux.HandleFunc("DELETE /api/me/devices/{id}", s.signOutMyDevice)
 	mux.HandleFunc("GET /api/devices", s.allDevices)
@@ -197,6 +202,21 @@ type RemoteView struct {
 	// You: the address this request came from, and whether that's home.
 	YourAddress string `json:"your_address"`
 	YouAreHome  bool   `json:"you_are_home"`
+	// The free DNS service (its key is never sent, only whether it's set),
+	// opening ports on the router, and whether the home's outside address
+	// is shared ("cgnat") or behind a second router ("double").
+	DNS     remote.DNSInfo    `json:"dns"`
+	Router  remote.RouterInfo `json:"router"`
+	Shared  string            `json:"shared,omitempty"`
+	Handoff *HandoffView      `json:"handoff,omitempty"`
+}
+
+// HandoffView is the CNAME record an own domain needs for the DNS check.
+type HandoffView struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	OK      bool   `json:"ok"`
+	Problem string `json:"problem,omitempty"`
 }
 
 func (s *Server) remoteView(r *http.Request) RemoteView {
@@ -211,6 +231,26 @@ func (s *Server) remoteView(r *http.Request) RemoteView {
 	}
 	if s.opt.Remote.Listeners != nil {
 		out.Listen = s.opt.Remote.Listeners.Status()
+	}
+	if s.opt.Remote.Certs != nil {
+		out.DNS = s.opt.Remote.Certs.DNSStatus()
+	}
+	if s.opt.Remote.Router != nil {
+		out.Router = s.opt.Remote.Router.Status()
+	}
+	out.Shared = remote.Shared(out.Router.ExternalIP, out.DNS.IP)
+	if from, to := set.Handoff(); from != "" && set.UsesDNSCheck() {
+		check := s.opt.Remote.Handoff
+		if check == nil {
+			check = remote.HandoffOK
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		err := check(ctx, from, to)
+		cancel()
+		out.Handoff = &HandoffView{From: from, To: to, OK: err == nil}
+		if err != nil {
+			out.Handoff.Problem = err.Error()
+		}
 	}
 	return out
 }
@@ -234,14 +274,32 @@ func (s *Server) putRemote(w http.ResponseWriter, r *http.Request) {
 	if s.remoteOff(w) {
 		return
 	}
-	var set remote.Settings
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&set); err != nil {
+	var body struct {
+		remote.Settings
+		// DNSToken is the DNS service's key: kept apart, never sent back;
+		// "" removes it, left out keeps it.
+		DNSToken *string `json:"dns_token"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "Send the remote access settings as JSON.")
 		return
 	}
+	set := body.Settings
 	if err := set.Check(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if c := s.opt.Remote.Certs; c != nil {
+		if body.DNSToken != nil {
+			if err := c.SetDNSToken(*body.DNSToken); err != nil {
+				s.internalError(w, "keep the DNS key", err)
+				return
+			}
+		}
+		if set.DNS.Provider != "" && !c.HasDNSToken() {
+			writeError(w, http.StatusBadRequest, "Paste the key (token) from "+map[string]string{remote.DNSDeSEC: "deSEC", remote.DNSDuckDNS: "Duck DNS"}[set.DNS.Provider]+".")
+			return
+		}
 	}
 	// Turning on "only from home" from outside would lock the person out.
 	if set.AdminHomeOnly && !visitor(r).Home {
@@ -289,6 +347,25 @@ func (s *Server) renewCertificate(w http.ResponseWriter, r *http.Request) {
 	go func() { _ = s.opt.Remote.Certs.Renew(context.Background(), true) }()
 	time.Sleep(50 * time.Millisecond) // so the page sees "working"
 	writeJSON(w, http.StatusAccepted, s.remoteView(r))
+}
+
+// retryRemote is POST /api/settings/remote/retry: open the router's ports
+// and point the name here again now.
+func (s *Server) retryRemote(w http.ResponseWriter, r *http.Request) {
+	if s.remoteOff(w) {
+		return
+	}
+	set := s.remoteNow()
+	if s.opt.Remote.Router != nil {
+		s.opt.Remote.Router.Refresh(set)
+	}
+	if c := s.opt.Remote.Certs; c != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		_ = c.PointNow(ctx)
+		cancel()
+	}
+	time.Sleep(50 * time.Millisecond)
+	writeJSON(w, http.StatusOK, s.remoteView(r))
 }
 
 func (s *Server) devicesOff(w http.ResponseWriter) bool {

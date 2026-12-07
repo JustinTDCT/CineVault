@@ -334,14 +334,19 @@ func run(log *slog.Logger) error {
 	}
 	certs := &remote.Certs{Dir: filepath.Join(cfg.DataDir, "tls"), Log: log}
 	listeners := &remote.Listeners{Certs: certs, Log: log}
+	router := &remote.Router{Log: log}
 	applyRemote := func(rs remote.Settings) {
+		router.Apply(rs)
 		if err := certs.Apply(rs); err != nil && rs.ServesTLS() {
 			log.Warn("https: certificate", "error", err)
 		}
 		listeners.Apply(rs)
-		if rs.Mode == remote.ModeLetsEncrypt {
-			go func() { _ = certs.Renew(context.Background(), false) }()
-		}
+		go func() {
+			_ = certs.PointNow(context.Background())
+			if rs.Mode == remote.ModeLetsEncrypt {
+				_ = certs.Renew(context.Background(), false)
+			}
+		}()
 	}
 	var display atomic.Value
 	display.Store(server.Display{RatingRegion: server.DefaultRatingRegion})
@@ -582,6 +587,7 @@ func run(log *slog.Logger) error {
 			},
 			Certs:     certs,
 			Listeners: listeners,
+			Router:    router,
 		},
 		Devices: database,
 		Display: &server.DisplaySettings{
@@ -639,6 +645,7 @@ func run(log *slog.Logger) error {
 	listeners.Handler = handler
 	applyRemote(remoteSet.Load().(remote.Settings))
 	defer listeners.Close()
+	defer router.Close()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           handler,
@@ -682,6 +689,7 @@ func run(log *slog.Logger) error {
 	go autoCollections.Run(ctx)
 	go api.RunChannels(ctx)
 	go certs.Run(ctx)
+	go certs.KeepPointed(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
 	errc := make(chan error, 1)

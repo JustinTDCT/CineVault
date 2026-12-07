@@ -77,7 +77,8 @@ func (l *Listeners) Apply(s Settings) {
 		l.status.HTTPS, l.status.HTTPSErr = "", ""
 	}
 
-	if s.Mode == ModeLetsEncrypt {
+	// The port-80 check's listener: not needed when checking by DNS.
+	if s.Mode == ModeLetsEncrypt && !s.UsesDNSCheck() {
 		if l.acmeSrv == nil || l.acmePort != s.ACMEPort {
 			l.stop(&l.acmeSrv)
 			l.status.ACME, l.status.ACMEError = "", ""

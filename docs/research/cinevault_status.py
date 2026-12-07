@@ -19,7 +19,7 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "6 Dec 2026"
+UPDATED = "7 Dec 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
@@ -140,15 +140,15 @@ STATUS = {
     "SOC-06": ("N", "", "Trakt sync (the cache already holds a Trakt key for ratings)."),
     "SOC-07": ("N", "", "Last.fm and ListenBrainz scrobbling."),
     # Remote access & sharing
-    "REM-01": ("P", "Remote access phase 1 (6 Dec, not yet on .60): HTTPS from outside on your own domain or IP and port, no relay; HTTPS only from outside; 20 failed sign-ins per outside address wait 30 min; Settings and admin changes only from home (a switch); extra home addresses and subnets; trusted proxies; signed-in devices with Sign out. Spec: docs/specs/remote-access.md.", "Try it on .60; phase 2: UPnP (on by default) and Let's Encrypt by DNS; a remote quality limit (PLY-09, REM-08)."),
-    "REM-02": ("X", "", "The owner's decision (6 Dec): no relay or CineVault-run server in the path. UPnP (remote access phase 2), a reverse proxy or Tailscale cover most cases."),
+    "REM-01": ("P", "Remote access (6–7 Dec, not yet on .60): \"Set it up for me\" with a free name (deSEC or Duck DNS) or your own domain; Let's Encrypt by DNS (no port 80; an own domain hands the check over with a CNAME); dynamic DNS; router port by UPnP or NAT-PMP; CGNAT and second routers explained; no relay or CineVault middleman. Advanced: upload, reverse proxy, self-signed, port 80. HTTPS only from outside; failed sign-ins slowed per address; Settings only from home; home subnets; signed-in devices. Spec: docs/specs/remote-access.md.", "Try it on .60 with home.cine-vault.tv; a remote quality limit (PLY-09, REM-08); linked servers checking each other (phase 3)."),
+    "REM-02": ("X", "", "The owner's decision (6–7 Dec): no relay or CineVault-run server in the path. UPnP/NAT-PMP, dynamic DNS through deSEC or Duck DNS, a reverse proxy or a VPN such as Tailscale cover most homes; CGNAT is detected and explained."),
     "REM-03": ("N", "", "Find the server on the home network."),
     "REM-04": ("N", "", "Share libraries with other users (needs accounts)."),
     "REM-05": ("N", "", "Expiring share links for one file."),
     "REM-06": ("N", "", "Comes with the apps."),
     "REM-07": ("N", "", "Merge libraries from several servers."),
     "REM-08": ("N", "", "Bandwidth limits per user."),
-    "REM-09": ("P", "The HTTPS port listens on IPv6 as well as IPv4, and IPv6 home ranges (::1, fc00::/7, fe80::/10) count as home (6 Dec).", "Tried over IPv6 from outside; UPnP/IPv6 firewall opening (phase 2)."),
+    "REM-09": ("P", "The HTTPS port listens on IPv6 as well as IPv4, and IPv6 home ranges (::1, fc00::/7, fe80::/10) count as home (6 Dec).", "Tried over IPv6 from outside; AAAA records and IPv6 pinholes (remote access phase 3)."),
     # Offline & downloads
     "OFF-01": ("P", "The original file can be downloaded in the browser.", "Downloads in the apps."),
     "OFF-02": ("N", "", "Keep downloads up to date."),
@@ -246,7 +246,7 @@ STATUS.update({
     "USR-15": ("P", "Overlay layouts per library.", "A per-user layout that overrides the library's."),
     "HOM-12": ("N", "", "Each person orders the side menu's libraries (accounts are built, so this can be done)."),
     "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, whether unrated titles show (hidden by default), downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
-    "ADM-15": ("T", "Settings → Remote access (6 Dec, sandbox-tested, not yet on .60): Let's Encrypt (default; HTTP-01 on 8480, renewed 30 days ahead), an uploaded certificate and key (PEM, checked to match), a reverse proxy, or self-signed (for an IP); HTTPS on 8443.", "Try it on .60 with a real domain; Let's Encrypt by DNS (phase 2)."),
+    "ADM-15": ("T", "Settings → Remote access (6–7 Dec, sandbox-tested, not yet on .60): Let's Encrypt by DNS through deSEC or Duck DNS (default; an own domain hands the check over with a CNAME) or on port 80, renewed 30 days ahead; an uploaded certificate and key (PEM, checked to match); a reverse proxy; or self-signed (for an IP); HTTPS on 8443.", "Try it on .60 with home.cine-vault.tv; Cloudflare as a DNS service (phase 3)."),
     "MET-31": ("P", "Each file's fingerprint (its size plus a hash of its first and last 64 KiB) is stored; files of a deleted library kept for later get their details back by it, in any folder and under any name.", "Within a library: when a scan finds a new file whose fingerprint matches a missing one, move that file to its new path instead of adding it, keeping progress, edits, edition and analysis results. Matters now that a library can have several folders (30 Nov)."),
 })
 

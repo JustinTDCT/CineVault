@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -134,5 +135,51 @@ func TestRemoteRules(t *testing.T) {
 	// Bad settings are refused with a reason.
 	if code, body := home.do("PUT", "/api/settings/remote", map[string]any{"mode": "letsencrypt", "address": "203.0.113.7"}); code != 400 || !strings.Contains(body, "domain names") {
 		t.Errorf("Let's Encrypt for an IP: %d %s", code, body)
+	}
+}
+
+func TestRemoteDNSKey(t *testing.T) {
+	store := newMemAccounts()
+	code := "K7QM-2XRP"
+	set := remote.Settings{}.Defaulted()
+	certs := &remote.Certs{Dir: t.TempDir(), NewDNS: func(remote.DNSSettings, string) (remote.DNSService, error) { return nil, errors.New("offline") }}
+	s := New(Options{
+		Libraries: &fakeLibraries{},
+		Accounts:  &Accounts{Store: store, SetupCode: func() string { return code }, SetupDone: func() { code = "" }},
+		IsDir:     func(string) bool { return true },
+		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Remote: &RemoteControl{
+			Get:     func() remote.Settings { return set },
+			Set:     func(_ context.Context, rs remote.Settings) error { set = rs; return nil },
+			Certs:   certs,
+			Handoff: func(context.Context, string, string) error { return errors.New("add the CNAME") },
+		},
+	})
+	srv := httptest.NewServer(s.Handler())
+	defer srv.Close()
+	home := newClient(t, srv)
+	home.do("POST", "/api/auth/setup", map[string]any{"code": "K7QM-2XRP", "name": "Justin", "email": "j@example.com",
+		"password": "a long enough password", "pin": "4821"})
+	want := map[string]any{"mode": "letsencrypt", "address": "home.example.com", "dns": map[string]any{"provider": "desec", "name": "me.dedyn.io", "keep_pointed": true}}
+	if code, body := home.do("PUT", "/api/settings/remote", want); code != 400 || !strings.Contains(body, "deSEC") {
+		t.Errorf("no key: %d %s", code, body)
+	}
+	want["dns_token"] = "secret-token-1234"
+	code2, body := home.do("PUT", "/api/settings/remote", want)
+	if code2 != 200 || strings.Contains(body, "secret-token") || !strings.Contains(body, `"token_set": true`) || set.Verify != remote.CheckDNS {
+		t.Fatalf("with key: %d %s", code2, body)
+	}
+	var v RemoteView
+	json.Unmarshal([]byte(body), &v)
+	if v.Handoff == nil || v.Handoff.From != "_acme-challenge.home.example.com" || v.Handoff.To != "_acme-challenge.me.dedyn.io" || v.Handoff.OK {
+		t.Errorf("handoff %+v", v.Handoff)
+	}
+	// Saving again without the key keeps it.
+	delete(want, "dns_token")
+	if code, _ := home.do("PUT", "/api/settings/remote", want); code != 200 || !certs.HasDNSToken() {
+		t.Errorf("kept: %d", code)
+	}
+	if code, body := home.do("POST", "/api/settings/remote/retry", nil); code != 200 {
+		t.Errorf("retry: %d %s", code, body)
 	}
 }

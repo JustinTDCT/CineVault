@@ -31,11 +31,11 @@ type CertInfo struct {
 	Source   string    `json:"source"` // letsencrypt, upload, selfsigned, or "" for none
 	Names    []string  `json:"names,omitempty"`
 	Issuer   string    `json:"issuer,omitempty"`
-	NotAfter time.Time `json:"not_after,omitempty"`
+	NotAfter time.Time `json:"not_after,omitzero"`
 	// Error is the last thing that went wrong getting or loading one;
 	// Working is set while Let's Encrypt is being asked.
 	Error   string    `json:"error,omitempty"`
-	TriedAt time.Time `json:"tried_at,omitempty"`
+	TriedAt time.Time `json:"tried_at,omitzero"`
 	Working bool      `json:"working,omitempty"`
 }
 
@@ -46,8 +46,14 @@ type Certs struct {
 	Log *slog.Logger
 	// ACMEDirectory overrides Let's Encrypt's address (tests).
 	ACMEDirectory string
+	// Handoff checks a CNAME is in place (tests replace it).
+	Handoff func(ctx context.Context, from, to string) error
 	// Now is the clock (tests).
 	Now func() time.Time
+	// NewDNS makes the DNS service from its settings and key, and TXTSeen
+	// waits for a check record to be visible (tests replace both).
+	NewDNS  func(d DNSSettings, token string) (DNSService, error)
+	TXTSeen func(ctx context.Context, svc DNSService, name, value string) error
 
 	mu         sync.Mutex
 	cert       *tls.Certificate
@@ -55,6 +61,7 @@ type Certs struct {
 	settings   Settings
 	challenges map[string]string
 	obtaining  bool
+	dns        DNSInfo
 }
 
 func (c *Certs) now() time.Time {
@@ -391,7 +398,24 @@ func (c *Certs) obtain(ctx context.Context, s Settings) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	client := &acme.Client{DirectoryURL: dir, Key: account, Contact: s.Email}
-	chain, err := client.Obtain(ctx, []string{s.Address}, certKey, c.solve)
+	var chain []byte
+	if s.UsesDNSCheck() {
+		svc, err := c.dnsService(s.DNS)
+		if err != nil {
+			return err
+		}
+		if from, to := s.Handoff(); from != "" {
+			if err := c.handoffOK(ctx, from, to); err != nil {
+				return err
+			}
+		}
+		chain, err = client.ObtainDNS(ctx, []string{s.Address}, certKey, c.solveDNS(svc, s))
+		if err != nil {
+			return err
+		}
+	} else {
+		chain, err = client.Obtain(ctx, []string{s.Address}, certKey, c.solve)
+	}
 	if err != nil {
 		var p *acme.Problem
 		if errors.As(err, &p) && strings.Contains(p.Type, "connection") {
@@ -472,4 +496,11 @@ func LocalAddresses() []string {
 		}
 	}
 	return out
+}
+
+func (c *Certs) handoffOK(ctx context.Context, from, to string) error {
+	if c.Handoff != nil {
+		return c.Handoff(ctx, from, to)
+	}
+	return HandoffOK(ctx, from, to)
 }

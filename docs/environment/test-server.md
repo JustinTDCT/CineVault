@@ -25,9 +25,9 @@ Set in the web app, Settings → Remote access (spec `docs/specs/remote-access.m
 |---|---|
 | 8456 | Plain HTTP, home network only |
 | 8443 | HTTPS (the router forwards the outside port, often 443, here) |
-| 8480 | Let's Encrypt's check (the router forwards outside port 80 here); everything else on it is sent to HTTPS |
+| 8480 | Only with the port-80 check (Advanced): Let's Encrypt's check (the router forwards outside port 80 here); everything else on it is sent to HTTPS. The default DNS check needs no port 80. |
 
-If the VM's firewall is on (`sudo ufw status`), let them in: `sudo ufw allow 8443/tcp` and, for Let's Encrypt, `sudo ufw allow 8480/tcp`. Certificates are kept in `~/.local/share/cinevault/tls/` (mode 600).
+If the VM's firewall is on (`sudo ufw status`), let HTTPS in: `sudo ufw allow 8443/tcp` (and `sudo ufw allow 8480/tcp` only for the port-80 check). Opening the router's port by UPnP or NAT-PMP also needs outgoing UDP to 239.255.255.250:1900 and the router's port 5351, and the replies back. On 7 Dec the owner forwarded outside 8443 → 10.150.125.60:8443 by hand and made `home.cine-vault.tv` an A record to the static address; port 80 is not forwarded. Certificates are kept in `~/.local/share/cinevault/tls/` (mode 600).
 
 ## A2 capabilities relevant to CineVault
 

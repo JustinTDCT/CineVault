@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -36,6 +37,7 @@ type fakeCA struct {
 	keys    map[string]*ecdsa.PublicKey // account URL -> key
 	token   string
 	valid   bool
+	txt     func(domain string) string // what dns-01 checks see
 	csr     *x509.CertificateRequest
 	badOnce bool // answer badNonce once
 	caKey   *ecdsa.PrivateKey
@@ -174,6 +176,15 @@ func (f *fakeCA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		f.json(w, 200, map[string]any{"status": status, "identifier": map[string]string{"value": "media.example.com"},
 			"challenges": []map[string]string{{"type": "dns-01", "url": f.url("/chal/dns"), "token": "x"}, {"type": "http-01", "url": f.url("/chal/1"), "token": f.token}}})
+	case r.URL.Path == "/chal/dns":
+		_, kid, ok := f.verify(w, r)
+		if !ok {
+			return
+		}
+		if f.txt != nil {
+			f.valid = f.txt("media.example.com") == DNSValue("x."+Thumbprint(f.keys[kid]))
+		}
+		f.json(w, 200, map[string]string{"status": "processing"})
 	case r.URL.Path == "/chal/1":
 		_, kid, ok := f.verify(w, r)
 		if !ok {
@@ -279,6 +290,37 @@ func TestObtain(t *testing.T) {
 	_, err = c2.Obtain(context.Background(), []string{"media.example.com"}, certKey, func(token, keyAuth string) func() { return func() {} })
 	if err == nil || !strings.Contains(err.Error(), "took too long") && !strings.Contains(err.Error(), "couldn't be checked") {
 		t.Errorf("a failed check: %v", err)
+	}
+}
+
+func TestObtainDNS(t *testing.T) {
+	ca := newFakeCA(t)
+	var mu sync.Mutex
+	records := map[string]string{}
+	ca.txt = func(d string) string { mu.Lock(); defer mu.Unlock(); return records[d] }
+	acct, _ := NewKey()
+	c := &Client{DirectoryURL: ca.url("/dir"), Key: acct, Poll: time.Millisecond}
+	certKey, _ := NewKey()
+	removed := false
+	chain, err := c.ObtainDNS(context.Background(), []string{"media.example.com"}, certKey, func(_ context.Context, domain, value string) (func(), error) {
+		mu.Lock()
+		records[domain] = value
+		mu.Unlock()
+		return func() { removed = true }, nil
+	})
+	if err != nil || len(chain) == 0 || !removed {
+		t.Fatalf("dns-01: %v, removed %v", err, removed)
+	}
+	if len(DNSValue("a.b")) != 43 {
+		t.Error("the TXT value is base64url of SHA-256")
+	}
+	// A failure to publish is reported, not waited on.
+	c2 := &Client{DirectoryURL: newFakeCA(t).url("/dir"), Key: acct, Poll: time.Millisecond}
+	_, err = c2.ObtainDNS(context.Background(), []string{"media.example.com"}, certKey, func(context.Context, string, string) (func(), error) {
+		return nil, errors.New("the DNS service said no")
+	})
+	if err == nil || !strings.Contains(err.Error(), "said no") {
+		t.Errorf("publish failure: %v", err)
 	}
 }
 

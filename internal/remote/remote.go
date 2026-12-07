@@ -52,6 +52,16 @@ type Settings struct {
 	TrustedProxies []string `json:"trusted_proxies"`
 	// AdminHomeOnly: admin changes and Settings only from the home network.
 	AdminHomeOnly bool `json:"admin_home_only"`
+	// Verify is how Let's Encrypt checks the name: CheckDNS through the DNS
+	// service (no port 80), or CheckHTTP.
+	Verify string `json:"verify,omitempty"`
+	// DNS is the free DNS service (deSEC or Duck DNS). Its key is kept
+	// apart, never in the settings.
+	DNS DNSSettings `json:"dns"`
+	// ManualPorts: don't ask the router to open ports (UPnP, NAT-PMP).
+	ManualPorts bool `json:"manual_ports,omitempty"`
+	// Advanced shows every choice instead of "Set it up for me".
+	Advanced bool `json:"advanced,omitempty"`
 }
 
 // Defaulted fills in what's missing.
@@ -122,6 +132,21 @@ func (s *Settings) Check() error {
 		}
 		s.Address = h
 	}
+	if err := s.DNS.check(); err != nil {
+		return err
+	}
+	if s.Mode == ModeLetsEncrypt && s.Verify == "" {
+		s.Verify = CheckHTTP
+		if s.DNS.Provider != "" {
+			s.Verify = CheckDNS
+		}
+	}
+	if s.Mode != ModeLetsEncrypt {
+		s.Verify = ""
+	}
+	if s.Verify == CheckDNS && s.DNS.Provider == "" {
+		return errors.New("Checking by DNS needs a DNS service (deSEC or Duck DNS).")
+	}
 	switch s.Mode {
 	case ModeOff, ModeUpload, ModeProxy, ModeSelfSigned:
 	case ModeLetsEncrypt:
@@ -142,7 +167,7 @@ func (s *Settings) Check() error {
 			return errors.New("Ports go from 1 to 65535.")
 		}
 	}
-	if s.HTTPSPort == s.ACMEPort {
+	if s.Verify != CheckDNS && s.HTTPSPort == s.ACMEPort {
 		return errors.New("The HTTPS port and the Let's Encrypt check port must differ.")
 	}
 	if s.Email != "" && !strings.Contains(s.Email, "@") {

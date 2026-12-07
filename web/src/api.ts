@@ -526,6 +526,10 @@ export interface RemoteSettings {
   home_networks: string[];
   trusted_proxies: string[];
   admin_home_only: boolean;
+  verify?: "http" | "dns" | "";
+  dns: { provider?: "" | "desec" | "duckdns"; name?: string; keep_pointed?: boolean };
+  manual_ports?: boolean;
+  advanced?: boolean;
 }
 export interface RemoteView {
   settings: RemoteSettings;
@@ -536,6 +540,10 @@ export interface RemoteView {
   local_addresses: string[];
   your_address: string;
   you_are_home: boolean;
+  dns: { token_set: boolean; ip?: string; pointed_at?: string; error?: string };
+  router: { on: boolean; method?: string; external_ip?: string; ports?: { outside: number; inside: number }[]; error?: string; checked_at?: string; working?: boolean };
+  shared?: "" | "cgnat" | "double";
+  handoff?: { from: string; to: string; ok: boolean; problem?: string };
 }
 /** A signed-in device. */
 export interface Device {
@@ -1294,7 +1302,8 @@ export const api = {
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
   remote: () => request<RemoteView>("GET", "/api/settings/remote"),
-  saveRemote: (s: RemoteSettings) => request<RemoteView>("PUT", "/api/settings/remote", s),
+  saveRemote: (s: RemoteSettings, dnsToken?: string) => request<RemoteView>("PUT", "/api/settings/remote", dnsToken === undefined ? s : { ...s, dns_token: dnsToken }),
+  retryRemote: () => request<RemoteView>("POST", "/api/settings/remote/retry"),
   uploadCertificate: (certificate: string, key: string) => request<RemoteView>("POST", "/api/settings/remote/certificate", { certificate, key }),
   renewCertificate: () => request<RemoteView>("POST", "/api/settings/remote/renew"),
   myDevices: () => request<Device[]>("GET", "/api/me/devices"),

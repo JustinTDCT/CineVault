@@ -2510,3 +2510,22 @@ img {
 .device-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .device-row p { margin: 2px 0 0; }
 .device-this { margin-left: 8px; }
+.remote-lead { margin: 0; color: var(--text); }
+.remote-advanced { color: var(--dim); font-size: var(--t-sm); }
+.remote-pick { display: flex; flex-wrap: wrap; gap: 10px; }
+.remote-pick__item { flex: 1 1 15rem; display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.remote-pick__item small { color: var(--dim); font-size: var(--t-sm); }
+.remote-pick__item.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.remote-dns { display: grid; gap: 10px; }
+.remote-records { border-collapse: collapse; width: 100%; font-size: var(--t-sm); }
+.remote-records th { text-align: left; color: var(--dim); font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.remote-records td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.remote-records small { display: block; color: var(--dim); margin-top: 3px; }
+.remote-records code { font-family: var(--font-mono, monospace); }
+.remote-progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.remote-progress__row { display: flex; gap: 10px; align-items: flex-start; }
+.remote-progress__mark { width: 1.4em; text-align: center; font-weight: 700; flex: none; }
+.remote-progress__row.is-ok .remote-progress__mark { color: var(--success, #4ade80); }
+.remote-progress__row.is-bad .remote-progress__mark { color: var(--alert); }
+.remote-progress__row.is-wait .remote-progress__mark, .remote-progress__row.is-off .remote-progress__mark { color: var(--dim); }
+.remote-status--plain { border-style: dashed; }

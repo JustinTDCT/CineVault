@@ -1,55 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Device, type RemoteSettings as Settings, type RemoteView } from "../api";
-import { MODES, certLine, deviceName, lines, routerSteps } from "../remote";
+import { DNS_SERVICES, MODES, certLine, deviceName, lines, ownDomainRecords, routerSteps, statusRows, type DNSService, type StepState } from "../remote";
 import { timeAgo } from "../format";
 import { toast } from "./Toast";
 
-/** Settings → Remote access (admins): HTTPS, the address people use, what
- *  counts as home, and every signed-in device. */
+/** Settings → Remote access (admins): "Set it up for me" by default, every
+ *  choice under Advanced; then who counts as home and signed-in devices. */
 export function RemoteSettingsSection() {
   const [view, setView] = useState<RemoteView | null>(null);
   const [form, setForm] = useState<Settings | null>(null);
-  const [homeText, setHomeText] = useState("");
-  const [proxyText, setProxyText] = useState("");
-  const [cert, setCert] = useState("");
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState("");
   const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const show = useCallback((v: RemoteView, reset = true) => {
     setView(v);
     if (reset) {
-      setForm(v.settings);
-      setHomeText(v.settings.home_networks.join("\n"));
-      setProxyText(v.settings.trusted_proxies.join("\n"));
+      setForm({ ...v.settings, dns: v.settings.dns ?? {} });
+      setToken("");
     }
   }, []);
   useEffect(() => {
     api.remote().then(show, (e: Error) => setProblem(e.message));
   }, [show]);
-  // While Let's Encrypt is being asked, look again.
+  // While something is under way, look again.
   useEffect(() => {
-    if (!view?.certificate.working) return;
-    const t = window.setTimeout(() => api.remote().then((v) => show(v, false), () => {}), 2000);
+    if (!view) return;
+    const busyNow = view.certificate.working || view.router.working || (view.settings.dns?.keep_pointed && !view.dns.ip && !view.dns.error);
+    if (!busyNow) return;
+    const t = window.setTimeout(() => api.remote().then((v) => show(v, false), () => {}), 2500);
     return () => window.clearTimeout(t);
   }, [view, show]);
 
   if (problem) return <p className="cv-notice cv-notice--error">{problem}</p>;
   if (!view || !form) return <p className="cv-caption">Loading…</p>;
-  const set = (patch: Partial<Settings>) => setForm({ ...form, ...patch });
-  const num = (v: string) => (v.trim() === "" ? undefined : Number(v) || 0);
 
-  const save = async () => {
+  const save = async (next: Settings, msg = "Remote access is saved.") => {
     setBusy(true);
     try {
-      show(await api.saveRemote({ ...form, home_networks: lines(homeText), trusted_proxies: lines(proxyText) }));
-      toast("Remote access is saved.");
+      show(await api.saveRemote(next, token ? token : undefined));
+      toast(msg);
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
       setBusy(false);
     }
   };
+  const advanced = !!form.advanced;
 
   return (
     <div className="remote-settings">
@@ -63,6 +60,267 @@ export function RemoteSettingsSection() {
         ) : null}
       </p>
 
+      <label className="remote-choice remote-choice--inline remote-advanced">
+        <input type="checkbox" checked={advanced} onChange={(e) => setForm({ ...form, advanced: e.target.checked })} />
+        Advanced: show every choice (your own certificate, a reverse proxy, ports, the port-80 check)
+      </label>
+
+      {advanced ? (
+        <AdvancedSettings view={view} form={form} setForm={setForm} token={token} setToken={setToken} busy={busy} save={save} show={show} />
+      ) : (
+        <SimpleSetup view={view} form={form} setForm={setForm} token={token} setToken={setToken} busy={busy} save={save} />
+      )}
+
+      <Progress view={view} show={show} />
+
+      <fieldset className="remote-set">
+        <legend>From outside</legend>
+        <label className="remote-choice remote-choice--inline">
+          <input type="checkbox" checked={form.admin_home_only} onChange={(e) => setForm({ ...form, admin_home_only: e.target.checked })} />
+          Settings and admin changes only from the home network
+        </label>
+        <p className="cv-caption">From outside, CineVault only answers over HTTPS, and an address with 20 failed sign-ins waits 30 minutes.</p>
+        {!advanced ? (
+          <div className="cv-actions">
+            <button type="button" className="cv-btn" disabled={busy || form.admin_home_only === view.settings.admin_home_only} onClick={() => save({ ...view.settings, admin_home_only: form.admin_home_only })}>
+              Save
+            </button>
+          </div>
+        ) : null}
+      </fieldset>
+
+      <h3 className="cv-settings-subhead">Signed-in devices</h3>
+      <DevicesList all />
+    </div>
+  );
+}
+
+interface FormProps {
+  view: RemoteView;
+  form: Settings;
+  setForm: (s: Settings) => void;
+  token: string;
+  setToken: (t: string) => void;
+  busy: boolean;
+  save: (s: Settings, msg?: string) => Promise<void>;
+}
+
+/** The free DNS service: which one, the name, the key. */
+function DNSFields({ view, form, setForm, token, setToken, own }: Pick<FormProps, "view" | "form" | "setForm" | "token" | "setToken"> & { own: boolean }) {
+  const svc = (form.dns.provider || "desec") as DNSService;
+  const info = DNS_SERVICES[svc];
+  const setDNS = (patch: Partial<Settings["dns"]>) => setForm({ ...form, dns: { ...form.dns, provider: svc, ...patch } });
+  return (
+    <div className="remote-dns">
+      <div className="remote-pick" role="radiogroup" aria-label="Free DNS service">
+        {(Object.keys(DNS_SERVICES) as DNSService[]).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={svc === k} className={`remote-pick__item${svc === k ? " is-on" : ""}`} onClick={() => setDNS({ provider: k })}>
+            <strong>{DNS_SERVICES[k].label}</strong>
+            <small>{DNS_SERVICES[k].note}</small>
+          </button>
+        ))}
+      </div>
+      <ol className="remote-steps">
+        {info.steps.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+      <p className="cv-caption">
+        <a href={info.site} target="_blank" rel="noreferrer">
+          Open {info.label}
+        </a>
+        {own ? " — this free name is only used for Let's Encrypt's check (and to follow your home's address if it changes)." : null}
+      </p>
+      <div className="remote-row">
+        <label className="cv-field">
+          <span>Your free name</span>
+          <input className="cv-input" value={form.dns.name ?? ""} onChange={(e) => setDNS({ name: e.target.value })} placeholder={info.example} />
+        </label>
+        <label className="cv-field">
+          <span>Token</span>
+          <input
+            className="cv-input"
+            type="password"
+            autoComplete="off"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder={view.dns.token_set && view.settings.dns?.provider === svc ? "Saved (paste to replace)" : "Paste it here"}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+/** "Set it up for me": a free name, or your own domain, then one button. */
+function SimpleSetup({ view, form, setForm, token, setToken, busy, save }: FormProps) {
+  const [own, setOwn] = useState(() => !!view.settings.address && !!view.settings.dns?.name && view.settings.address !== view.settings.dns.name);
+  const on = view.settings.mode !== "off";
+  const turnOn = () => {
+    const dns = { ...form.dns, provider: form.dns.provider || "desec", keep_pointed: own ? !!form.dns.keep_pointed : true };
+    let name = (dns.name ?? "").trim().toLowerCase();
+    if (dns.provider === "duckdns" && name && !name.includes(".")) name += ".duckdns.org";
+    void save(
+      { ...form, mode: "letsencrypt", verify: "dns", staging: false, address: own ? form.address : name, dns: { ...dns, name } },
+      "Saved. CineVault is setting it up; this page shows how it's going.",
+    );
+  };
+  const records = own ? ownDomainRecords({ ...form, dns: { ...form.dns, name: form.dns.name } }, view.dns.ip || view.router.external_ip) : [];
+  return (
+    <>
+      <p className="remote-lead">Let people reach CineVault from outside your home. Video goes straight from this server to them; nothing passes through a CineVault server.</p>
+      <fieldset className="remote-set">
+        <legend>1. The address people use</legend>
+        <div className="remote-pick" role="radiogroup" aria-label="Address">
+          <button type="button" role="radio" aria-checked={!own} className={`remote-pick__item${!own ? " is-on" : ""}`} onClick={() => setOwn(false)}>
+            <strong>A free name</strong>
+            <small>Like yourname.dedyn.io. Easiest; follows your home's address when it changes.</small>
+          </button>
+          <button type="button" role="radio" aria-checked={own} className={`remote-pick__item${own ? " is-on" : ""}`} onClick={() => setOwn(true)}>
+            <strong>My own domain</strong>
+            <small>Like home.example.com. You add two records where your domain's DNS is.</small>
+          </button>
+        </div>
+        {own ? (
+          <div className="remote-row">
+            <label className="cv-field">
+              <span>Your domain name</span>
+              <input className="cv-input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="home.example.com" />
+            </label>
+            <label className="cv-field">
+              <span>Your home's internet address</span>
+              <select className="cv-input" value={form.dns.keep_pointed ? "changes" : "same"} onChange={(e) => setForm({ ...form, dns: { ...form.dns, keep_pointed: e.target.value === "changes" } })}>
+                <option value="same">Stays the same (static)</option>
+                <option value="changes">Changes now and then (most homes)</option>
+              </select>
+            </label>
+          </div>
+        ) : null}
+      </fieldset>
+      <fieldset className="remote-set">
+        <legend>{own ? "2. A free name for Let's Encrypt's check" : "2. Your free name"}</legend>
+        <DNSFields view={view} form={form} setForm={setForm} token={token} setToken={setToken} own={own} />
+      </fieldset>
+      <fieldset className="remote-set">
+        <legend>3. Your router</legend>
+        <p className="cv-caption">CineVault asks your router to open outside port {form.port || form.https_port} to this server (UPnP or NAT-PMP). Most home routers allow it.</p>
+        <label className="remote-choice remote-choice--inline">
+          <input type="checkbox" checked={!!form.manual_ports} onChange={(e) => setForm({ ...form, manual_ports: e.target.checked })} />
+          I've forwarded the port on my router myself (outside {form.port || form.https_port} → this server's port {form.https_port}, TCP)
+        </label>
+      </fieldset>
+      {own && records.length ? (
+        <fieldset className="remote-set">
+          <legend>4. Add these at your domain's DNS host</legend>
+          <table className="remote-records">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Name</th>
+                <th>Points to</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.map((r) => (
+                <tr key={r.name}>
+                  <td>{r.type}</td>
+                  <td>
+                    <code>{r.short}</code>
+                    <small>{r.name}</small>
+                  </td>
+                  <td>
+                    <code>{r.value}</code>
+                    <small>{r.why}</small>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="cv-caption">Most DNS hosts (GoDaddy, Namecheap…) want only the short name in the Name box. Changes can take a few minutes to show.</p>
+        </fieldset>
+      ) : null}
+      <div className="cv-actions">
+        <button type="button" className="cv-btn cv-btn--primary" onClick={turnOn} disabled={busy}>
+          {busy ? "Saving…" : on ? "Save" : "Turn on remote access"}
+        </button>
+        {on ? (
+          <button type="button" className="cv-btn" disabled={busy} onClick={() => save({ ...view.settings, mode: "off" }, "Remote access is off: home network only.")}>
+            Turn off
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+const MARK: Record<StepState, string> = { ok: "✓", bad: "✗", wait: "…", off: "–" };
+
+/** How it's going, step by step. */
+function Progress({ view, show }: { view: RemoteView; show: (v: RemoteView, reset?: boolean) => void }) {
+  const rows = statusRows(view);
+  if (!rows.length) return null;
+  const s = view.settings;
+  return (
+    <div className="remote-status">
+      <ul className="remote-progress">
+        {rows.map((r) => (
+          <li key={r.id} className={`remote-progress__row is-${r.state}`}>
+            <span className="remote-progress__mark" aria-hidden="true">
+              {MARK[r.state]}
+            </span>
+            <span>
+              <strong>{r.label}</strong> {r.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="cv-actions">
+        <button
+          type="button"
+          className="cv-btn cv-btn--small"
+          onClick={async () => {
+            try {
+              show(await api.retryRemote(), false);
+            } catch (e) {
+              toast((e as Error).message, true);
+            }
+          }}
+        >
+          Check again
+        </button>
+        {s.mode === "letsencrypt" ? (
+          <button
+            type="button"
+            className="cv-btn cv-btn--small"
+            disabled={view.certificate.working}
+            onClick={async () => {
+              try {
+                show(await api.renewCertificate(), false);
+              } catch (e) {
+                toast((e as Error).message, true);
+              }
+            }}
+          >
+            {view.certificate.working ? "Asking Let's Encrypt…" : "Get a certificate now"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Every choice. */
+function AdvancedSettings({ view, form, setForm, token, setToken, busy, save, show }: FormProps & { show: (v: RemoteView, reset?: boolean) => void }) {
+  const [homeText, setHomeText] = useState(view.settings.home_networks.join("\n"));
+  const [proxyText, setProxyText] = useState(view.settings.trusted_proxies.join("\n"));
+  const [cert, setCert] = useState("");
+  const [key, setKey] = useState("");
+  const set = (patch: Partial<Settings>) => setForm({ ...form, ...patch });
+  const num = (v: string) => (v.trim() === "" ? undefined : Number(v) || 0);
+  const useDNS = form.mode === "letsencrypt" ? (form.verify || (form.dns.provider ? "dns" : "http")) === "dns" : !!form.dns.provider;
+
+  return (
+    <>
       <fieldset className="remote-set">
         <legend>HTTPS</legend>
         {MODES.map((m) => (
@@ -96,32 +354,77 @@ export function RemoteSettingsSection() {
             ) : null}
           </div>
           {form.mode === "letsencrypt" ? (
-            <div className="remote-row">
-              <label className="cv-field">
-                <span>Email for expiry notices (optional)</span>
-                <input className="cv-input" value={form.email ?? ""} onChange={(e) => set({ email: e.target.value })} placeholder="you@example.com" />
-              </label>
-              <label className="cv-field">
-                <span>Port for Let's Encrypt's check</span>
-                <input className="cv-input remote-port" inputMode="numeric" value={form.acme_port} onChange={(e) => set({ acme_port: num(e.target.value) ?? 8480 })} />
-              </label>
+            <>
+              <div className="remote-row">
+                <label className="cv-field">
+                  <span>Email for expiry notices (optional)</span>
+                  <input className="cv-input" value={form.email ?? ""} onChange={(e) => set({ email: e.target.value })} placeholder="you@example.com" />
+                </label>
+                <label className="cv-field">
+                  <span>How Let's Encrypt checks the name</span>
+                  <select className="cv-input" value={useDNS ? "dns" : "http"} onChange={(e) => set({ verify: e.target.value as "dns" | "http" })}>
+                    <option value="dns">By DNS, through a free DNS service (no port 80)</option>
+                    <option value="http">On port 80 (forwarded to this server)</option>
+                  </select>
+                </label>
+                {!useDNS ? (
+                  <label className="cv-field">
+                    <span>Port for the port-80 check</span>
+                    <input className="cv-input remote-port" inputMode="numeric" value={form.acme_port} onChange={(e) => set({ acme_port: num(e.target.value) ?? 8480 })} />
+                  </label>
+                ) : null}
+              </div>
               <label className="remote-choice remote-choice--inline">
                 <input type="checkbox" checked={!!form.staging} onChange={(e) => set({ staging: e.target.checked })} />
                 Use Let's Encrypt's test service (for trying it out; browsers won't trust it)
               </label>
-            </div>
+            </>
           ) : null}
         </fieldset>
       ) : null}
 
-      <fieldset className="remote-set">
-        <legend>Set up</legend>
-        <ol className="remote-steps">
-          {routerSteps(form, view.local_addresses).map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-      </fieldset>
+      {form.mode !== "off" ? (
+        <fieldset className="remote-set">
+          <legend>Free DNS service</legend>
+          <label className="remote-choice remote-choice--inline">
+            <input
+              type="checkbox"
+              checked={!!form.dns.provider}
+              onChange={(e) => set({ dns: e.target.checked ? { ...form.dns, provider: form.dns.provider || "desec" } : { provider: "" } })}
+            />
+            Use deSEC or Duck DNS (for the DNS check, and to keep a name pointed at a home address that changes)
+          </label>
+          {form.dns.provider ? (
+            <>
+              <DNSFields view={view} form={form} setForm={setForm} token={token} setToken={setToken} own={form.address !== form.dns.name} />
+              <label className="remote-choice remote-choice--inline">
+                <input type="checkbox" checked={!!form.dns.keep_pointed} onChange={(e) => set({ dns: { ...form.dns, keep_pointed: e.target.checked } })} />
+                Keep the free name pointed at this home's address (dynamic DNS)
+              </label>
+              {view.handoff ? (
+                <p className="cv-caption">
+                  Your domain needs a CNAME record: <code>{view.handoff.from}</code> → <code>{view.handoff.to}</code>.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </fieldset>
+      ) : null}
+
+      {form.mode !== "off" && form.mode !== "proxy" ? (
+        <fieldset className="remote-set">
+          <legend>Router</legend>
+          <label className="remote-choice remote-choice--inline">
+            <input type="checkbox" checked={!form.manual_ports} onChange={(e) => set({ manual_ports: !e.target.checked })} />
+            Open the port on the router automatically (UPnP or NAT-PMP)
+          </label>
+          <ol className="remote-steps">
+            {routerSteps(form, view.local_addresses).map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </fieldset>
+      ) : null}
 
       {form.mode === "upload" ? (
         <fieldset className="remote-set">
@@ -155,33 +458,16 @@ export function RemoteSettingsSection() {
       ) : null}
 
       {view.settings.mode !== "off" && view.settings.mode !== "proxy" ? (
-        <div className="remote-status">
+        <div className="remote-status remote-status--plain">
           <p>
             <strong>Certificate:</strong> {certLine(view)}
           </p>
-          {view.certificate.error ? <p className="remote-error">{view.certificate.error}</p> : null}
           <p>
             <strong>Listening:</strong> {view.listening.https ? `HTTPS on ${view.listening.https}` : "not for HTTPS"}
-            {view.listening.acme ? `; Let's Encrypt's check on ${view.listening.acme}` : ""}
+            {view.listening.acme ? `; the port-80 check on ${view.listening.acme}` : ""}
           </p>
           {view.listening.https_error ? <p className="remote-error">{view.listening.https_error}</p> : null}
           {view.listening.acme_error ? <p className="remote-error">{view.listening.acme_error}</p> : null}
-          {view.settings.mode === "letsencrypt" ? (
-            <button
-              type="button"
-              className="cv-btn cv-btn--small"
-              disabled={view.certificate.working}
-              onClick={async () => {
-                try {
-                  show(await api.renewCertificate(), false);
-                } catch (e) {
-                  toast((e as Error).message, true);
-                }
-              }}
-            >
-              {view.certificate.working ? "Asking Let's Encrypt…" : "Get a certificate now"}
-            </button>
-          ) : null}
         </div>
       ) : null}
 
@@ -193,22 +479,19 @@ export function RemoteSettingsSection() {
           <span>Trusted proxies (their X-Forwarded-For is believed)</span>
           <textarea className="cv-textarea" rows={2} value={proxyText} onChange={(e) => setProxyText(e.target.value)} placeholder="192.168.1.10" />
         </label>
-        <label className="remote-choice remote-choice--inline">
-          <input type="checkbox" checked={form.admin_home_only} onChange={(e) => set({ admin_home_only: e.target.checked })} />
-          Settings and admin changes only from the home network
-        </label>
-        <p className="cv-caption">From outside, CineVault only answers over HTTPS, and an address with 20 failed sign-ins waits 30 minutes.</p>
       </fieldset>
 
       <div className="cv-actions">
-        <button type="button" className="cv-btn cv-btn--primary" onClick={save} disabled={busy}>
+        <button
+          type="button"
+          className="cv-btn cv-btn--primary"
+          disabled={busy}
+          onClick={() => save({ ...form, verify: form.mode === "letsencrypt" ? (useDNS ? "dns" : "http") : "", home_networks: lines(homeText), trusted_proxies: lines(proxyText) })}
+        >
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
-
-      <h3 className="cv-settings-subhead">Signed-in devices</h3>
-      <DevicesList all />
-    </div>
+    </>
   );
 }
 

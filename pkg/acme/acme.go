@@ -1,5 +1,5 @@
 // Package acme gets certificates from Let's Encrypt (or any ACME server,
-// RFC 8555) with the http-01 challenge, using only the standard library.
+// RFC 8555) with the http-01 or dns-01 challenge, using only the standard library.
 //
 // The flow: an account (one ECDSA P-256 key, kept by the caller), a new
 // order for the names, for each name an http-01 challenge answered by the
@@ -75,6 +75,36 @@ func (p *Problem) Error() string {
 // Solver answers an http-01 challenge: serve keyAuth at
 // /.well-known/acme-challenge/<token> until the returned func is called.
 type Solver func(token, keyAuth string) (done func())
+
+// DNSSolver answers a dns-01 challenge for domain: publish value as a TXT
+// record at _acme-challenge.<domain> (or wherever that name points by
+// CNAME), and return once it can be seen, with a func that removes it.
+type DNSSolver func(ctx context.Context, domain, value string) (done func(), err error)
+
+// DNSValue is the TXT value a dns-01 challenge wants for keyAuth.
+func DNSValue(keyAuth string) string {
+	h := sha256.Sum256([]byte(keyAuth))
+	return b64(h[:])
+}
+
+// challenger is one way of proving a name: its ACME type and how it's
+// published.
+type challenger struct {
+	typ     string
+	present func(ctx context.Context, domain, token, keyAuth string) (func(), error)
+}
+
+func httpChallenger(solve Solver) challenger {
+	return challenger{"http-01", func(_ context.Context, _, token, keyAuth string) (func(), error) {
+		return solve(token, keyAuth), nil
+	}}
+}
+
+func dnsChallenger(solve DNSSolver) challenger {
+	return challenger{"dns-01", func(ctx context.Context, domain, _, keyAuth string) (func(), error) {
+		return solve(ctx, domain, DNSValue(keyAuth))
+	}}
+}
 
 func (c *Client) http() *http.Client {
 	if c.HTTP != nil {
@@ -284,6 +314,16 @@ func (c *Client) wait(ctx context.Context) error {
 // Obtain gets a certificate for the names, signed for certKey, answering
 // each http-01 challenge with solve. It returns the chain as PEM.
 func (c *Client) Obtain(ctx context.Context, names []string, certKey crypto.Signer, solve Solver) ([]byte, error) {
+	return c.obtain(ctx, names, certKey, httpChallenger(solve))
+}
+
+// ObtainDNS is Obtain with dns-01 checks: nothing needs to reach this
+// machine from outside.
+func (c *Client) ObtainDNS(ctx context.Context, names []string, certKey crypto.Signer, solve DNSSolver) ([]byte, error) {
+	return c.obtain(ctx, names, certKey, dnsChallenger(solve))
+}
+
+func (c *Client) obtain(ctx context.Context, names []string, certKey crypto.Signer, solve challenger) ([]byte, error) {
 	if len(names) == 0 {
 		return nil, errors.New("no names to get a certificate for")
 	}
@@ -337,7 +377,7 @@ func (c *Client) Obtain(ctx context.Context, names []string, certKey crypto.Sign
 	return pem, nil
 }
 
-func (c *Client) authorize(ctx context.Context, url, thumb string, solve Solver) error {
+func (c *Client) authorize(ctx context.Context, url, thumb string, solve challenger) error {
 	var a authz
 	if _, _, err := c.post(ctx, url, nil, &a); err != nil {
 		return err
@@ -347,15 +387,18 @@ func (c *Client) authorize(ctx context.Context, url, thumb string, solve Solver)
 	}
 	ch := -1
 	for i, x := range a.Challenges {
-		if x.Type == "http-01" {
+		if x.Type == solve.typ {
 			ch = i
 		}
 	}
 	if ch < 0 {
-		return fmt.Errorf("%s: the certificate authority offered no http-01 check", a.Identifier.Value)
+		return fmt.Errorf("%s: the certificate authority offered no %s check", a.Identifier.Value, solve.typ)
 	}
 	chal := a.Challenges[ch]
-	done := solve(chal.Token, chal.Token+"."+thumb)
+	done, err := solve.present(ctx, a.Identifier.Value, chal.Token, chal.Token+"."+thumb)
+	if err != nil {
+		return fmt.Errorf("%s: %w", a.Identifier.Value, err)
+	}
 	defer done()
 	if _, _, err := c.post(ctx, chal.URL, map[string]any{}, nil); err != nil {
 		return fmt.Errorf("start the check for %s: %w", a.Identifier.Value, err)
@@ -372,7 +415,7 @@ func (c *Client) authorize(ctx context.Context, url, thumb string, solve Solver)
 			return nil
 		case "invalid":
 			for _, x := range a.Challenges {
-				if x.Type == "http-01" && x.Error != nil {
+				if x.Type == solve.typ && x.Error != nil {
 					return fmt.Errorf("%s couldn't be checked: %w", a.Identifier.Value, x.Error)
 				}
 			}
