@@ -135,6 +135,7 @@ func memberAllowed(r *http.Request) bool {
 		switch {
 		case p == "/api/folders", p == "/api/cache", p == "/api/kept", p == "/api/users", p == "/api/libraries/usage",
 			strings.HasPrefix(p, "/api/duplicates"),
+			p == "/api/devices",
 			strings.HasPrefix(p, "/api/users/"), strings.HasPrefix(p, "/api/settings/"),
 			strings.HasSuffix(p, "/match"), strings.HasSuffix(p, "/art"), strings.HasSuffix(p, "/episode-orders"),
 			strings.HasSuffix(p, "/subtitles/search"):
@@ -149,7 +150,7 @@ func memberAllowed(r *http.Request) bool {
 			(strings.HasPrefix(p, "/api/titles/") && (strings.HasSuffix(p, "/progress") || strings.HasSuffix(p, "/watched") || strings.HasSuffix(p, "/watchlist"))) ||
 			(strings.HasPrefix(p, "/api/collections/") && strings.HasSuffix(p, "/choice"))
 	case http.MethodDelete:
-		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home" || strings.HasPrefix(p, "/api/channels/") ||
+		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home" || strings.HasPrefix(p, "/api/channels/") || strings.HasPrefix(p, "/api/me/devices/") ||
 			(strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/continue"))
 	}
 	return false
@@ -160,6 +161,12 @@ func memberAllowed(r *http.Request) bool {
 func (s *Server) guard(next http.Handler) http.Handler {
 	a := s.opt.Accounts
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// From outside the home: HTTPS only, and failed sign-ins counted.
+		w, r, after, ok := s.remoteGate(w, r)
+		if !ok {
+			return
+		}
+		defer after()
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r) // the web app itself; it asks /api/auth/state
 			return
@@ -187,6 +194,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 						// Kept alive by use: at most one write a minute.
 						if now := a.now(); now.Sub(p.LastSeenAt) > time.Minute {
 							_ = a.Store.TouchSessions(ctx, wh.deviceSum, sum, now.Add(auth.DeviceSessionLength), now.Add(a.idleFor(ctx, wh.profile)))
+							s.noteDevice(r, wh.deviceSum)
 						}
 					}
 				}
@@ -225,6 +233,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				writeError(w, http.StatusForbidden, "Only an admin can do that.")
 				return
 			}
+			// Settings and admin changes can be kept to the home network.
+			if !memberAllowed(r) && s.adminFromOutside(r) {
+				writeError(w, http.StatusForbidden, "Settings and admin changes are only available from the home network on this server.")
+				return
+			}
 			// A child's PIN and password are a grown-up's to change.
 			if wh.profile.Kind == catalog.UserChild && strings.HasPrefix(r.URL.Path, "/api/me/") && r.Method != http.MethodGet {
 				writeError(w, http.StatusForbidden, "Ask a grown-up to change that.")
@@ -255,7 +268,7 @@ func writeAuthError(w http.ResponseWriter, code, msg string) {
 }
 
 func setCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge time.Duration) {
-	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil}
+	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: visitor(r).HTTPS}
 	switch {
 	case value == "":
 		c.MaxAge = -1
@@ -406,6 +419,7 @@ func (s *Server) startDevice(w http.ResponseWriter, r *http.Request, u catalog.U
 	if err := a.Store.CreateDeviceSession(r.Context(), sum, u.ID, now.Add(auth.DeviceSessionLength)); err != nil {
 		return err
 	}
+	s.noteDevice(r, sum)
 	setCookie(w, r, deviceCookie, tok, auth.DeviceSessionLength)
 	if !choose {
 		setCookie(w, r, profileCookie, "", 0)

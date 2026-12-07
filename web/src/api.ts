@@ -513,6 +513,43 @@ export interface TitleCredits {
   confidence?: string;
 }
 
+/** Settings → Remote access (Remote access spec). */
+export type RemoteMode = "off" | "letsencrypt" | "upload" | "proxy" | "selfsigned";
+export interface RemoteSettings {
+  mode: RemoteMode;
+  address: string;
+  port?: number;
+  https_port: number;
+  acme_port: number;
+  email?: string;
+  staging?: boolean;
+  home_networks: string[];
+  trusted_proxies: string[];
+  admin_home_only: boolean;
+}
+export interface RemoteView {
+  settings: RemoteSettings;
+  url?: string;
+  certificate: { source: string; names?: string[]; issuer?: string; not_after?: string; error?: string; tried_at?: string; working?: boolean };
+  listening: { https?: string; acme?: string; https_error?: string; acme_error?: string };
+  always_home: string[];
+  local_addresses: string[];
+  your_address: string;
+  you_are_home: boolean;
+}
+/** A signed-in device. */
+export interface Device {
+  id: number;
+  user_id: number;
+  user_name?: string;
+  created_at: string;
+  last_seen_at: string;
+  last_ip?: string;
+  last_home: boolean;
+  user_agent?: string;
+  this?: boolean;
+}
+
 /** A channel's rules (Channels spec §2). */
 export interface ChannelGroup {
   libraries: number[];
@@ -1256,6 +1293,14 @@ export const api = {
   myPlays: (everyone: boolean, before = "") =>
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
+  remote: () => request<RemoteView>("GET", "/api/settings/remote"),
+  saveRemote: (s: RemoteSettings) => request<RemoteView>("PUT", "/api/settings/remote", s),
+  uploadCertificate: (certificate: string, key: string) => request<RemoteView>("POST", "/api/settings/remote/certificate", { certificate, key }),
+  renewCertificate: () => request<RemoteView>("POST", "/api/settings/remote/renew"),
+  myDevices: () => request<Device[]>("GET", "/api/me/devices"),
+  signOutMyDevice: (id: number) => request<{ ok: boolean }>("DELETE", `/api/me/devices/${id}`),
+  devices: () => request<Device[]>("GET", "/api/devices"),
+  signOutDevice: (id: number) => request<{ ok: boolean }>("DELETE", `/api/devices/${id}`),
   channels: () => request<ChannelsList>("GET", "/api/channels"),
   channel: (id: number) => request<Channel>("GET", `/api/channels/${id}`),
   saveChannel: (c: ChannelSave, id?: number) => request<Channel>(id ? "PUT" : "POST", id ? `/api/channels/${id}` : "/api/channels", c),

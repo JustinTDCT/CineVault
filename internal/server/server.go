@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/JustinTDCT/CineVault/internal/auth"
 	"log/slog"
 	"net/http"
 	"os"
@@ -95,7 +96,11 @@ type Options struct {
 	// it off. RemoveFile deletes a file from disk (os.Remove by default).
 	Duplicates DuplicateStore
 	// Channels keeps channels (subscribers only); nil turns them off.
-	Channels   ChannelStore
+	Channels ChannelStore
+	// Remote is Settings → Remote access (HTTPS, home networks); Devices
+	// keeps where signed-in devices were seen. Nil turns them off.
+	Remote     *RemoteControl
+	Devices    DeviceStore
 	RemoveFile func(path string) error
 	// Watching keeps each person's watched marks, watchlist, Remove from
 	// Continue and play history; nil turns them off.
@@ -217,6 +222,8 @@ type Server struct {
 	jobs     jobQueue
 	dups     dupRunner
 	chans    channelLoop
+	// outside slows failed sign-ins from one outside address.
+	outside *auth.Limiter
 	// dupsWait makes Find duplicates answer when it's done (tests).
 	dupsWait *struct{}
 }
@@ -334,6 +341,7 @@ func (s *Server) Handler() http.Handler {
 		// GET only, so a wrong method on an API route still gets 405.
 		mux.Handle("GET /", s.opt.UI)
 	}
+	s.remoteRoutes(mux)
 	if s.opt.Accounts == nil {
 		return mux
 	}

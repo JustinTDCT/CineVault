@@ -41,6 +41,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/phash"
 	"github.com/JustinTDCT/CineVault/internal/picture"
 	"github.com/JustinTDCT/CineVault/internal/probe"
+	"github.com/JustinTDCT/CineVault/internal/remote"
 	"github.com/JustinTDCT/CineVault/internal/scan"
 	"github.com/JustinTDCT/CineVault/internal/server"
 	"github.com/JustinTDCT/CineVault/internal/subfetch"
@@ -74,6 +75,9 @@ const settingSources = "metadata.sources"
 
 // settingDisplay keeps the display choices: the rating region.
 const settingDisplay = "display"
+
+// settingRemote keeps Settings → Remote access (HTTPS, home networks).
+const settingRemote = "remote"
 
 // settingHome keeps Home's layout: which rows show, in what order.
 const settingHome = "home"
@@ -315,6 +319,30 @@ func run(log *slog.Logger) error {
 	}
 	cancelSrc()
 	audibleOn.Store(sources.Audible)
+	// Remote access: HTTPS and which addresses count as home.
+	var remoteSet atomic.Value
+	remoteSet.Store(remote.Settings{}.Defaulted())
+	{
+		var rs remote.Settings
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if ok, err := database.Setting(c, settingRemote, &rs); err != nil {
+			log.Warn("load remote access settings", "error", err)
+		} else if ok {
+			remoteSet.Store(rs.Defaulted())
+		}
+		cancel()
+	}
+	certs := &remote.Certs{Dir: filepath.Join(cfg.DataDir, "tls"), Log: log}
+	listeners := &remote.Listeners{Certs: certs, Log: log}
+	applyRemote := func(rs remote.Settings) {
+		if err := certs.Apply(rs); err != nil && rs.ServesTLS() {
+			log.Warn("https: certificate", "error", err)
+		}
+		listeners.Apply(rs)
+		if rs.Mode == remote.ModeLetsEncrypt {
+			go func() { _ = certs.Renew(context.Background(), false) }()
+		}
+	}
 	var display atomic.Value
 	display.Store(server.Display{RatingRegion: server.DefaultRatingRegion})
 	{
@@ -542,6 +570,20 @@ func run(log *slog.Logger) error {
 			GetFor: database.UserHomeLayout,
 			SetFor: database.SetUserHomeLayout,
 		},
+		Remote: &server.RemoteControl{
+			Get: func() remote.Settings { return remoteSet.Load().(remote.Settings) },
+			Set: func(ctx context.Context, rs remote.Settings) error {
+				if err := database.SaveSetting(ctx, settingRemote, rs); err != nil {
+					return err
+				}
+				remoteSet.Store(rs)
+				applyRemote(rs)
+				return nil
+			},
+			Certs:     certs,
+			Listeners: listeners,
+		},
+		Devices: database,
 		Display: &server.DisplaySettings{
 			Get: func() server.Display { return display.Load().(server.Display) },
 			Set: func(ctx context.Context, d server.Display) error {
@@ -592,9 +634,14 @@ func run(log *slog.Logger) error {
 		TitleCacheKey: database.TitleCacheKey,
 		Log:           log,
 	})
+	// The same handler answers HTTPS (and Let's Encrypt's checks, on any port).
+	handler := certs.ChallengeHandler(api.Handler())
+	listeners.Handler = handler
+	applyRemote(remoteSet.Load().(remote.Settings))
+	defer listeners.Close()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           api.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -634,6 +681,7 @@ func run(log *slog.Logger) error {
 	go subSync.Run(ctx)
 	go autoCollections.Run(ctx)
 	go api.RunChannels(ctx)
+	go certs.Run(ctx)
 	defer func() { stop(); <-reaperDone }() // stops FFmpeg and removes session files
 
 	errc := make(chan error, 1)

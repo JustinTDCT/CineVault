@@ -1,5 +1,6 @@
 import { DuplicatesPage } from "./DuplicatesPage";
 import { ChannelSettings } from "../components/ChannelSettings";
+import { RemoteSettingsSection } from "../components/RemoteSettings";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
@@ -32,6 +33,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; blurb: strin
   { id: "analysis", label: "Analysis", icon: "analysis", blurb: "Work done on your files after a scan. Each library can choose for itself" },
   { id: "duplicates", label: "Duplicates", icon: "duplicates", blurb: "Copies of the same film, episode or picture, found from their pHashes (Analysis → Gather pHash). Nothing changes until you choose" },
   { id: "channels", label: "Channels", icon: "channels", blurb: "Your channels, and channels others shared with you (CineVault Cache)", everyone: true },
+  { id: "remote", label: "Remote access", icon: "globe", blurb: "HTTPS, the address people use from outside, and what counts as home" },
   { id: "metadata", label: "Metadata", icon: "key", blurb: "The keys this server uses to look titles up" },
   { id: "playback", label: "Playback", icon: "playback", blurb: "Converting video for players that need it" },
   { id: "subtitles", label: "Subtitles", icon: "subtitles", blurb: "Downloading subtitles your films and episodes are missing (CineVault Cache)" },
@@ -100,6 +102,8 @@ export function SettingsPage({
           <DuplicatesPage embedded />
         ) : current.id === "channels" ? (
           <ChannelSettings />
+        ) : current.id === "remote" ? (
+          <RemoteSettingsSection />
         ) : current.id === "metadata" ? (
           <MetadataKeysSection />
         ) : current.id === "playback" ? (

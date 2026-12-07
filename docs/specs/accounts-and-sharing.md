@@ -103,7 +103,7 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 1. **Accounts:** owner (from first-run setup), household members and children, sign-in, PINs and switching, password rules, permissions and age limits. Existing installs: the first sign-in creates the owner, who keeps all current settings and progress.
 2. **Guests**, hidden from the household (§3).
-3. **HTTPS and remote access** (ADM-15, REM-01).
+3. **HTTPS and remote access** (ADM-15, REM-01): phase 1 built 6 Dec, see [remote-access.md](remote-access.md).
 4. **Linked servers:** invitations, browsing, search, streaming, enforcement (§5).
 5. **Plays and reports** (§7). Recording starts with step 1, so there's history by the time reports are built.
 

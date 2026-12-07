@@ -1,3 +1,4 @@
+import { DevicesList } from "./RemoteSettings";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type AccessView, type Library, type User, type UserAccess } from "../api";
 import { RATING_REGIONS } from "../regions";
@@ -573,6 +574,8 @@ export function MyAccountSection() {
       </div>
       <ChangeSecret what="pin" />
       <ChangeSecret what="password" />
+      <h3 className="cv-settings-subhead">Your signed-in devices</h3>
+      <DevicesList />
     </div>
   );
 }

@@ -170,8 +170,8 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 
 | ID | Feature | Plex | Emby | Jellyfin | Top votes | Notes | CineVault | What CineVault has | To finish |
 |---|---|---|---|---|---|---|---|---|---|
-| REM-01 | Remote streaming | Paid | Yes | Yes | — | Plex needs Plex Pass or Remote Watch Pass. Jellyfin needs manual setup since 10.11 removed auto port forwarding. | **Not started** | Works over the LAN. | Remote access, after accounts (USR-01) and HTTPS. |
-| REM-02 | Remote access without port forwarding (relay) | Yes | — | No | — |  | **Not started** | — | A relay for servers without port forwarding. |
+| REM-01 | Remote streaming | Paid | Yes | Yes | — | Plex needs Plex Pass or Remote Watch Pass. Jellyfin needs manual setup since 10.11 removed auto port forwarding. | **Partial** | Remote access phase 1 (6 Dec, not yet on .60): HTTPS from outside on your own domain or IP (no relay), HTTPS only from outside, failed sign-ins slowed per address, Settings only from home, home subnets, signed-in devices. Spec: docs/specs/remote-access.md. | Phase 2: UPnP, DNS-01 for Let's Encrypt; a remote quality limit (PLY-09, REM-08). |
+| REM-02 | Remote access without port forwarding (relay) | Yes | — | No | — |  | **Not planned** | — | The owner's decision (6 Dec): no relay or CineVault-run server in the path. UPnP (phase 2) and a reverse proxy or Tailscale cover most cases. |
 | REM-03 | Automatic server discovery on the home network | Yes | Yes | Partial | — |  | **Not started** | — | Find the server on the home network. |
 | REM-04 | Share libraries with friends and family | Yes | Yes | Yes | — |  | **Not started** | — | Share libraries with other users (needs accounts). Earlier notes: Remote users get the same None/View/Edit permissions per library. |
 | REM-05 | Temporary share links for a file **Gap** | Requested | — | Requested | 579 (Jellyfin) | Plex: share link for people without accounts (331). | **Not started** | — | Expiring share links for one file. |
@@ -243,7 +243,7 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | ADM-12 | Storage checks and startup status screen | — | — | Yes | — |  | **Partial** | Settings → General shows database status; a first-run setup page. Settings → Libraries shows each library's titles, files and space used as of its last scan, with a total that counts a file reached by two paths once (30 Nov). Libraries can have several folders, edited in a popup; a folder can't be in two libraries (30 Nov). | Free space on each drive; a startup status screen. |
 | ADM-13 | Keep the computer awake while streaming or recording **Gap** | — | — | Requested | 222 (Plex) | Plex: sleep/wake around DVR recordings. Jellyfin: inhibit idle while streaming. | **Not planned** | — | Not planned: CineVault runs on a server. |
 | ADM-14 | Plugin system with a catalog | Partial | Yes | Yes | — | Plex removed plugins in 2018 and now allows only metadata providers. | **Not started** | — | A plugin system. |
-| ADM-15 | HTTPS with your own certificate and key (PEM) | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | HTTPS on/off with an uploaded certificate and key. |
+| ADM-15 | HTTPS with your own certificate and key (PEM) | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Done** | Settings → Remote access (6 Dec, not yet on .60): Let's Encrypt (default, renewed by the server), an uploaded certificate and key (PEM), a reverse proxy, or self-signed; HTTPS on 8443. | Let's Encrypt by DNS (phase 2). |
 
 ## Integrations
 
