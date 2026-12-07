@@ -7,7 +7,7 @@ Set up 26 Nov 2026. A headless Ubuntu VM on Hyper-V, with an NVIDIA A2 passed th
 | Item | Value |
 |---|---|
 | Hostname | `cinevault` |
-| Address | `10.150.125.60` (static). Web interface: http://10.150.125.60:8456/ |
+| Address | `10.150.125.60` (static). Web interface: http://10.150.125.60:8456/; HTTPS (when Settings → Remote access is on): https://10.150.125.60:8443/ |
 | Hypervisor | Hyper-V on Windows Server, Generation 2 VM named `CineVault` |
 | OS | Ubuntu 26.04 LTS Server ("resolute"), headless |
 | GPU | NVIDIA A2, 16 GB (GA107GL, PCI ID `10DE:25B6`), passed through with Discrete Device Assignment |
@@ -16,6 +16,18 @@ Set up 26 Nov 2026. A headless Ubuntu VM on Hyper-V, with an NVIDIA A2 passed th
 | Video libraries | `libnvidia-encode-580-server`, `libnvidia-decode-580-server` |
 | FFmpeg | 8.0.1 (Ubuntu package), with `h264_nvenc`, `hevc_nvenc` and CUDA hardware decoding |
 | Persistence mode | Enabled, survives reboots |
+
+## Remote access (HTTPS)
+
+Set in the web app, Settings → Remote access (spec `docs/specs/remote-access.md`). CineVault itself listens on:
+
+| Port | For |
+|---|---|
+| 8456 | Plain HTTP, home network only |
+| 8443 | HTTPS (the router forwards the outside port, often 443, here) |
+| 8480 | Let's Encrypt's check (the router forwards outside port 80 here); everything else on it is sent to HTTPS |
+
+If the VM's firewall is on (`sudo ufw status`), let them in: `sudo ufw allow 8443/tcp` and, for Let's Encrypt, `sudo ufw allow 8480/tcp`. Certificates are kept in `~/.local/share/cinevault/tls/` (mode 600).
 
 ## A2 capabilities relevant to CineVault
 

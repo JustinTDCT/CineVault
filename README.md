@@ -192,6 +192,11 @@ npm run dev    # serves on port 5173 and forwards /api to the Go server on 8456
 | `GET /api/versions/{id}/cover` | Album cover for a music file: `cover.jpg`/`folder.jpg` next to it, or the art embedded in the file |
 | `GET /api/versions/{id}/pages/{n}` | Page n (from 0) of a comic, as an image |
 | `GET /api/versions/{id}/file` | The original file, with range requests for seeking |
+| `GET /api/settings/remote`, `PUT` | Settings → Remote access (admins): `{"mode": "letsencrypt\|upload\|proxy\|selfsigned\|off", "address", "port", "https_port": 8443, "acme_port": 8480, "email", "staging", "home_networks": [], "trusted_proxies": [], "admin_home_only"}`. GET adds the outside `url`, the `certificate` (source, names, issuer, until, last error), what's `listening`, the always-home ranges, this server's addresses, `your_address` and `you_are_home`. Settings that don't make sense (Let's Encrypt for an IP, say) are refused with a reason; `admin_home_only` can't be turned on from outside. |
+| `POST /api/settings/remote/certificate` | `{"certificate", "key"}` in PEM, for Upload; refused if they don't match. |
+| `POST /api/settings/remote/renew` | Ask Let's Encrypt for a certificate now. |
+| `GET /api/me/devices`, `DELETE /api/me/devices/{id}` | Your signed-in devices (browser, last address, home or outside, when); Sign out one. |
+| `GET /api/devices`, `DELETE /api/devices/{id}` | Everyone's signed-in devices (admins). |
 | `GET /api/cache` | CineVault Cache status for Settings: subscription, settings, where the token comes from (`token_source`: `environment` or `saved`) and its last 4 characters (`token_hint`; never the token), last check and share, titles per cache state |
 | `PUT /api/cache/settings` | `{"enabled": true, "check_interval": "24h", "share": true}`; fields left out keep their value. `enabled` is the master switch. Intervals are `1h`, `6h`, `24h`, `168h` or `manual` |
 | `PUT /api/cache/token`, `DELETE …` | Save a subscriber token, `{"token": "cvc_…"}`: checked with the cache first (422 if refused; saved with a `note` if the cache can't be reached), then a check starts. 409 when `CINEVAULT_CACHE_TOKEN` is set |
@@ -212,14 +217,14 @@ Settings come from environment variables:
 | Variable | Default | Purpose |
 |---|---|---|
 | `CINEVAULT_DATABASE_URL` | none, required | PostgreSQL URL, for example `postgres://user:pass@127.0.0.1:5432/cinevault` |
-| `CINEVAULT_LISTEN` | `:8456` | HTTP listen address |
+| `CINEVAULT_LISTEN` | `:8456` | HTTP listen address. HTTPS for remote access is set in Settings → Remote access (port 8443, and 8480 for Let's Encrypt's check), not here |
 | `CINEVAULT_FFMPEG` | `ffmpeg` | Path to the FFmpeg binary |
 | `CINEVAULT_FFPROBE` | `ffprobe` | Path to ffprobe, used to read media files |
 | `CINEVAULT_TRANSCODE` | `auto` | Video conversion device: `auto` (best working, falling back to CPU), `nvenc` or `cpu` |
 | `CINEVAULT_TRANSCODE_GPU` | any | NVIDIA GPU number to use, e.g. `0` |
 | `CINEVAULT_TRANSCODE_DIR` | system temp folder | Where stream segments are written while videos play; cleaned up automatically |
 | `CINEVAULT_CACHE_DIR` | `~/.cache/cinevault` | Thumbnails and other things CineVault can recreate |
-| `CINEVAULT_DATA_DIR` | `~/.local/share/cinevault` | Things that cost something to make again: downloaded subtitles that can't be written beside their video |
+| `CINEVAULT_DATA_DIR` | `~/.local/share/cinevault` | Things that cost something to make again: downloaded subtitles that can't be written beside their video, and HTTPS certificates and the Let's Encrypt account key (in `tls/`, mode 600) |
 | `CINEVAULT_TRANSCODE_PAUSE_AHEAD` | `3m` | Pause a conversion once it is this far ahead of the player |
 | `CINEVAULT_TRANSCODE_RESUME_AHEAD` | `90s` | Resume it when the lead drops to this; must be less than the pause setting |
 | `CINEVAULT_TRANSCODE_KEEP_BEHIND` | `3m` | Keep this much already-watched video for quick rewinds; older segments are deleted |
@@ -293,6 +298,7 @@ The web app shows the version above Settings, with the commit on hover, and `GET
 | `internal/probe` | FFmpeg, GPU and hardware-encoder detection |
 | `internal/scan` | Library scanner and file-name parser (title, year, edition) |
 | `internal/server` | HTTP API |
+| `internal/remote` | Remote access: what counts as home, certificates (Let's Encrypt, uploaded, self-signed) and the HTTPS listeners |
 | `internal/tmdb` | TMDb API client |
 | `internal/transcode` | Direct-play decision, FFmpeg commands, HLS streaming sessions |
 | `internal/webui` | Serves the built web app from the server binary |
@@ -300,6 +306,7 @@ The web app shows the version above Settings, with the commit on hover, and `GET
 | `internal/comic`, `internal/ebook`, `internal/thumb` | Comic archives (pages), ebook metadata and covers, video stills and cover images |
 | `pkg/editionlist` | The built-in Edition List as Go data, shared with the CineVault Cache service; a database test keeps it in step with the migrations |
 | `pkg/theme` | The design system "CineVault" (look D · Widescreen): tokens, the shared stylesheet and the bundled fonts, used by the web app and by the CineVault Cache's review UI |
+| `pkg/acme` | A small Let's Encrypt (ACME) client using only Go's standard library |
 | `pkg/cacheapi` | The CineVault Cache API contract (v1): JSON types, validation rules, a client, and golden files in `testdata/` that pin the wire format |
 
 ## Design docs

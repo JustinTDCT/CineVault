@@ -75,7 +75,7 @@ Every account has a name, an email and password (USR-12 rules; not a child, who 
 
 **No re-sharing.** Content from a link is only offered to Bob's household members: never to Bob's guests or Bob's own links. My stream limit for the link is the backstop.
 
-**Streaming.** My server gives Bob's app a short-lived playback ticket, and the app streams straight from my server: direct play or my conversion, within the link's quality and stream limits. This needs my server reachable from outside: HTTPS (ADM-15) and remote access (REM-01).
+**Streaming.** My server gives Bob's app a short-lived playback ticket, and the app streams straight from my server: direct play or my conversion, within the link's quality and stream limits. This needs my server reachable from outside: HTTPS (ADM-15) and remote access (REM-01), phase 1 built 6 Dec ([remote-access.md](remote-access.md)).
 
 ## 6. Privacy
 
