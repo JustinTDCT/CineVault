@@ -1088,6 +1088,22 @@ export interface PicturePoint {
   video?: boolean;
   rotate?: number;
 }
+/** GET /api/settings/updates: whether GitHub's main has commits this build hasn't. */
+export interface UpdateStatus {
+  version: string;
+  commit?: string;
+  branch: string;
+  repo: string;
+  checking: boolean;
+  checked_at?: string;
+  available: boolean;
+  behind: number;
+  changes?: { sha: string; title: string; when?: string }[];
+  unknown?: string;
+  dirty?: boolean;
+  error?: string;
+}
+
 export interface Town {
   city: string;
   region?: string;
@@ -1434,6 +1450,9 @@ export const api = {
   pictureMap: (libraryId: number) => request<PicturePoint[]>("GET", `/api/libraries/${libraryId}/pictures/map`),
   editPictures: (e: PictureEditInput) => request<{ changed: number }>("PUT", "/api/pictures/edit", e),
   places: (q: string) => request<Town[]>("GET", `/api/places?q=${encodeURIComponent(q)}`),
+  updates: () => request<UpdateStatus>("GET", "/api/settings/updates"),
+  checkUpdates: () => request<UpdateStatus>("POST", "/api/settings/updates/check"),
+  setUpdateChecking: (checking: boolean) => request<UpdateStatus>("PUT", "/api/settings/updates", { checking }),
   maps: () => request<MapSettings>("GET", "/api/maps"),
   saveMaps: (m: MapSettings) => request<MapSettings>("PUT", "/api/settings/maps", m),
   songs: (libraryId: number, q: { sort?: SongSort; desc?: boolean; q?: string; artist?: string; title?: number; offset?: number; limit?: number } = {}) => {

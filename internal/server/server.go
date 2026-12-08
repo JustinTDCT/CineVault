@@ -134,6 +134,8 @@ type Options struct {
 	Files FileMover
 	// Pictures serves Pictures libraries; nil turns them off.
 	Pictures *Pictures
+	// Updates is the update check; nil leaves it out.
+	Updates *Updates
 	// Images keeps every picture pages show on this server; nil sends the
 	// sources' own addresses.
 	Images *imagecache.Store
@@ -304,6 +306,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/titles/{id}", s.getTitle)
 	s.routeFiles(mux)
 	s.routePictures(mux)
+	s.routeUpdates(mux)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)

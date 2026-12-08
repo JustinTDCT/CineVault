@@ -52,6 +52,7 @@ import (
 	"github.com/JustinTDCT/CineVault/internal/tmdb"
 	"github.com/JustinTDCT/CineVault/internal/transcode"
 	"github.com/JustinTDCT/CineVault/internal/tvdb"
+	"github.com/JustinTDCT/CineVault/internal/updates"
 	"github.com/JustinTDCT/CineVault/internal/webui"
 	"github.com/JustinTDCT/CineVault/pkg/cacheapi"
 	"github.com/JustinTDCT/CineVault/pkg/imagecache"
@@ -80,6 +81,9 @@ const settingDisplay = "display"
 // settingMaps keeps where the Pictures map's tiles come from (off until an
 // admin chooses).
 const settingMaps = "maps"
+
+// settingUpdates says whether the server checks GitHub for updates.
+const settingUpdates = "updates"
 
 // settingRemote keeps Settings → Remote access (HTTPS, home networks).
 const settingRemote = "remote"
@@ -325,6 +329,20 @@ func run(log *slog.Logger) error {
 	cancelSrc()
 	audibleOn.Store(sources.Audible)
 	// Where the Pictures map's tiles come from (off until chosen).
+	var updatesOn atomic.Bool
+	updatesOn.Store(true)
+	{
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		var u struct {
+			Checking bool `json:"checking"`
+		}
+		if ok, err := database.Setting(c, settingUpdates, &u); err == nil && ok {
+			updatesOn.Store(u.Checking)
+		}
+		cancel()
+	}
+	checker := &updates.Checker{Repo: "JustinTDCT/CineVault", Branch: "main", Version: version, Commit: commit,
+		UserAgent: "CineVault/" + version, MinGap: 10 * time.Minute, Enabled: updatesOn.Load}
 	var mapsSet atomic.Value
 	mapsSet.Store(server.MapSettings{Tiles: "off"})
 	{
@@ -650,6 +668,13 @@ func run(log *slog.Logger) error {
 				mapsSet.Store(m)
 				return nil
 			}},
+		Updates: &server.Updates{Status: checker.Status, SetChecking: func(ctx context.Context, on bool) error {
+			if err := database.SaveSetting(ctx, settingUpdates, map[string]bool{"checking": on}); err != nil {
+				return err
+			}
+			updatesOn.Store(on)
+			return nil
+		}},
 		Images:          images,
 		Artwork:         art,
 		AfterJob:        func() { hashes.Wake(); subJob.Wake(); api.ChannelsChanged() },

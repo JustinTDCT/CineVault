@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type ChannelsList, type Library } from "./api";
+import { api, type ChannelsList, type Library, type UpdateStatus } from "./api";
 import { linkTo, navigate, useRoute } from "./router";
 import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -145,7 +145,7 @@ export function App() {
             </a>
           ) : null}
           <div className="cv-sidebar__spacer" />
-          <BuildVersion />
+          <BuildVersion admin={admin} />
           {who?.profile.kind !== "child" ? (
             <a {...linkTo(admin ? "/settings" : "/settings/account")} {...current(route.page === "settings")}>
               <Icon name="settings" />
@@ -278,16 +278,45 @@ function NavBusy({ libraryId }: { libraryId: number }) {
   return j ? <span className="cv-nav-busy" title={jobLine(j, jobs)} aria-label={jobLine(j, jobs)} /> : null;
 }
 
-/** The running build (v<VERSION file>.<build>), shown above Settings. */
-function BuildVersion() {
+/** The running build (v<VERSION file>.<build>), shown above Settings. For
+ *  admins it also says when GitHub's main has something newer: the server
+ *  is asked on every page (it asks GitHub at most every 10 minutes). */
+function BuildVersion({ admin }: { admin: boolean }) {
+  const route = useRoute();
+  const page = JSON.stringify(route);
   const [build, setBuild] = useState<{ version: string; commit?: string } | null>(null);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
   useEffect(() => {
     api.health().then(
       (h) => setBuild({ version: h.version, commit: h.commit }),
       () => setBuild(null),
     );
   }, []);
+  useEffect(() => {
+    if (!admin) return;
+    api.updates().then(setUpdate, () => setUpdate(null));
+  }, [admin, page]);
+  useEffect(() => {
+    // Settings → General's Check now tells this straight away.
+    const on = (e: Event) => setUpdate((e as CustomEvent<UpdateStatus>).detail);
+    window.addEventListener("cv-updates", on);
+    const tick = window.setInterval(() => admin && api.updates().then(setUpdate, () => {}), 10 * 60 * 1000);
+    return () => {
+      window.removeEventListener("cv-updates", on);
+      window.clearInterval(tick);
+    };
+  }, [admin]);
   if (!build?.version) return null;
+  if (update?.available) {
+    const n = update.behind === 1 ? "1 change" : `${update.behind} changes`;
+    return (
+      <a className="cv-version has-update" {...linkTo("/settings/general")} title={`Update available: ${n} on ${update.branch}. Commit ${build.commit ?? "unknown"}.`}>
+        <span className="cv-version__dot" aria-hidden="true" />
+        {build.version}
+        <span className="cv-version__note">Update available</span>
+      </a>
+    );
+  }
   return (
     <p className="cv-version" title={build.commit ? `Commit ${build.commit}` : undefined}>
       {build.version}

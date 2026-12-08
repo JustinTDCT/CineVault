@@ -2,7 +2,7 @@ import { DuplicatesPage } from "./DuplicatesPage";
 import { ChannelSettings } from "../components/ChannelSettings";
 import { RemoteSettingsSection } from "../components/RemoteSettings";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { type MapSettings, api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
+import { type MapSettings, type UpdateStatus, api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
 import { formatDate, itemNoun, libraryKind, timeAgo } from "../format";
@@ -186,6 +186,89 @@ function useHealth() {
   return { health, error };
 }
 
+/** The version, and whether GitHub's main has something newer: Check now,
+ *  what's new, how to update, and a switch to stop checking. */
+function VersionRows({ version, commit }: { version: string; commit?: string }) {
+  const [u, setU] = useState<UpdateStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const tell = (x: UpdateStatus) => {
+    setU(x);
+    window.dispatchEvent(new CustomEvent("cv-updates", { detail: x }));
+  };
+  useEffect(() => {
+    api.updates().then(setU, () => setU(null));
+  }, []);
+  const check = async () => {
+    setBusy(true);
+    try {
+      tell(await api.checkUpdates());
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const turn = async (on: boolean) => {
+    try {
+      tell(await api.setUpdateChecking(on));
+      if (on) tell(await api.checkUpdates());
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+  let note = "The build this server is running.";
+  if (u?.checking) {
+    if (u.unknown) note = u.unknown;
+    else if (u.error) note = `Couldn't check: ${u.error}.`;
+    else if (u.available) note = `${u.behind === 1 ? "1 change" : `${u.behind} changes`} on GitHub's ${u.branch} since this build.`;
+    else if (u.checked_at) note = `Up to date with GitHub's ${u.branch}.`;
+    if (u.dirty) note += " This build has local changes that aren't on GitHub.";
+    if (u.checked_at) note += ` Checked ${timeAgo(u.checked_at)}.`;
+  }
+  return (
+    <>
+      <Row label="Version" note={note} problem={!!u?.available}>
+        <div className="maps-setting">
+          <span className="cv-setting__value" title={commit ? `Commit ${commit}` : undefined}>
+            {version}
+          </span>
+          {u?.available ? <span className="cv-chip cv-chip--accent">Update available</span> : null}
+          {u?.checking ? (
+            <button className="cv-btn cv-btn--small" onClick={check} disabled={busy}>
+              {busy ? "Checking…" : "Check now"}
+            </button>
+          ) : null}
+        </div>
+      </Row>
+      {u?.available && u.changes?.length ? (
+        <div className="updates">
+          <p className="cv-caption">What's new (newest first):</p>
+          <ul className="updates__list">
+            {u.changes.map((c) => (
+              <li key={c.sha}>
+                <a href={`https://github.com/${u.repo}/commit/${c.sha}`} target="_blank" rel="noreferrer">
+                  <code>{c.sha}</code>
+                </a>{" "}
+                {c.title}
+                {c.when ? <span className="cv-caption"> · {timeAgo(c.when)}</span> : null}
+              </li>
+            ))}
+          </ul>
+          {u.behind > u.changes.length ? <p className="cv-caption">…and {u.behind - u.changes.length} older.</p> : null}
+          <p className="cv-caption">
+            To update, on the server, in the CineVault folder: <code>git pull --ff-only &amp;&amp; make run</code>
+          </p>
+        </div>
+      ) : null}
+      {u ? (
+        <Row label="Check for updates" note="Asks GitHub whether the main branch has anything newer, at most every 10 minutes while CineVault is open (and on Check now). GitHub sees this server's address; nothing else is sent. It never updates by itself.">
+          <Switch on={u.checking} onChange={(on) => void turn(on)} label="Check for updates" />
+        </Row>
+      ) : null}
+    </>
+  );
+}
+
 /** Where the Pictures map's tiles come from (Pictures spec, decision 6):
  *  off until an admin chooses, since they come from outside the server. */
 function MapsRow() {
@@ -241,9 +324,7 @@ function GeneralSettings() {
   if (!health) return <p className="cv-caption">Loading…</p>;
   return (
     <div className="cv-settings-group">
-      <Row label="Version" note="The build this server is running.">
-        <span className="cv-setting__value">{health.version}</span>
-      </Row>
+      <VersionRows version={health.version} commit={health.commit} />
       <RatingRegionRow />
       <ExplicitAgeRow />
       <Row

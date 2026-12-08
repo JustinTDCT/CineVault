@@ -2688,3 +2688,12 @@ img {
 /* Dialogs and messages opened from the picture viewer go above it. */
 body:has(.picture-viewer) .cv-dialog-backdrop { z-index: 210; }
 body:has(.picture-viewer) .cv-toast-area { z-index: 220; }
+a.cv-version.has-update { display: grid; grid-template-columns: auto 1fr; column-gap: 7px; align-items: center; text-decoration: none; color: var(--ink); }
+a.cv-version.has-update:hover .cv-version__note { text-decoration: underline; }
+.cv-version__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.cv-version__note { grid-column: 2; color: var(--accent); font-weight: 600; }
+.cv-chip.cv-chip--accent { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: transparent; }
+.updates { padding: 4px 0 14px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.updates__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--t-sm); }
+.updates__list code, .updates code { font-size: 12px; }
+.updates__list a { color: var(--accent); }
