@@ -248,10 +248,11 @@ func run(log *slog.Logger) error {
 	// the CineVault Cache its key for them (cache decision 11).
 	mbClient := &musicbrainz.Client{UserAgent: "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"}
 	// Music videos' genres and albums' full release dates, filled in from
-	// MusicBrainz in the background: a minute after start and after each
-	// match, one run at a time.
+	// MusicBrainz in the background: a minute after start, after each match
+	// and every hour, one run at a time; after an error, again in 15 minutes.
 	var filling atomic.Bool
-	fill := func() {
+	var fill func()
+	fill = func() {
 		if !filling.CompareAndSwap(false, true) {
 			return
 		}
@@ -263,9 +264,17 @@ func run(log *slog.Logger) error {
 			if res.Videos+res.Albums > 0 || err != nil {
 				log.Info("filled in from MusicBrainz", "music_videos", res.Videos, "albums", res.Albums, "error", err)
 			}
+			if err != nil {
+				time.AfterFunc(15*time.Minute, fill)
+			}
 		}()
 	}
 	time.AfterFunc(time.Minute, fill)
+	go func() {
+		for range time.Tick(time.Hour) {
+			fill()
+		}
+	}()
 	mvMatcher := match.MusicVideoMatcher{Store: database, Source: mbClient}
 	fixer.MusicVideos = mbClient
 	art.CoverArt = mbClient
