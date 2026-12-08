@@ -46,10 +46,14 @@ func (it LookupItem) label() string {
 // Found is what a lookup found. Empty fields leave the title's own.
 type Found struct {
 	MBReleaseGroupID string // albums
-	OLWorkID         string // books and audiobooks
-	ComicVineID      int    // comic series
-	GoogleBooksID    string // books and audiobooks Open Library doesn't have
-	ASIN             string // audiobooks found on Audible
+	// Albums: MusicBrainz's release group type ("album · live") and the
+	// album artist's MusicBrainz ID.
+	ReleaseType   string
+	ArtistMBID    string
+	OLWorkID      string // books and audiobooks
+	ComicVineID   int    // comic series
+	GoogleBooksID string // books and audiobooks Open Library doesn't have
+	ASIN          string // audiobooks found on Audible
 
 	// Source is where it was found ("Open Library", "Google Books"), set by
 	// Tiered; empty for a single source.
@@ -364,7 +368,8 @@ func AlbumBaseName(name string) string {
 }
 
 func (f AlbumFinder) found(ctx context.Context, g musicbrainz.ReleaseGroup) (Found, bool, error) {
-	out := Found{MBReleaseGroupID: g.ID, Name: g.Title, Artist: g.Artist, Year: yearOf(g.FirstReleaseDate)}
+	out := Found{MBReleaseGroupID: g.ID, Name: g.Title, Artist: g.Artist, Year: yearOf(g.FirstReleaseDate),
+		ReleaseType: g.Type(), ArtistMBID: g.ArtistID}
 	var err error
 	if out.Genres, err = f.MB.ReleaseGroupGenres(ctx, g.ID, 4); err != nil {
 		return Found{}, false, err

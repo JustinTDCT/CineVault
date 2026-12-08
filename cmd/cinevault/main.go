@@ -22,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JustinTDCT/CineVault/internal/artistinfo"
 	"github.com/JustinTDCT/CineVault/internal/artwork"
 	"github.com/JustinTDCT/CineVault/internal/audible"
 	"github.com/JustinTDCT/CineVault/internal/auth"
@@ -590,6 +591,12 @@ func run(log *slog.Logger) error {
 			Router:    router,
 		},
 		Devices: database,
+		Music:   database,
+		Artists: &artistinfo.Finder{MB: mbClient, UserAgent: "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"},
+		AlbumTyper: func(ctx context.Context, id string) (string, string, bool, error) {
+			g, ok, err := mbClient.ReleaseGroup(ctx, id)
+			return g.Type(), g.ArtistID, ok, err
+		},
 		Display: &server.DisplaySettings{
 			Get: func() server.Display { return display.Load().(server.Display) },
 			Set: func(ctx context.Context, d server.Display) error {

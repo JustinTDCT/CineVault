@@ -15,6 +15,9 @@ export type Route =
   | { page: "channel"; channelId: number }
   | { page: "channelEdit"; channelId: number } // 0: a new channel
   | { page: "guide" }
+  | { page: "artist"; libraryId: number; name: string }
+  | { page: "playlists" }
+  | { page: "playlist"; playlistId: number }
   | { page: "notFound" };
 
 /** The groups of Settings, each its own page (as in Plex and Jellyfin). */
@@ -33,6 +36,11 @@ export function parseRoute(path: string): Route {
   if (parts[0] === "watchlist" && parts.length === 1) return { page: "watchlist" };
   if (parts[0] === "history" && parts.length === 1) return { page: "history" };
   if (parts[0] === "guide" && parts.length === 1) return { page: "guide" };
+  if (parts[0] === "playlists" && parts.length === 1) return { page: "playlists" };
+  if (parts[0] === "playlists" && parts.length === 2) {
+    const playlistId = Number(parts[1]);
+    return Number.isInteger(playlistId) && playlistId > 0 ? { page: "playlist", playlistId } : { page: "notFound" };
+  }
   if (parts[0] === "channels" && parts.length === 2 && parts[1] === "new") return { page: "channelEdit", channelId: 0 };
   if (parts[0] === "channels" && (parts.length === 2 || (parts.length === 3 && parts[2] === "edit"))) {
     const channelId = Number(parts[1]);
@@ -49,6 +57,13 @@ export function parseRoute(path: string): Route {
     const libraryId = Number(parts[1]);
     if (!Number.isInteger(libraryId) || libraryId <= 0) return { page: "notFound" };
     if (parts.length === 2) return { page: "library", libraryId };
+    if (parts.length === 4 && parts[2] === "artists") {
+      try {
+        return { page: "artist", libraryId, name: decodeURIComponent(parts[3]) };
+      } catch {
+        return { page: "notFound" };
+      }
+    }
     const titleId = Number(parts[3]);
     if (parts.length === 4 && parts[2] === "titles" && Number.isInteger(titleId) && titleId > 0) {
       return { page: "title", libraryId, titleId };

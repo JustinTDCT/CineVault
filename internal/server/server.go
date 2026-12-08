@@ -99,6 +99,12 @@ type Options struct {
 	Channels ChannelStore
 	// Remote is Settings → Remote access (HTTPS, home networks); Devices
 	// keeps where signed-in devices were seen. Nil turns them off.
+	// Music: the Songs view, artist pages, song plays and playlists
+	// (Music spec); Artists finds artists' photos and bios and AlbumTyper
+	// albums' types (both may be nil).
+	Music      MusicStore
+	Artists    ArtistFinder
+	AlbumTyper AlbumTyper
 	Remote     *RemoteControl
 	Devices    DeviceStore
 	RemoveFile func(path string) error
@@ -342,6 +348,7 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("GET /", s.opt.UI)
 	}
 	s.remoteRoutes(mux)
+	s.musicRoutes(mux)
 	if s.opt.Accounts == nil {
 		return mux
 	}

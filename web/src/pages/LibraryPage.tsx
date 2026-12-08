@@ -1,3 +1,5 @@
+import { linkTo } from "../router";
+import { SongsView } from "./SongsView";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filtering, viewFromSearch, viewParams, type BrowseView } from "../browse";
 import { LibraryToolbar } from "../components/LibraryToolbar";
@@ -70,6 +72,16 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   // fetches the next batch when the end comes into view (as Jellyfin does),
   // so a library of thousands never loads at once.
   const [view, setView] = useState<BrowseView>(() => viewFromSearch(location.search));
+  // A music library shows its albums or every song (Music spec, decision 7).
+  const [tab, setTab] = useState<"albums" | "songs">(() => (new URLSearchParams(location.search).get("tab") === "songs" ? "songs" : "albums"));
+  const switchTab = (t: "albums" | "songs") => {
+    setTab(t);
+    const q = new URLSearchParams(location.search);
+    if (t === "songs") q.set("tab", "songs");
+    else q.delete("tab");
+    history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
+  };
+  const music = library?.media_type === "music";
   const from = view.from;
   const [facets, setFacets] = useState<Facets | undefined>(undefined);
   const [titles, setTitles] = useState<Title[] | null>(null);
@@ -271,7 +283,19 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         </div>
       ) : null}
 
-      {total !== null || facets ? (
+      {music ? (
+        <div className="library-tabs" role="tablist" aria-label="Show">
+          <button type="button" role="tab" aria-selected={tab === "albums"} className={`library-tab${tab === "albums" ? " is-on" : ""}`} onClick={() => switchTab("albums")}>
+            Albums
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "songs"} className={`library-tab${tab === "songs" ? " is-on" : ""}`} onClick={() => switchTab("songs")}>
+            Songs
+          </button>
+        </div>
+      ) : null}
+      {music && tab === "songs" ? <SongsView libraryId={libraryId} /> : null}
+
+      {(total !== null || facets) && !(music && tab === "songs") ? (
         <LibraryToolbar view={view} facets={facets} onChange={show} onRate={admin && library ? () => setRating(true) : undefined} />
       ) : null}
       {rating && library ? (
@@ -287,7 +311,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         />
       ) : null}
 
-      <div className="library__body">
+      <div className="library__body" hidden={music && tab === "songs"}>
         <div className="library__list">
           {error && titles === null ? (
             <div className="cv-notice cv-notice--error" role="alert">
@@ -317,7 +341,9 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
           ) : grouped ? (
             groupByArtist(titles).map((g, i) => (
               <section key={`${i}-${g.artist}`} className="artist-group" aria-label={g.artist}>
-                <h2 className="artist-name cv-section-title">{g.artist}</h2>
+                <h2 className="artist-name cv-section-title">
+                  {music && g.artist ? <a {...linkTo(`/libraries/${libraryId}/artists/${encodeURIComponent(g.artist)}`)}>{g.artist}</a> : g.artist}
+                </h2>
                 <div className={library?.media_type === "musicvideo" ? "cv-grid cv-grid--wide" : "cv-grid"}>
                   {g.titles.map((t) => (
                     <PosterCard key={t.id} title={t} onChanged={changed} />

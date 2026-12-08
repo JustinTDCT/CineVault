@@ -13,6 +13,9 @@ import { canEditLibrary, useOptionalProfile } from "../pages/AuthGate";
 import { isInProgress } from "../home";
 import { markable, watchedActions, watchedToast } from "../watching";
 import { PlayHistoryDialog } from "./PlayHistory";
+import { useAudio } from "./AudioPlayer";
+import { AddToPlaylistDialog } from "./PlaylistDialogs";
+import { songItem } from "../music";
 
 /** One line of a title's menu. Items marked soon are shown, dimmed, for
  *  features that aren't built yet. */
@@ -44,6 +47,11 @@ export function titleMenuItems(
     setWatchlist?: (on: boolean) => void;
     removeFromContinue?: () => void;
     history?: () => void;
+    /** Albums: queue them, add them to a playlist, open the artist. */
+    playNext?: () => void;
+    addToQueue?: () => void;
+    addToPlaylist?: () => void;
+    artist?: () => void;
   },
   opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean; extra?: MenuItem[] } = {},
 ): MenuItem[] {
@@ -62,7 +70,11 @@ export function titleMenuItems(
     else if (t.on_watchlist) items.push(item("watchlist", "Remove from watchlist", () => setList(false)));
     else items.push(item("watchlist", "Add to watchlist", () => setList(true)));
   }
-  items.push(soon("play-next", "Play next"), soon("queue", "Add to queue"));
+  if (t.media_type === "music" && act.playNext && act.addToQueue) {
+    items.push(item("play-next", "Play next", act.playNext), item("queue", "Add to queue", act.addToQueue));
+    if (act.addToPlaylist) items.push(item("playlist", "Add to playlist…", act.addToPlaylist));
+    if (act.artist && t.artist) items.push(item("artist", "Go to artist", act.artist));
+  } else items.push(soon("play-next", "Play next"), soon("queue", "Add to queue"));
   if (opts.admin && act.addToCollection && (t.media_type === "movie" || t.media_type === "tv")) {
     items.push(item("collection", "Add to collection…", act.addToCollection));
   }
@@ -110,6 +122,21 @@ export function titleMenuItems(
 export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean; extra?: MenuItem[] } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
   const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | "history" | null>(null);
+  const [playlistTracks, setPlaylistTracks] = useState<number[] | null>(null);
+  const audio = useAudio();
+  const albumSongs = async () => (await api.songs(title.library_id, { title: title.id, sort: "track", limit: 1000 })).songs;
+  const queueAlbum = async (how: "next" | "end" | "playlist") => {
+    try {
+      const songs = await albumSongs();
+      if (!songs.length) return toast("No songs you can play here.", true);
+      if (how === "playlist") return setPlaylistTracks(songs.map((x) => x.track_id));
+      if (how === "next") audio.playNext(songs.map(songItem));
+      else audio.addToQueue(songs.map(songItem));
+      toast(how === "next" ? `${title.name} plays next.` : `${title.name} is in the queue.`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
   const href = `/libraries/${title.library_id}/titles/${title.id}`;
 
   const reload = async () => {
@@ -140,6 +167,10 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     addToCollection: () => setDialog("collection"),
     edit: () => setDialog("edit"),
     history: () => setDialog("history"),
+    playNext: () => queueAlbum("next"),
+    addToQueue: () => queueAlbum("end"),
+    addToPlaylist: () => queueAlbum("playlist"),
+    artist: () => navigate(`/libraries/${title.library_id}/artists/${encodeURIComponent(title.artist ?? "")}`),
     setWatched: (watched: boolean) =>
       mark(() => api.setWatched(title.id, watched), watchedToast(title, watched)),
     setWatchlist: (on: boolean) =>
@@ -191,6 +222,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
         {dialog === "order" ? <EpisodeOrderDialog title={title} onClose={() => setDialog(null)} onChanged={reload} /> : null}
         {dialog === "collection" ? <AddToCollectionDialog title={title} onClose={() => setDialog(null)} /> : null}
         {dialog === "history" ? <PlayHistoryDialog title={title} onClose={() => setDialog(null)} /> : null}
+        {playlistTracks ? <AddToPlaylistDialog trackIds={playlistTracks} what={title.name} onClose={() => setPlaylistTracks(null)} /> : null}
       </>
     ),
   };

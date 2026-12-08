@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, type AlbumEdition, type Title, type Track } from "../api";
 import { useAudio, type QueueItem } from "../components/AudioPlayer";
+import { AddToPlaylistDialog } from "../components/PlaylistDialogs";
+import { SongMore } from "../components/SongList";
+import { toast } from "../components/Toast";
+import { artistPath } from "../music";
+import type { Song } from "../api";
 import { albumSummary, byDisc, coverUrl, formatClock, trackFile } from "../format";
 
 /** An album's songs, with edition tabs when there's more than one edition. */
@@ -8,6 +13,7 @@ export function AlbumTracks({ title }: { title: Title }) {
   const [editions, setEditions] = useState<AlbumEdition[] | null>(null);
   const [error, setError] = useState("");
   const [editionId, setEditionId] = useState<number | null>(null);
+  const [adding, setAdding] = useState<number[] | null>(null);
   const audio = useAudio();
 
   useEffect(() => {
@@ -35,12 +41,35 @@ export function AlbumTracks({ title }: { title: Title }) {
   const playable = edition.tracks.filter((t) => trackFile(t));
   const queue: QueueItem[] = playable.map((t) => ({
     versionId: trackFile(t)!.id,
+    trackId: t.id,
     title: t.name,
     artist: t.artist || title.artist || "",
     album: title.name,
     coverUrl: title.poster_url ?? coverUrl(title),
     href: `/libraries/${title.library_id}/titles/${title.id}`,
+    artistHref: artistPath(title.library_id, title.artist || ""),
+    seconds: trackFile(t)!.duration_seconds,
   }));
+  // A track as a song, for its ⋯ menu.
+  const asSong = (t: Track): Song => {
+    const f = trackFile(t)!;
+    return {
+      track_id: t.id,
+      version_id: f.id,
+      title_id: title.id,
+      library_id: title.library_id,
+      name: t.name,
+      artist: t.artist || title.artist || "",
+      album_artist: title.artist || "",
+      album: title.name,
+      year: title.year,
+      disc: t.disc,
+      number: t.number,
+      seconds: f.duration_seconds ?? 0,
+      poster_url: title.poster_url ?? coverUrl(title),
+      added_at: "",
+    };
+  };
   const playFrom = (t: Track) => audio.play(queue, Math.max(0, playable.indexOf(t)));
   const nowId = audio.queue[audio.index]?.versionId;
   const discs = byDisc(edition.tracks);
@@ -49,9 +78,27 @@ export function AlbumTracks({ title }: { title: Title }) {
     <section className="album" aria-label="Songs">
       <div className="episodes-head">
         <h2 className="cv-section-title">{albumSummary(edition.tracks)}</h2>
-        <button className="cv-btn cv-btn--primary" disabled={queue.length === 0} onClick={() => audio.play(queue, 0)}>
-          Play album
-        </button>
+        <div className="cv-actions">
+          <button className="cv-btn cv-btn--primary" disabled={queue.length === 0} onClick={() => audio.play(queue, 0)}>
+            Play album
+          </button>
+          <button className="cv-btn" disabled={queue.length === 0} onClick={() => audio.play(queue, "random")}>
+            Shuffle
+          </button>
+          <button
+            className="cv-btn"
+            disabled={queue.length === 0}
+            onClick={() => {
+              audio.addToQueue(queue);
+              toast(`${title.name} is in the queue.`);
+            }}
+          >
+            Add to queue
+          </button>
+          <button className="cv-btn" disabled={queue.length === 0} onClick={() => setAdding(playable.map((t) => t.id))}>
+            Add to playlist…
+          </button>
+        </div>
       </div>
 
       {editions.length > 1 ? (
@@ -110,6 +157,7 @@ export function AlbumTracks({ title }: { title: Title }) {
                       <span className="track-format">{f ? (f.label ?? "").split(" · ")[0].replace(/ 2\.0$/, "") : "File missing"}</span>
                       <span className="track-time">{f ? formatClock(f.duration_seconds) : ""}</span>
                     </button>
+                    {f ? <SongMore song={asSong(t)} /> : null}
                   </li>
                 );
               })}
@@ -117,6 +165,7 @@ export function AlbumTracks({ title }: { title: Title }) {
           </div>
         ))}
       </div>
+      {adding ? <AddToPlaylistDialog trackIds={adding} what={title.name} onClose={() => setAdding(null)} /> : null}
     </section>
   );
 }

@@ -16,6 +16,9 @@ import { JobsProvider, useJobs } from "./components/Jobs";
 import { isActive, jobLine } from "./jobs";
 import { Avatar, useOptionalProfile } from "./pages/AuthGate";
 import { WatchlistPage } from "./pages/WatchlistPage";
+import { ArtistPage } from "./pages/ArtistPage";
+import { PlaylistsPage } from "./pages/PlaylistsPage";
+import { PlaylistPage } from "./pages/PlaylistPage";
 import { HistoryPage } from "./components/PlayHistory";
 import { ChannelPage } from "./pages/ChannelPage";
 import { ChannelEditor } from "./pages/ChannelEditor";
@@ -58,7 +61,7 @@ export function App() {
     if (admin && route.page === "home" && libraries !== null && libraries.length === 0) navigate("/setup", true);
   }, [route, libraries, admin]);
 
-  const currentLibraryId = route.page === "library" || route.page === "title" ? route.libraryId : null;
+  const currentLibraryId = route.page === "library" || route.page === "title" || route.page === "artist" ? route.libraryId : null;
   const sub = (p: { className: string }) => ({ ...p, className: `${p.className} cv-nav-sub` });
   const current = (yes: boolean) => (yes ? { "aria-current": "page" as const, className: "cv-nav-item is-current" } : { className: "cv-nav-item" });
 
@@ -83,6 +86,10 @@ export function App() {
           <a {...linkTo("/watchlist")} {...current(route.page === "watchlist")}>
             <Icon name="watchlist" />
             Watchlist
+          </a>
+          <a {...linkTo("/playlists")} {...current(route.page === "playlists" || route.page === "playlist")}>
+            <Icon name="playlist" />
+            Playlists
           </a>
           <a {...linkTo("/history")} {...current(route.page === "history")}>
             <Icon name="history" />
@@ -224,6 +231,18 @@ export function App() {
           ) : route.page === "channelEdit" && channelList?.subscribed ? (
             <div className="cv-page">
               <ChannelEditor key={route.channelId} channelId={route.channelId} />
+            </div>
+          ) : route.page === "artist" ? (
+            <div className="cv-page">
+              <ArtistPage key={`${route.libraryId}-${route.name}`} libraryId={route.libraryId} name={route.name} />
+            </div>
+          ) : route.page === "playlists" ? (
+            <div className="cv-page">
+              <PlaylistsPage />
+            </div>
+          ) : route.page === "playlist" ? (
+            <div className="cv-page">
+              <PlaylistPage key={route.playlistId} playlistId={route.playlistId} />
             </div>
           ) : route.page === "history" ? (
             <div className="cv-page">

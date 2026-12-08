@@ -42,7 +42,8 @@ func (d *DB) LookupItems(ctx context.Context, libraryID int64, all bool) ([]matc
 func (d *DB) SaveLookup(ctx context.Context, titleID int64, f match.Found) error {
 	_, err := d.Pool.Exec(ctx, sqlSaveLookup, titleID, f.MBReleaseGroupID, f.OLWorkID, f.ComicVineID,
 		f.Name, scan.SortName(f.Name), f.Artist, f.Year, f.Overview, f.Genres, f.CoverURL, f.Publisher,
-		f.GoogleBooksID, f.ASIN, f.Source, f.Series, f.SeriesIndex, f.Narrator, f.MinAge, f.MinAgeSource)
+		f.GoogleBooksID, f.ASIN, f.Source, f.Series, f.SeriesIndex, f.Narrator, f.MinAge, f.MinAgeSource,
+		f.ReleaseType, f.ArtistMBID)
 	return err
 }
 
@@ -78,6 +79,8 @@ var sqlSaveLookup = automaticUpdate([]set{
 	"match_source = NULLIF($15, '')",
 	// The age the source says; a new match that says none clears it.
 	"min_age = $19::smallint", "min_age_source = NULLIF($20, '')",
+	"release_type = COALESCE(NULLIF($21, ''), t.release_type)",
+	"artist_mbid = COALESCE(NULLIF($22, '')::uuid, t.artist_mbid)",
 	"match_status = 'matched'", "match_error = NULL", "matched_at = now()",
 	"cache_state = CASE WHEN "+sqlNewLookupID+" THEN 'none' ELSE cache_state END",
 	"cache_version = CASE WHEN "+sqlNewLookupID+" THEN 0 ELSE cache_version END",

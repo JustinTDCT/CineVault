@@ -322,6 +322,21 @@ type ReleaseGroup struct {
 	PrimaryType      string // Album, EP, Single…
 	SecondaryTypes   []string
 	FirstReleaseDate string
+	// ArtistID is the first credited artist's MusicBrainz ID.
+	ArtistID string
+}
+
+// Type is the release group's type in lower case, with its secondary
+// types: "album", "ep", "album · live", "album · compilation"; "" unknown.
+func (g ReleaseGroup) Type() string {
+	parts := []string{}
+	if g.PrimaryType != "" {
+		parts = append(parts, strings.ToLower(g.PrimaryType))
+	}
+	for _, t := range g.SecondaryTypes {
+		parts = append(parts, strings.ToLower(t))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // SearchReleaseGroups looks an album up by title and artist.
@@ -341,6 +356,9 @@ func (c *Client) SearchReleaseGroups(ctx context.Context, artist, album string) 
 			ArtistCredit     []struct {
 				Name       string `json:"name"`
 				JoinPhrase string `json:"joinphrase"`
+				Artist     struct {
+					ID string `json:"id"`
+				} `json:"artist"`
 			} `json:"artist-credit"`
 		} `json:"release-groups"`
 	}
@@ -353,8 +371,12 @@ func (c *Client) SearchReleaseGroups(ctx context.Context, artist, album string) 
 		for _, a := range g.ArtistCredit {
 			b.WriteString(a.Name + a.JoinPhrase)
 		}
-		groups = append(groups, ReleaseGroup{ID: g.ID, Title: g.Title, Artist: strings.TrimSpace(b.String()), Score: g.Score,
-			PrimaryType: g.PrimaryType, SecondaryTypes: g.SecondaryTypes, FirstReleaseDate: g.FirstReleaseDate})
+		rg := ReleaseGroup{ID: g.ID, Title: g.Title, Artist: strings.TrimSpace(b.String()), Score: g.Score,
+			PrimaryType: g.PrimaryType, SecondaryTypes: g.SecondaryTypes, FirstReleaseDate: g.FirstReleaseDate}
+		if len(g.ArtistCredit) > 0 {
+			rg.ArtistID = g.ArtistCredit[0].Artist.ID
+		}
+		groups = append(groups, rg)
 	}
 	return groups, nil
 }
@@ -504,6 +526,9 @@ type rawGroup struct {
 	ArtistCredit     []struct {
 		Name       string `json:"name"`
 		JoinPhrase string `json:"joinphrase"`
+		Artist     struct {
+			ID string `json:"id"`
+		} `json:"artist"`
 	} `json:"artist-credit"`
 }
 
@@ -512,8 +537,70 @@ func (g rawGroup) group() ReleaseGroup {
 	for _, a := range g.ArtistCredit {
 		b.WriteString(a.Name + a.JoinPhrase)
 	}
-	return ReleaseGroup{ID: g.ID, Title: g.Title, Artist: strings.TrimSpace(b.String()), Score: 100,
+	out := ReleaseGroup{ID: g.ID, Title: g.Title, Artist: strings.TrimSpace(b.String()), Score: 100,
 		PrimaryType: g.PrimaryType, SecondaryTypes: g.SecondaryTypes, FirstReleaseDate: g.FirstReleaseDate}
+	if len(g.ArtistCredit) > 0 {
+		out.ArtistID = g.ArtistCredit[0].Artist.ID
+	}
+	return out
+}
+
+// Artist is an artist as MusicBrainz knows them.
+type Artist struct {
+	ID       string
+	Name     string
+	Score    int
+	Wikidata string // Q-number, from the artist's links; "" none
+}
+
+// SearchArtist finds artists by name, best first.
+func (c *Client) SearchArtist(ctx context.Context, name string) ([]Artist, error) {
+	var out struct {
+		Artists []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Score int    `json:"score"`
+		} `json:"artists"`
+	}
+	if err := c.get(ctx, "/artist", url.Values{"query": {fmt.Sprintf(`artist:"%s"`, escape(name))}, "limit": {"5"}}, &out); err != nil {
+		return nil, err
+	}
+	as := make([]Artist, 0, len(out.Artists))
+	for _, a := range out.Artists {
+		as = append(as, Artist{ID: a.ID, Name: a.Name, Score: a.Score})
+	}
+	return as, nil
+}
+
+// ArtistByID returns an artist with their Wikidata link; false when
+// MusicBrainz has none with that ID.
+func (c *Client) ArtistByID(ctx context.Context, id string) (Artist, bool, error) {
+	var a struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Relations []struct {
+			Type string `json:"type"`
+			URL  struct {
+				Resource string `json:"resource"`
+			} `json:"url"`
+		} `json:"relations"`
+	}
+	err := c.get(ctx, "/artist/"+url.PathEscape(id), url.Values{"inc": {"url-rels"}}, &a)
+	if errors.Is(err, ErrNotFound) {
+		return Artist{}, false, nil
+	}
+	if err != nil {
+		return Artist{}, false, err
+	}
+	out := Artist{ID: a.ID, Name: a.Name, Score: 100}
+	for _, r := range a.Relations {
+		if r.Type == "wikidata" {
+			if i := strings.LastIndex(r.URL.Resource, "/"); i >= 0 {
+				out.Wikidata = r.URL.Resource[i+1:]
+			}
+		}
+	}
+	return out, a.ID != "", nil
 }
 
 // ReleaseGroup returns an album by its release group ID (the

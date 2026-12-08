@@ -144,13 +144,15 @@ func memberAllowed(r *http.Request) bool {
 		return true
 	case http.MethodPost:
 		return p == "/api/playback" || (strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/report")) ||
-			strings.HasPrefix(p, "/api/channels")
+			strings.HasPrefix(p, "/api/channels") || strings.HasPrefix(p, "/api/playlists") ||
+			(strings.HasPrefix(p, "/api/versions/") && strings.HasSuffix(p, "/played"))
 	case http.MethodPut:
-		return strings.HasPrefix(p, "/api/me/") || strings.HasPrefix(p, "/api/channels/") ||
+		return strings.HasPrefix(p, "/api/me/") || strings.HasPrefix(p, "/api/channels/") || strings.HasPrefix(p, "/api/playlists/") ||
 			(strings.HasPrefix(p, "/api/titles/") && (strings.HasSuffix(p, "/progress") || strings.HasSuffix(p, "/watched") || strings.HasSuffix(p, "/watchlist"))) ||
 			(strings.HasPrefix(p, "/api/collections/") && strings.HasSuffix(p, "/choice"))
 	case http.MethodDelete:
 		return strings.HasPrefix(p, "/api/playback/") || p == "/api/me/home" || strings.HasPrefix(p, "/api/channels/") || strings.HasPrefix(p, "/api/me/devices/") ||
+			strings.HasPrefix(p, "/api/playlists/") ||
 			(strings.HasPrefix(p, "/api/titles/") && strings.HasSuffix(p, "/continue"))
 	}
 	return false

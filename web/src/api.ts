@@ -513,6 +513,94 @@ export interface TitleCredits {
   confidence?: string;
 }
 
+/** Music (Music spec): a song ready to play. */
+export interface Song {
+  track_id: number;
+  version_id: number;
+  title_id: number;
+  library_id: number;
+  name: string;
+  artist: string;
+  album_artist: string;
+  album: string;
+  year?: number;
+  disc: number;
+  number: number;
+  seconds: number;
+  poster_url?: string;
+  plays?: number;
+  added_at: string;
+}
+export interface SongsPage {
+  songs: Song[];
+  total: number;
+}
+export type SongSort = "name" | "artist" | "album" | "year" | "added" | "length" | "plays" | "random" | "track";
+export interface ArtistSection {
+  id: "albums" | "eps" | "live" | "compilations" | "other";
+  label: string;
+  albums: Title[];
+}
+export interface ArtistPageData {
+  name: string;
+  artist_id: number;
+  photo_url?: string;
+  photo_from?: string;
+  bio?: string;
+  bio_url?: string;
+  sections: ArtistSection[];
+  appears_on: Title[];
+  most_played: Song[];
+  songs: number;
+  looking_up: boolean;
+}
+export type PlaylistScope = "personal" | "shared" | "server";
+export interface Playlist {
+  id: number;
+  name: string;
+  description: string;
+  owner_id?: number;
+  owner_name?: string;
+  scope: PlaylistScope;
+  share_with: "everyone" | "picked";
+  picks: number[];
+  songs: number;
+  seconds: number;
+  covers?: string[];
+  updated_at: string;
+  mine: boolean;
+  editable: boolean;
+  added?: boolean;
+  hidden?: boolean;
+}
+export interface PlaylistsPage {
+  playlists: Playlist[];
+  offered: Playlist[];
+  hidden: Playlist[];
+}
+export interface PlaylistItem {
+  id: number;
+  track_id: number;
+  song?: Song;
+}
+export interface PlaylistView {
+  playlist: Playlist;
+  items: PlaylistItem[];
+  unavailable: number;
+}
+export interface PlaylistInput {
+  name: string;
+  description?: string;
+  scope?: PlaylistScope;
+  share_with?: "everyone" | "picked";
+  picks?: number[];
+  track_ids?: number[];
+}
+export interface ImportResult extends PlaylistView {
+  matched: number;
+  missed: string[];
+}
+
 /** Settings → Remote access (Remote access spec). */
 export type RemoteMode = "off" | "letsencrypt" | "upload" | "proxy" | "selfsigned";
 export interface RemoteSettings {
@@ -1301,6 +1389,25 @@ export const api = {
   myPlays: (everyone: boolean, before = "") =>
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
+  songs: (libraryId: number, q: { sort?: SongSort; desc?: boolean; q?: string; artist?: string; title?: number; offset?: number; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && v !== false) p.set(k, String(v));
+    return request<SongsPage>("GET", `/api/libraries/${libraryId}/songs?${p}`);
+  },
+  artist: (libraryId: number, name: string) => request<ArtistPageData>("GET", `/api/libraries/${libraryId}/artists/${encodeURIComponent(name)}`),
+  songPlayed: (versionId: number, seconds: number) => request<void>("POST", `/api/versions/${versionId}/played`, { seconds }),
+  playlists: () => request<PlaylistsPage>("GET", "/api/playlists"),
+  playlist: (id: number) => request<PlaylistView>("GET", `/api/playlists/${id}`),
+  createPlaylist: (p: PlaylistInput) => request<PlaylistView>("POST", "/api/playlists", p),
+  savePlaylist: (id: number, p: PlaylistInput) => request<PlaylistView>("PUT", `/api/playlists/${id}`, p),
+  deletePlaylist: (id: number) => request<{ ok: boolean }>("DELETE", `/api/playlists/${id}`),
+  addToPlaylist: (id: number, trackIds: number[], position?: number) => request<PlaylistView>("POST", `/api/playlists/${id}/items`, { track_ids: trackIds, position }),
+  removeFromPlaylist: (id: number, itemId: number) => request<PlaylistView>("DELETE", `/api/playlists/${id}/items/${itemId}`),
+  orderPlaylist: (id: number, itemIds: number[]) => request<PlaylistView>("PUT", `/api/playlists/${id}/order`, { item_ids: itemIds }),
+  copyPlaylist: (id: number) => request<PlaylistView>("POST", `/api/playlists/${id}/copy`),
+  playlistMember: (id: number, state: "added" | "hidden" | "") => request<{ ok: boolean }>("PUT", `/api/playlists/${id}/member`, { state }),
+  playlistPeople: () => request<{ id: number; name: string; kind: string }[]>("GET", "/api/playlists/people"),
+  importPlaylist: (name: string, m3u: string) => request<ImportResult>("POST", "/api/playlists/import", { name, m3u }),
   remote: () => request<RemoteView>("GET", "/api/settings/remote"),
   saveRemote: (s: RemoteSettings, dnsToken?: string) => request<RemoteView>("PUT", "/api/settings/remote", dnsToken === undefined ? s : { ...s, dns_token: dnsToken }),
   retryRemote: () => request<RemoteView>("POST", "/api/settings/remote/retry"),

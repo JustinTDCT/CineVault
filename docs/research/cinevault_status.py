@@ -19,14 +19,14 @@ import json
 import re
 from pathlib import Path
 
-UPDATED = "7 Dec 2026"
+UPDATED = "8 Dec 2026"
 
 LABEL = {"D": "Done", "T": "Untested", "P": "Partial", "N": "Not started", "X": "Not planned"}
 
 STATUS = {
     # Library & media types
     "LIB-01": ("D", "Movies and TV with seasons and episodes, matched to TMDb.", ""),
-    "LIB-02": ("P", "Albums matched to MusicBrainz, covers, album joining, a play queue.", "Artist pages, playlists, shuffle and gapless playback (MUS rows)."),
+    "LIB-02": ("T", "Albums matched to MusicBrainz, covers, album joining. Since 8 Dec (not yet on .60): artist pages, a Songs view (sort, search, Play, Shuffle all), playlists, Play next / Add to queue and a queue panel, shuffle and repeat, near-gapless playback and crossfade, song plays counted. Spec: docs/specs/music.md.", "Try it on .60."),
     "LIB-03": ("P", "Pictures (4 Dec, tried on .60): a library kind read from the files alone (EXIF date, camera, GPS with the nearest town from a built-in GeoNames copy; the file's date marked \"No date\" when the picture has none), sorted and grouped by date, place, type, folder or name, a full-screen viewer, collections as albums, pHash per picture.", "Duplicate pictures from the hashes; RAW previews from their embedded JPEGs; editing dates and places by hand; slideshows."),
     "LIB-04": ("P", "Personal videos (4 Dec, tried on .60): a library kind named from its files, never looked up online, kept off Home's spotlight and Recently added and out of the cache. Adult clips (never looked up) and Adult movies (TMDb with adult titles) too, always 18+, hidden until given access and never shown to children.", "Dates from the files (recorded-on), and folders as albums or events."),
     "LIB-05": ("D", "Matched to MusicBrainz recordings, MTV-style credits for subscribers; albums and years checked on .60 (4 Dec).", ""),
@@ -99,9 +99,9 @@ STATUS = {
     # Music
     "MUS-01": ("N", "", "Instant mix and artist radio from genres and MusicBrainz tags."),
     "MUS-02": ("N", "", "Rule-based playlists."),
-    "MUS-03": ("N", "", "Playlists, shareable between users."),
-    "MUS-04": ("N", "", "Import M3U playlists."),
-    "MUS-05": ("N", "A play queue for albums and audiobooks.", "Gapless playback between tracks."),
+    "MUS-03": ("T", "Playlists (8 Dec, not yet on .60): a person's own, shared with everyone or picked people (others Add or Make a copy), or server-wide by an admin (others may Hide); add from a song, album, artist or the queue; drag to reorder; only songs the person may play are shown.", "Try it on .60."),
+    "MUS-04": ("T", "Import M3U and M3U8 (8 Dec, not yet on .60): matched by file path, then file name, then #EXTINF artist and title; what didn't match is listed.", "Export a playlist as M3U."),
+    "MUS-05": ("P", "Near-gapless (8 Dec, not yet on .60): the next song loads 30 seconds ahead in a second player and starts the moment this one ends; optional crossfade, 1–12 s.", "True sample-exact gapless (decoding or re-packaging on the server), if near-gapless isn't enough."),
     "MUS-06": ("N", "", "Lyrics from .lrc files and tags, shown in sync."),
     "MUS-07": ("N", "", "Sound-alike recommendations (audio analysis)."),
     "MUS-08": ("N", "", "A visualizer in the music player."),
@@ -239,7 +239,7 @@ STATUS.update({
     "MET-29": ("P", "Fixed: 80% for a close match held for review.", "Settings for the automatic and manual minimums and how many candidates Fix Match lists."),
     "MET-30": ("P", "The Edition List has book editions (Anniversary, Illustrated, Deluxe).", "Printings (1st, 2nd) as versions, not editions (decision 0003)."),
     "PLY-25": ("N", "", "Short preview clips, per library."),
-    "MUS-11": ("P", "Albums by artist; Various Artists releases skipped when choosing a music video's album.", "Artist pages and artist art (Fanart.tv, MusicBrainz links)."),
+    "MUS-11": ("P", "Artist pages (8 Dec, not yet on .60): photo (artist.jpg/folder.jpg in the artist's folder, else Wikidata's image from Wikimedia Commons, else album covers), a Wikipedia bio, albums by kind (Albums, EPs & singles, Live, Compilations, Soundtracks & other) from MusicBrainz's release types, Appears on, Your most played, Play all and Shuffle. Various Artists releases skipped when choosing a music video's album.", "Fanart.tv artist art through the cache (needs the cache to carry artwork); an Artists view."),
     "USR-12": ("P", "Passwords of 12 characters or more; PINs of 4 to 8 digits; wrong PINs and sign-ins lock for a while; from outside the home, 20 failed sign-ins per address wait 30 minutes (6 Dec).", "Rules set in Settings (length, complexity), per the earlier notes."),
     "USR-13": ("P", "The owner's account is made with a one-time setup code from the server's log.", "Register the server with the owner's account; subscriptions later go through it."),
     "USR-14": ("P", "Each person has a coloured tile with their initial.", "Built-in avatars to pick from, or your own upload."),
