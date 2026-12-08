@@ -1,7 +1,20 @@
 import { useEffect, useState } from "react";
-import { api, type AlbumEdition, type Progress, type Title } from "../api";
+import { api, type AlbumEdition, type Progress, type Title, type Track } from "../api";
 import { ComicReader, type ComicIssue } from "../components/ComicReader";
 import { trackFile } from "../format";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** When an issue came out: "16 May 2012", "Apr 2012" or "2012"; "" when
+ *  neither its file nor Comic Vine says. */
+export function issueDate(t: Pick<Track, "release_date" | "release_precision">): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t.release_date ?? "");
+  if (!m) return "";
+  if (t.release_precision === "year") return m[1];
+  const month = MONTHS[Number(m[2]) - 1];
+  if (t.release_precision === "month") return `${month} ${m[1]}`;
+  return `${Number(m[3])} ${month} ${m[1]}`;
+}
 
 /** A comic series' issues as covers, with Continue reading. */
 export function ComicIssues({ title }: { title: Title }) {
@@ -39,7 +52,7 @@ export function ComicIssues({ title }: { title: Title }) {
 
   const issues: ComicIssue[] = tracks.map((t) => {
     const f = trackFile(t)!;
-    return { versionId: f.id, name: t.name, pages: f.page_count || 1 };
+    return { versionId: f.id, name: t.name, pages: f.page_count || 1, released: issueDate(t) };
   });
 
   const savedIdx = saved ? issues.findIndex((i) => i.versionId === saved.version_id) : -1;
@@ -86,7 +99,7 @@ export function ComicIssues({ title }: { title: Title }) {
               ) : null}
             </button>
             <h3 className="cv-card__title">{iss.name}</h3>
-            <p className="cv-card__meta">{iss.pages} pages</p>
+            <p className="cv-card__meta">{[iss.released, `${iss.pages} pages`].filter(Boolean).join(" · ")}</p>
           </li>
         ))}
       </ol>

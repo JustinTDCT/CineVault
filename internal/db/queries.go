@@ -165,7 +165,8 @@ const (
 		       v.id, v.path, v.size_bytes, COALESCE(v.label, ''), COALESCE(v.container, ''),
 		       COALESCE(v.audio_codec, ''), COALESCE(v.audio_channels, 0),
 		       COALESCE(v.duration_seconds, 0)::float8, COALESCE(v.bitrate, 0),
-		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0), COALESCE(v.explicit, v.explicit_shared), v.file_age
+		       v.missing_since IS NOT NULL, COALESCE(v.page_count, 0), COALESCE(v.explicit, v.explicit_shared), v.file_age,
+		       COALESCE(to_char(tr.release_date, 'YYYY-MM-DD'), ''), COALESCE(tr.release_precision, ''), COALESCE(tr.release_from, '')
 		FROM tracks tr
 		JOIN versions v ON v.track_id = tr.id
 		WHERE tr.title_id = $1

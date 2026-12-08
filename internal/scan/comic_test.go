@@ -34,3 +34,26 @@ func TestParseComic(t *testing.T) {
 		t.Error("issueTrack")
 	}
 }
+
+func TestIssueDate(t *testing.T) {
+	for _, c := range []struct {
+		y, m, d   int
+		want, pre string
+	}{
+		{1988, 3, 12, "1988-03-12", "day"}, {1988, 3, 0, "1988-03-01", "month"}, {1988, 2, 31, "1988-02-01", "month"},
+		{1988, 0, 0, "1988-01-01", "year"}, {0, 3, 1, "", ""},
+	} {
+		got, p := IssueDate(c.y, c.m, c.d)
+		s := ""
+		if !got.IsZero() {
+			s = got.Format("2006-01-02")
+		}
+		if s != c.want || p != c.pre {
+			t.Errorf("%d-%d-%d: %s %s", c.y, c.m, c.d, s, p)
+		}
+	}
+	pc := ParseComic("/c", "/c/Saga/Saga - 3.cbz", &comic.Info{Year: 2012, Month: 5, Day: 16})
+	if pc.Released.Format("2006-01-02") != "2012-05-16" || pc.ReleasedPrecision != "day" {
+		t.Errorf("from ComicInfo %+v", pc)
+	}
+}

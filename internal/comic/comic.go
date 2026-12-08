@@ -40,6 +40,8 @@ type Info struct {
 	Title     string  `xml:"Title"`
 	Summary   string  `xml:"Summary"`
 	Year      int     `xml:"Year"`
+	Month     int     `xml:"Month"`
+	Day       int     `xml:"Day"`
 	Volume    int     `xml:"Volume"`
 	Writer    string  `xml:"Writer"`
 	Publisher string  `xml:"Publisher"`

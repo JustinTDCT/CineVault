@@ -477,7 +477,8 @@ func (d *DB) AlbumTracks(ctx context.Context, titleID int64) ([]catalog.AlbumEdi
 		var v catalog.Version
 		if err := rows.Scan(&editionID, &tr.ID, &tr.Disc, &tr.Number, &tr.Name, &tr.Artist,
 			&v.ID, &v.Path, &v.SizeBytes, &v.Label, &v.Container, &v.AudioCodec, &v.AudioChannels,
-			&v.DurationSeconds, &v.Bitrate, &v.Missing, &v.PageCount, &v.Explicit, &v.FileAge); err != nil {
+			&v.DurationSeconds, &v.Bitrate, &v.Missing, &v.PageCount, &v.Explicit, &v.FileAge,
+			&tr.ReleaseDate, &tr.ReleasePrecision, &tr.ReleaseFrom); err != nil {
 			return nil, err
 		}
 		if n := len(out); n == 0 || out[n-1].EditionID != editionID {

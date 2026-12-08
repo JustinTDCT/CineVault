@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/comic"
 )
@@ -16,6 +17,11 @@ type ParsedComic struct {
 	Number   float64 // issue number; 0 when unknown
 	Issue    string  // the issue's name, or "Issue 2"
 	Overview string
+	// Released is when the issue came out, from ComicInfo.xml's Year,
+	// Month and Day (zero when it doesn't say); ReleasedPrecision is day,
+	// month or year.
+	Released          time.Time
+	ReleasedPrecision string
 	// Comic Vine IDs from ComicInfo.xml's Web and Notes.
 	CVVolume int
 	CVIssue  int
@@ -70,6 +76,7 @@ func ParseComic(root, path string, info *comic.Info) ParsedComic {
 		if n, err := strconv.ParseFloat(strings.TrimSpace(info.Number), 64); err == nil {
 			c.Number = n
 		}
+		c.Released, c.ReleasedPrecision = IssueDate(info.Year, info.Month, info.Day)
 		c.Issue = strings.TrimSpace(info.Title)
 		c.Overview = strings.TrimSpace(info.Summary)
 	}
@@ -87,6 +94,24 @@ func ParseComic(root, path string, info *comic.Info) ParsedComic {
 	c.Series.SortName = SortName(series) + " " + yearKey(year)
 	return c
 }
+
+// IssueDate is an issue's release date from ComicInfo.xml's Year, Month
+// and Day, as exact as they go; zero when there's no sensible year.
+func IssueDate(y, m, d int) (time.Time, string) {
+	if y < 1800 || y > 2200 {
+		return time.Time{}, ""
+	}
+	if m < 1 || m > 12 {
+		return time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC), "year"
+	}
+	if t := time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC); d >= 1 && t.Day() == d {
+		return t, "day"
+	}
+	return time.Date(y, time.Month(m), 1, 0, 0, 0, 0, time.UTC), "month"
+}
+
+// IssueTrack is issueTrack for other packages (Comic Vine's issue numbers).
+func IssueTrack(n float64) int { return issueTrack(n) }
 
 // issueTrack turns an issue number into a track number: issue 2 is 200 and
 // issue 2.5 is 250, so half issues sort between whole ones.

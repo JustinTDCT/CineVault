@@ -509,12 +509,17 @@ type AlbumEdition struct {
 
 // Track is one song on an album, with its files in that edition.
 type Track struct {
-	ID       int64     `json:"id"`
-	Disc     int       `json:"disc"`
-	Number   int       `json:"number"` // 0 when unknown
-	Name     string    `json:"name"`
-	Artist   string    `json:"artist,omitempty"` // when it differs from the album artist
-	Versions []Version `json:"versions"`
+	ID     int64  `json:"id"`
+	Disc   int    `json:"disc"`
+	Number int    `json:"number"` // 0 when unknown
+	Name   string `json:"name"`
+	Artist string `json:"artist,omitempty"` // when it differs from the album artist
+	// Comic issues: when it came out ("1988-03-01"), how exact (day, month
+	// or year) and from where (file: its ComicInfo.xml; comicvine).
+	ReleaseDate      string    `json:"release_date,omitempty"`
+	ReleasePrecision string    `json:"release_precision,omitempty"`
+	ReleaseFrom      string    `json:"release_from,omitempty"`
+	Versions         []Version `json:"versions"`
 }
 
 // Editable fields: the names the edit API and locks use.

@@ -276,3 +276,45 @@ func (c *Client) VolumeOfIssue(ctx context.Context, issueID int) (int, error) {
 }
 
 var errNotFound = errors.New("Comic Vine has nothing with that ID")
+
+// IssueDate is one issue of a volume with its dates: StoreDate the day it
+// went on sale, CoverDate the month printed on it ("1988-03-01"); either
+// may be "".
+type IssueDate struct {
+	Number    string
+	StoreDate string
+	CoverDate string
+}
+
+// VolumeIssues lists a series' issues with their dates, 100 per request.
+func (c *Client) VolumeIssues(ctx context.Context, volumeID int) ([]IssueDate, error) {
+	var out []IssueDate
+	for offset := 0; ; offset += 100 {
+		var page struct {
+			Total   int `json:"number_of_total_results"`
+			Results []struct {
+				IssueNumber string `json:"issue_number"`
+				StoreDate   string `json:"store_date"`
+				CoverDate   string `json:"cover_date"`
+			} `json:"results"`
+		}
+		err := c.get(ctx, "/issues/", url.Values{
+			"filter":     {"volume:" + strconv.Itoa(volumeID)},
+			"field_list": {"issue_number,store_date,cover_date"},
+			"limit":      {"100"},
+			"offset":     {strconv.Itoa(offset)},
+		}, &page)
+		if errors.Is(err, errNotFound) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range page.Results {
+			out = append(out, IssueDate{Number: strings.TrimSpace(r.IssueNumber), StoreDate: strings.TrimSpace(r.StoreDate), CoverDate: strings.TrimSpace(r.CoverDate)})
+		}
+		if len(page.Results) < 100 || offset+100 >= page.Total || offset >= 2000 {
+			return out, nil
+		}
+	}
+}

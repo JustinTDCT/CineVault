@@ -5,6 +5,8 @@ export interface ComicIssue {
   versionId: number;
   name: string;
   pages: number;
+  /** When it came out ("Apr 2012"), for the issue list; "" unknown. */
+  released?: string;
 }
 
 type Fit = "page" | "width";

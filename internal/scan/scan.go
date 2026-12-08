@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
 	"github.com/JustinTDCT/CineVault/internal/comic"
@@ -36,7 +37,15 @@ type KnownVersion struct {
 // (comics), migration 0028.
 // Keyed by library kind (personal and adult_clip: 1, home video dates
 // and events, migration 0055).
-var ReadVersions = map[string]int{"music": 1, "musicvideo": 1, "comic": 1, catalog.KindPersonal: 1, catalog.KindAdultClip: 1}
+// comic 2: issue release dates (migration 0056).
+var ReadVersions = map[string]int{"music": 1, "musicvideo": 1, "comic": 2, catalog.KindPersonal: 1, catalog.KindAdultClip: 1}
+
+// IssueDateStore saves a comic issue's release date from its file (zero:
+// the file says none, so a date the file gave before goes, and Comic
+// Vine's stays); the database is one.
+type IssueDateStore interface {
+	SetIssueDate(ctx context.Context, trackID int64, released time.Time, precision string) error
+}
 
 // NewVersion is everything recorded about one scanned file.
 type NewVersion struct {
@@ -531,6 +540,11 @@ func (s Scanner) addComicFile(ctx context.Context, lib catalog.Library, root str
 	issueID, err := s.Store.FindOrCreateTrack(ctx, titleID, 1, issueTrack(c.Number), c.Issue, "")
 	if err != nil {
 		return fmt.Errorf("save issue: %w", err)
+	}
+	if ds, ok := s.Store.(IssueDateStore); ok {
+		if err := ds.SetIssueDate(ctx, issueID, c.Released, c.ReleasedPrecision); err != nil {
+			return fmt.Errorf("save issue date: %w", err)
+		}
 	}
 	info2 := mediainfo.Info{Container: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")}
 	v := NewVersion{Path: path, SizeBytes: size, Fingerprint: fp, Info: info2, TrackID: issueID, PageCount: pages}

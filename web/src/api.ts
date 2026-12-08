@@ -883,6 +883,11 @@ export interface Track {
   name: string;
   /** Set when it differs from the album artist. */
   artist?: string;
+  /** Comic issues: when it came out ("1988-03-01"), how exact, and from
+   *  where (file: its ComicInfo.xml; comicvine). */
+  release_date?: string;
+  release_precision?: "day" | "month" | "year";
+  release_from?: "file" | "comicvine";
   versions: Version[];
 }
 

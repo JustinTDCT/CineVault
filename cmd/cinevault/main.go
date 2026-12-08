@@ -430,9 +430,39 @@ func run(log *slog.Logger) error {
 	addLookup("book", match.Tiered{Tiers: []match.Finder{books, google}})
 	addLookup("audiobook", match.Tiered{Tiers: []match.Finder{audibleFinder, books, google}})
 	log.Info("metadata", "books", "Open Library, Google Books", "google_books_key", keys.Get("googlebooks") != "", "audible", sources.Audible)
+	// Comic issues' release dates from Comic Vine, for issues whose files
+	// don't say: a minute after start, after each match and every hour, one
+	// run at a time; after an error, again in 15 minutes.
+	var dateIssues func()
+	dateIssues = func() {}
 	if keys.Get("comicvine") != "" {
-		addLookup("comic", match.ComicFinder{CV: &comicvine.Client{KeyFunc: keys.Func("comicvine"), UserAgent: agent}})
+		cv := &comicvine.Client{KeyFunc: keys.Func("comicvine"), UserAgent: agent}
+		addLookup("comic", match.ComicFinder{CV: cv})
 		log.Info("metadata", "source", "Comic Vine")
+		var dating atomic.Bool
+		dateIssues = func() {
+			if !dating.CompareAndSwap(false, true) {
+				return
+			}
+			go func() {
+				defer dating.Store(false)
+				c, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
+				defer cancel()
+				n, err := match.IssueDater{Store: database, CV: cv}.Run(c)
+				if n > 0 || err != nil {
+					log.Info("comic issue dates from Comic Vine", "series", n, "error", err)
+				}
+				if err != nil {
+					time.AfterFunc(15*time.Minute, dateIssues)
+				}
+			}()
+		}
+		time.AfterFunc(time.Minute, dateIssues)
+		go func() {
+			for range time.Tick(time.Hour) {
+				dateIssues()
+			}
+		}()
 	} else {
 		log.Info("metadata: CINEVAULT_COMICVINE_KEY not set; comic series aren't matched to Comic Vine")
 	}
@@ -715,6 +745,7 @@ func run(log *slog.Logger) error {
 			cache.LookupNew(c)
 			warm()
 			fill()
+			dateIssues()
 		},
 		UI: webui.Handler(),
 		Playback: &server.Playback{
