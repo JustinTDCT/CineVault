@@ -1,6 +1,6 @@
 # Home videos: recorded dates, events and better names (LIB-04)
 
-Draft 1, 8 Dec 2026. Decisions complete (owner, 8 Dec); built 8 Dec (migration 0055), not on .60 yet. Tried in the sandbox with ffmpeg-made files carrying phone-style tags, not real phone or camera videos. A `creation_time` written in UTC (most cameras, and phones other than Apple's own date tag) shows in UTC, as in Pictures.
+Draft 1, 8 Dec 2026. Decisions complete (owner, 8 Dec); built 8 Dec (migration 0055), on .60 and tried by the owner 8 Dec (`bbae173`), all ✓. A `creation_time` written in UTC (most cameras, and phones other than Apple's own date tag) shows in UTC, as in Pictures.
 
 Personal videos (4 Dec) are a film library underneath, named from their files and never looked up online. This adds what a home video library needs: when each video was recorded, folders as events, readable names for camera files, a description and a place. Adult clips get the dates and events too, not places.
 
