@@ -58,8 +58,6 @@ const recWatchedBy = `EXISTS (SELECT 1 FROM watched w WHERE w.title_id = t.id AN
 
 // recOrders are the simple rows: a FROM/WHERE addition and an order.
 var recOrders = map[string]struct{ join, where, order string }{
-	catalog.RecReleased: {"", `COALESCE(t.release_date, make_date(COALESCE(t.year, t.file_year), 1, 1)) <= current_date`,
-		`COALESCE(t.release_date, make_date(COALESCE(t.year, t.file_year), 1, 1)) DESC NULLS LAST, t.id DESC`},
 	catalog.RecRecent: {`JOIN LATERAL (SELECT max(v.added_at) AS added FROM versions v JOIN editions e ON e.id = v.edition_id
 		WHERE e.title_id = t.id AND v.missing_since IS NULL) a ON a.added IS NOT NULL`, "true", `a.added DESC, t.id DESC`},
 	catalog.RecNewShows:  {"", "true", `t.created_at DESC, t.id DESC`},
@@ -123,6 +121,20 @@ func (d *DB) RecTitles(ctx context.Context, libraryID int64, row string, limit i
 		}
 	}
 	return out, nil
+}
+
+// RecReleased is "Recently released": titles released in the last days
+// days, newest first. Only a release date counts: a year alone says
+// nothing about the last few weeks.
+func (d *DB) RecReleased(ctx context.Context, libraryID int64, days, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
+	args := []any{libraryID, days, limit}
+	ids, err := d.ids(ctx, `SELECT t.id FROM titles t
+		WHERE t.library_id = $1 AND t.release_date <= current_date AND t.release_date > current_date - $2::int AND `+filtered(f, &args)+`
+		ORDER BY t.release_date DESC, t.id DESC LIMIT $3`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return d.titlesInOrder(ctx, ids)
 }
 
 // RecBecause is "Because you watched": the title the person watched last

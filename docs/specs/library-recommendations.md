@@ -1,6 +1,6 @@
 # Library recommendations (the Recommended tab) and the update check
 
-Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migration 0052), not on .60 yet.
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migrations 0052, 0053). Tried on .60 on 8 Dec (all ✓) before the additions below.
 
 ## Recommended tab
 
@@ -12,18 +12,20 @@ Plex opens a library on **Recommended** (rows such as Continue Watching, Recentl
 2. **Rows by kind** (all on by default, in this order):
    - Films: Continue watching, Recently released, Recently added, Top unwatched, Recently watched, Because you watched *X*, Starring *Y*, Directed by *Z*, Top in a genre (three genres).
    - TV: Continue watching, New episodes, Recently added shows, Top unwatched, Recently watched, Because you watched *X*, Top in a genre.
-   - Music videos: Recently added, Recently released, Recently watched, Not watched yet, Top in a genre.
+   - Music videos: Recently added, Recently released, Recently played, Most played, Artists you play (an artist opens the library filtered by them), Recently watched, Not watched yet, Top in a genre (added 8 Dec after testing).
    - Music: Recently added, Recently played, Most played, Artists you play, Playlists, Top in a genre.
    - Books, audiobooks, comics: Continue reading (listening), Next in the series, Recently added, Recently finished, Top in a genre.
    - Pictures: On this day, Recently added, Places (three).
    - Personal and adult videos: Continue watching, Recently added, Recently watched, Not watched yet.
-3. **"Top" uses the rating already stored** (TMDb's). **Because you watched** takes the last title the person watched in the library and scores the others by shared genres (2 each), directors (3), the first 8 billed cast (3 each) and film series (4); 3 or more to show. **Starring** picks an actor billed in the top five of 3 or more titles, **Directed by** a director of 2 or more, **Top in** a genre with 4 or more titles, **Places** a town with 3 or more pictures. These picks change once a day and differ per person. Nothing is sent anywhere.
-4. **Who chooses the rows:** an admin sets each library's default (Customize rows… → For everyone); anyone can keep their own (Just for me) and go back to the library's.
+3. **Recently released** (8 Dec, after testing) shows only titles whose **release date** falls in the library's window, newest first: 30 days by default, set per library by an admin in its Settings… ("Recently released means … days", 1–3650; `libraries.released_days`, migration 0053, `released_days` on PATCH `/api/libraries/{id}`). A year alone doesn't count.
+4. **"Top" uses the rating already stored** (TMDb's). **Because you watched** takes the last title the person watched in the library and scores the others by shared genres (2 each), directors (3), the first 8 billed cast (3 each) and film series (4); 3 or more to show. **Starring** picks an actor billed in the top five of 3 or more titles, **Directed by** a director of 2 or more, **Top in** a genre with 4 or more titles, **Places** a town with 3 or more pictures. These picks change once a day and differ per person. Nothing is sent anywhere.
+5. **Who chooses the rows:** an admin sets each library's default (Customize rows… → For everyone); anyone can keep their own (Just for me) and go back to the library's.
 
 ### Built
 
 - `internal/catalog/recommend.go` (rows per kind, layouts), `internal/db/pg_recommend.go` (the queries), `internal/server/recommend.go`; migration 0052 `library_rows` (library, user or none for the default, rows).
 - API: `GET /api/libraries/{id}/recommended` → `{"rows": [{"id", "label", "kind": "titles|artists|playlists|pictures", "genre", "titles", "artists", "playlists", "pictures"}]}`; `GET …/recommended/layout` (`?default=1` for admins); `PUT …/recommended/layout` (admins, the default); `PUT|DELETE …/recommended/mine`; `GET /api/collections?library={id}` for the Collections tab.
+- Collections tab: only collections holding something from that library (as the owner saw on .60).
 - Web: `components/RecommendedView.tsx` (rows that scroll sideways with ‹ ›, Customize rows…), tabs in `pages/LibraryPage.tsx`, Recommended in `PicturesView`. A "Top in" row's See all opens Library filtered by that genre, best rated first; the Genres tab lists genres with counts.
 
 ### Later

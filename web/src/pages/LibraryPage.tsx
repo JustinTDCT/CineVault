@@ -340,7 +340,9 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         ))}
       </div>
       {tab === "recommended" && library ? (
-        <RecommendedView library={library} admin={admin} accounts={!!who} onGenre={(g) => show({ ...view, genres: [g], from: "", sort: "rating", desc: true })} />
+        <RecommendedView library={library} admin={admin} accounts={!!who} onGenre={(g) => show({ ...view, genres: [g], from: "", sort: "rating", desc: true })}
+          onArtist={(a) => show({ ...view, artist: a, from: "" })}
+        />
       ) : null}
       {music && tab === "songs" ? <SongsView libraryId={libraryId} /> : null}
       {tab === "playlists" ? <PlaylistsTab /> : null}

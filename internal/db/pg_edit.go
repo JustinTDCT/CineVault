@@ -367,3 +367,12 @@ func (d *DB) SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder
 	}
 	return d.Library(ctx, libraryID)
 }
+
+// SetLibraryReleasedDays sets how far back "Recently released" reaches (0:
+// the default).
+func (d *DB) SetLibraryReleasedDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error) {
+	if _, err := d.Pool.Exec(ctx, `UPDATE libraries SET released_days = NULLIF($2, 0) WHERE id = $1`, libraryID, days); err != nil {
+		return catalog.Library{}, err
+	}
+	return d.Library(ctx, libraryID)
+}

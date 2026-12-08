@@ -68,7 +68,8 @@ func RecRows(kind string) []RecRow {
 			r(RecUnwatched, "Top unwatched"), r(RecWatched, watched), r(RecBecause, "Because you watched…"),
 			r(RecGenres, "Top in a genre (three rows)")}
 	case "musicvideo":
-		return []RecRow{r(RecRecent, "Recently added"), r(RecReleased, "Recently released"), r(RecWatched, watched),
+		return []RecRow{r(RecRecent, "Recently added"), r(RecReleased, "Recently released"), r(RecPlayed, "Recently played"),
+			r(RecMost, "Most played"), r(RecArtists, "Artists you play"), r(RecWatched, watched),
 			r(RecUnwatched, "Not watched yet"), r(RecGenres, "Top in a genre (three rows)")}
 	case "music":
 		return []RecRow{r(RecRecent, "Recently added"), r(RecPlayed, "Recently played"), r(RecMost, "Most played"),

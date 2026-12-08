@@ -16,10 +16,13 @@ export function RecommendedView({
   admin,
   accounts,
   onGenre,
+  onArtist,
   onPicture,
 }: {
   library: Library;
   admin: boolean;
+  /** Music videos: an artist opens the library filtered by them. */
+  onArtist?: (name: string) => void;
   /** Whether the server has accounts (each person can keep their own rows). */
   accounts: boolean;
   onGenre?: (genre: string) => void;
@@ -56,7 +59,9 @@ export function RecommendedView({
           <p>Nothing to suggest yet. Rows fill in as things are added, played and watched.</p>
         </div>
       ) : (
-        rows.map((row) => <Row key={row.id} row={row} library={library} stills={stills} onChanged={changed} onGenre={onGenre} onPicture={onPicture} />)
+        rows.map((row) => (
+          <Row key={row.id} row={row} library={library} stills={stills} onChanged={changed} onGenre={onGenre} onArtist={onArtist} onPicture={onPicture} />
+        ))
       )}
       {(accounts || admin) && rows !== null ? (
         <div className="home-customize">
@@ -87,6 +92,7 @@ function Row({
   stills,
   onChanged,
   onGenre,
+  onArtist,
   onPicture,
 }: {
   row: RecRowView;
@@ -94,6 +100,7 @@ function Row({
   stills: boolean;
   onChanged: (t: Title) => void;
   onGenre?: (genre: string) => void;
+  onArtist?: (name: string) => void;
   onPicture?: (list: Picture[], index: number) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
@@ -123,7 +130,19 @@ function Row({
     body = (
       <div className="cv-row rec-artists">
         {(row.artists ?? []).map((a) => (
-          <a key={a.name} className="rec-artist" {...linkTo(`/libraries/${library.id}/artists/${encodeURIComponent(a.name)}`)}>
+          <a
+            key={a.name}
+            className="rec-artist"
+            {...(library.media_type === "music" || !onArtist
+              ? linkTo(`/libraries/${library.id}/artists/${encodeURIComponent(a.name)}`)
+              : {
+                  href: `/libraries/${library.id}?artist=${encodeURIComponent(a.name)}`,
+                  onClick: (e: React.MouseEvent) => {
+                    e.preventDefault();
+                    onArtist(a.name);
+                  },
+                })}
+          >
             <span className="rec-artist__art">
               {a.poster_url ? <img src={a.poster_url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /> : null}
             </span>

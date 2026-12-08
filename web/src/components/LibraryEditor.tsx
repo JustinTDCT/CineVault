@@ -119,6 +119,7 @@ export function LibraryEditor({
           </button>
         </Row>
         {library.media_type === "picture" ? <UploadsRow library={library} /> : null}
+        {libraryKind(library) === "movie" || libraryKind(library) === "musicvideo" ? <ReleasedRow library={library} /> : null}
         {canRematch(library.media_type) ? (
           <Row label="Match every title again" note={`Looks every title up on ${source} again, matched or not. Locked titles are left alone.`}>
             <button className="cv-btn cv-btn--small" onClick={onRematch} disabled={busy || dirty} title={saveFirst}>
@@ -156,6 +157,46 @@ function UploadsRow({ library }: { library: Library }) {
     <Row label="Uploads go to" note="For camera upload from the phone apps (coming with them): a folder inside this library that the server can write to." problem={bad}>
       <div className="maps-setting">
         <input className="cv-input" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={`${library.paths[0] ?? "/photos"}/Uploads`} aria-label="Uploads folder" />
+        <button className="cv-btn cv-btn--small" onClick={save}>
+          Save
+        </button>
+        {note ? <span className="cv-caption">{note}</span> : null}
+      </div>
+    </Row>
+  );
+}
+
+/** How far back Recommended's "Recently released" reaches (default 30
+ *  days). Saved on its own. */
+function ReleasedRow({ library }: { library: Library }) {
+  const [days, setDays] = useState(String(library.released_days || 30));
+  const [note, setNote] = useState("");
+  const [bad, setBad] = useState(false);
+  const save = async () => {
+    const n = Math.round(Number(days));
+    if (!Number.isFinite(n) || n < 1 || n > 3650) {
+      setBad(true);
+      setNote("1 to 3650 days.");
+      return;
+    }
+    try {
+      await api.updateLibrary(library.id, { released_days: n === 30 ? 0 : n });
+      setBad(false);
+      setNote(`Saved: released in the last ${n} ${n === 1 ? "day" : "days"}.`);
+    } catch (e) {
+      setBad(true);
+      setNote((e as Error).message);
+    }
+  };
+  return (
+    <Row
+      label="Recently released means"
+      note="Recommended's Recently released row shows titles released this recently, newest first. The default is 30 days."
+      problem={bad}
+    >
+      <div className="maps-setting">
+        <input className="cv-input released-days" type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} aria-label="Days" />
+        <span>days</span>
         <button className="cv-btn cv-btn--small" onClick={save}>
           Save
         </button>

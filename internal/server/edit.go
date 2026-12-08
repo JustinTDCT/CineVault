@@ -151,9 +151,12 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		// UploadFolder (Pictures libraries; camera upload scaffold): where
 		// uploads will go, inside the library and writable; "" none.
 		UploadFolder *string `json:"upload_folder"`
+		// ReleasedDays: how far back Recommended's "Recently released"
+		// reaches, 1-3650 days; 0 the default (30).
+		ReleasedDays *int `json:"released_days"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil) {
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil && body.ReleasedDays == nil) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
@@ -186,8 +189,25 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if body.ReleasedDays != nil && (*body.ReleasedDays < 0 || *body.ReleasedDays > 3650) {
+		writeError(w, http.StatusBadRequest, "Recently released is 1 to 3650 days (0 for the default, 30).")
+		return
+	}
 	out := lib
 	var err error
+	if body.ReleasedDays != nil {
+		st, ok := s.opt.Libraries.(interface {
+			SetLibraryReleasedDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotImplemented, "This server can't save that.")
+			return
+		}
+		if out, err = st.SetLibraryReleasedDays(r.Context(), lib.ID, *body.ReleasedDays); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
 	if body.UploadFolder != nil {
 		st, ok := s.opt.Libraries.(interface {
 			SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder string) (catalog.Library, error)

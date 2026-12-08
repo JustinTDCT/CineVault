@@ -2738,3 +2738,4 @@ a.cv-version.has-update:hover .cv-version__note { text-decoration: underline; }
   .rec-strip > .cv-row--posters { grid-auto-columns: calc((100% - 2 * var(--space-3)) / 3); }
   .rec-strip > .cv-row--stills { grid-auto-columns: calc((100% - var(--space-3)) / 2); }
 }
+.maps-setting .cv-input.released-days { width: 6rem; }

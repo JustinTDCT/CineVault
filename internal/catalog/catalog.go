@@ -136,6 +136,20 @@ type Library struct {
 	// UploadFolder is where camera uploads into a Pictures library go
 	// (scaffold; Pictures spec); "" none.
 	UploadFolder string `json:"upload_folder,omitempty"`
+	// ReleasedDays is how far back "Recently released" reaches on the
+	// library's Recommended tab; 0 is DefaultReleasedDays.
+	ReleasedDays int `json:"released_days,omitempty"`
+}
+
+// DefaultReleasedDays is a library's "Recently released" window.
+const DefaultReleasedDays = 30
+
+// ReleasedWindow is the library's "Recently released" window in days.
+func (l Library) ReleasedWindow() int {
+	if l.ReleasedDays > 0 {
+		return l.ReleasedDays
+	}
+	return DefaultReleasedDays
 }
 
 // TheKind is the library's kind, its media type when not set.

@@ -17,6 +17,8 @@ export interface Library {
   name: string;
   /** Pictures libraries: where camera uploads will go (scaffold). */
   upload_folder?: string;
+  /** How far back Recommended's "Recently released" reaches, in days; unset is 30. */
+  released_days?: number;
   media_type: MediaType;
   /** The kind of library; older servers leave it out (then it's media_type). */
   kind?: LibraryKind;
@@ -1594,6 +1596,7 @@ export const api = {
       on_home?: boolean;
       subtitle_languages?: string[] | null;
       upload_folder?: string;
+      released_days?: number;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),

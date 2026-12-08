@@ -75,9 +75,22 @@ func TestIntegrationRecommended(t *testing.T) {
 	if ts, err := d.RecTitles(ctx, lib.ID, catalog.RecRecent, 3, f); err != nil || len(ts) != 3 || ts[0].Name != "Future Film" || ts[1].Name != "Comedy Two" {
 		t.Errorf("recent %v %v", names(ts), err)
 	}
-	// Recently released leaves out the film from the future.
-	if ts, err := d.RecTitles(ctx, lib.ID, catalog.RecReleased, 2, f); err != nil || len(ts) != 2 || ts[0].Name != "Comedy Four" {
-		t.Errorf("released %v %v", names(ts), err)
+	// Recently released: release dates inside the window, newest first;
+	// the future, older ones and a year alone don't count.
+	if _, err := d.Pool.Exec(ctx, `UPDATE titles SET release_date = CASE name
+		WHEN 'Comedy Four' THEN current_date - 5 WHEN 'Comedy Three' THEN current_date - 20
+		WHEN 'Comedy Two' THEN current_date - 45 WHEN 'Future Film' THEN current_date + 30 END
+		WHERE library_id = $1`, lib.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ts, err := d.RecReleased(ctx, lib.ID, 30, 10, f); err != nil || len(names(ts)) != 2 || ts[0].Name != "Comedy Four" || ts[1].Name != "Comedy Three" {
+		t.Errorf("released 30 days %v %v", names(ts), err)
+	}
+	if ts, err := d.RecReleased(ctx, lib.ID, 14, 10, f); err != nil || len(ts) != 1 || ts[0].Name != "Comedy Four" {
+		t.Errorf("released 14 days %v %v", names(ts), err)
+	}
+	if ts, err := d.RecReleased(ctx, lib.ID, 60, 10, f); err != nil || len(ts) != 3 {
+		t.Errorf("released 60 days %v %v", names(ts), err)
 	}
 	// Watch Fellowship: it leaves Top unwatched, shows in Recently watched,
 	// and its sequels lead Because you watched.
@@ -112,6 +125,13 @@ func TestIntegrationRecommended(t *testing.T) {
 	}
 	if ts, err := d.RecGenre(ctx, lib.ID, "Comedy", "s", 2, f); err != nil || len(ts) != 2 || ts[0].Name != "Comedy Three" {
 		t.Errorf("genre %v %v", names(ts), err)
+	}
+	// The window is a library setting (0: the default, 30).
+	if l, err := d.SetLibraryReleasedDays(ctx, lib.ID, 14); err != nil || l.ReleasedWindow() != 14 {
+		t.Errorf("released days %+v %v", l.ReleasedDays, err)
+	}
+	if l, err := d.SetLibraryReleasedDays(ctx, lib.ID, 0); err != nil || l.ReleasedDays != 0 || l.ReleasedWindow() != 30 {
+		t.Errorf("released days reset %+v %v", l.ReleasedDays, err)
 	}
 	// Layouts: the default, then a person's own.
 	if l, err := d.RecLayout(ctx, lib.ID, nil); err != nil || l != nil {
