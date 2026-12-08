@@ -9,6 +9,7 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,9 @@ type Place struct {
 	Country     string  `json:"country"`
 	CountryCode string  `json:"country_code"`
 	DistanceKm  float64 `json:"distance_km"`
+	// Lat and Lon are the town's own position (Search).
+	Lat float64 `json:"lat,omitempty"`
+	Lon float64 `json:"lon,omitempty"`
 }
 
 // Label is "City, Region, Country" without empty or repeated parts.
@@ -49,6 +53,7 @@ var (
 	once      sync.Once
 	grid      map[[2]int][]city
 	countries map[string]string
+	all       []city // every town, for Search
 )
 
 func cell(lat, lon float64) [2]int { return [2]int{int(math.Floor(lat)), int(math.Floor(lon))} }
@@ -71,7 +76,9 @@ func load() {
 			return
 		}
 		c := cell(lat, lon)
-		grid[c] = append(grid[c], city{name: f[0], lat: float32(lat), lon: float32(lon), cc: f[3], region: f[4]})
+		k := city{name: f[0], lat: float32(lat), lon: float32(lon), cc: f[3], region: f[4]}
+		grid[c] = append(grid[c], k)
+		all = append(all, k)
 	})
 }
 
@@ -127,4 +134,34 @@ func km(lat1, lon1, lat2, lon2 float64) float64 {
 	dlat, dlon := (lat2-lat1)*rad, (lon2-lon1)*rad
 	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dlon/2)*math.Sin(dlon/2)
 	return 2 * r * math.Asin(math.Min(1, math.Sqrt(a)))
+}
+
+// Search finds towns whose name starts with q (any case, accents as
+// typed), whole-name matches first, at most limit: for setting a picture's
+// place by hand.
+func Search(q string, limit int) []Place {
+	q = strings.ToLower(strings.TrimSpace(q))
+	if q == "" || limit <= 0 {
+		return nil
+	}
+	once.Do(load)
+	var exact, starts []Place
+	for _, k := range all {
+		n := strings.ToLower(k.name)
+		if !strings.HasPrefix(n, q) {
+			continue
+		}
+		p := Place{City: k.name, Region: k.region, Country: countries[k.cc], CountryCode: k.cc, Lat: float64(k.lat), Lon: float64(k.lon)}
+		if n == q {
+			exact = append(exact, p)
+		} else if len(starts) < limit*4 {
+			starts = append(starts, p)
+		}
+	}
+	sort.SliceStable(starts, func(i, j int) bool { return strings.ToLower(starts[i].City) < strings.ToLower(starts[j].City) })
+	out := append(exact, starts...)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out
 }

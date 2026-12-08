@@ -53,6 +53,10 @@ export const TASK_TEXT: Record<string, TaskText> = {
     label: "Chapter pictures",
     note: "A picture for each chapter in the chapter list.",
   },
+  faces: {
+    label: "Find faces",
+    note: "Finds faces in pictures and groups them by person, on this server only: no picture leaves it. Off unless turned on: who's in a picture is personal.",
+  },
   commercials: {
     label: "Find commercials",
     note: "Marks the ad breaks in recorded TV so they can be skipped. Off unless turned on: it's slow, and only recordings have them.",

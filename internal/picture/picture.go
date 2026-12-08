@@ -29,15 +29,29 @@ var Formats = map[string]string{
 	".heic": "HEIC", ".heif": "HEIF", ".tif": "TIFF", ".tiff": "TIFF", ".bmp": "BMP",
 	".dng": "DNG", ".cr2": "Canon RAW", ".cr3": "Canon RAW", ".nef": "Nikon RAW", ".arw": "Sony RAW",
 	".raf": "Fujifilm RAW", ".orf": "Olympus RAW", ".rw2": "Panasonic RAW",
+	".nrw": "Nikon RAW", ".srf": "Sony RAW", ".sr2": "Sony RAW", ".pef": "Pentax RAW", ".srw": "Samsung RAW",
 }
+
+// VideoFormats are the clips a Pictures library takes too (phone videos;
+// Pictures spec, decision 5), by extension.
+var VideoFormats = map[string]string{
+	".mp4": "MP4 video", ".mov": "MOV video", ".m4v": "M4V video", ".3gp": "3GP video", ".mkv": "MKV video",
+	".avi": "AVI video", ".webm": "WebM video", ".mts": "AVCHD video", ".m2ts": "AVCHD video",
+}
+
+// IsVideo reports whether a path is a clip a Pictures library takes.
+func IsVideo(path string) bool { return VideoFormats[strings.ToLower(filepath.Ext(path))] != "" }
 
 // BrowserFormats are shown as they are; other formats are converted.
 var BrowserFormats = map[string]bool{"JPEG": true, "PNG": true, "GIF": true, "WebP": true, "AVIF": true}
 
 // Extensions are Formats' keys, for the scanner.
 func Extensions() map[string]bool {
-	out := make(map[string]bool, len(Formats))
+	out := make(map[string]bool, len(Formats)+len(VideoFormats))
 	for e := range Formats {
+		out[e] = true
+	}
+	for e := range VideoFormats {
 		out[e] = true
 	}
 	return out
@@ -57,6 +71,9 @@ type Info struct {
 	Make, Model string
 	// Orientation is EXIF's 1–8 (1: as stored); 0 unknown.
 	Orientation int
+	// Video: a clip (phone video) in a Pictures library; Raw: a camera RAW
+	// file.
+	Video, Raw bool
 	// Lat and Lon are where it was taken; HasGPS false when it doesn't say.
 	Lat, Lon float64
 	HasGPS   bool
@@ -78,7 +95,7 @@ func Read(path string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	info := Info{Format: Formats[strings.ToLower(filepath.Ext(path))]}
+	info := Info{Format: Formats[strings.ToLower(filepath.Ext(path))], Raw: IsRaw(path)}
 	f, err := os.Open(path)
 	if err != nil {
 		return Info{}, err

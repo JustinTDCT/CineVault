@@ -100,9 +100,66 @@ type Picture struct {
 	Latitude      *float64  `json:"latitude,omitempty"`
 	Longitude     *float64  `json:"longitude,omitempty"`
 	Place         string    `json:"place,omitempty"`
+	// Phase 2 (Pictures spec): a clip and its length; the other files of a
+	// RAW + JPEG pair (or a Live Photo's clip); a person's turn; whether a
+	// person changed it, and how exact its date is ("time", "day",
+	// "month", "year").
+	Video           bool          `json:"video,omitempty"`
+	DurationSeconds float64       `json:"duration_seconds,omitempty"`
+	Files           []PictureSide `json:"files,omitempty"`
+	Rotate          int           `json:"rotate,omitempty"`
+	Edited          bool          `json:"edited,omitempty"`
+	TakenPrecision  string        `json:"taken_precision,omitempty"`
 	// Group is the heading it's under for the sort asked for: "July 2024",
 	// "JPEG", "Toronto, Ontario, Canada", a folder, or a letter.
 	Group string `json:"group"`
+}
+
+// PictureSide is another file of the same picture (a RAW beside its JPEG).
+type PictureSide struct {
+	VersionID int64  `json:"version_id"`
+	Format    string `json:"format"`
+	Video     bool   `json:"video,omitempty"`
+}
+
+// PictureEdit is a change a person makes to pictures (Pictures spec,
+// decision 3); nil or false parts leave that part alone.
+type PictureEdit struct {
+	TitleIDs []int64
+	// Taken with its precision ("time", "day", "month", "year"), or
+	// TakenReset back to the file's.
+	Taken          *time.Time
+	TakenPrecision string
+	TakenReset     bool
+	// Place (a town and its position), PlaceClear (no place), or PlaceReset
+	// (the file's).
+	Place      *PicturePlace
+	PlaceClear bool
+	PlaceReset bool
+	// Rotate turns it this many degrees more (90, -90, 180).
+	Rotate int
+}
+
+// PicturePlace is a place set by hand.
+type PicturePlace struct {
+	City        string  `json:"city"`
+	Region      string  `json:"region"`
+	Country     string  `json:"country"`
+	CountryCode string  `json:"country_code"`
+	Lat         float64 `json:"lat"`
+	Lon         float64 `json:"lon"`
+}
+
+// PicturePoint is a geotagged picture on the map.
+type PicturePoint struct {
+	TitleID   int64     `json:"title_id"`
+	VersionID int64     `json:"version_id"`
+	Lat       float64   `json:"lat"`
+	Lon       float64   `json:"lon"`
+	Name      string    `json:"name"`
+	TakenAt   time.Time `json:"taken_at"`
+	Video     bool      `json:"video,omitempty"`
+	Rotate    int       `json:"rotate,omitempty"`
 }
 
 // PictureFile is a picture's file and how to show it, for its image.
@@ -110,6 +167,8 @@ type PictureFile struct {
 	Path        string
 	Format      string
 	Orientation int
+	Rotate      int // a person's turn (degrees clockwise)
+	Video       bool
 	LibraryID   int64
 	TitleID     int64
 }

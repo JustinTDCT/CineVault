@@ -43,3 +43,37 @@ describe("pictures", () => {
     expect(pictureURL({ version_id: 7 })).toBe("/api/versions/7/picture");
   });
 });
+
+import { alsoLabel, clipLength, nextSlide, slideOrder, takenInput, validTaken } from "./pictures";
+
+describe("pictures, phase 2", () => {
+  it("shows a date as exactly as it was given", () => {
+    const t = "1985-07-04T14:30:00Z";
+    expect(takenLabel({ taken_at: t, taken_precision: "year" })).toBe("1985");
+    expect(takenLabel({ taken_at: t, taken_precision: "month" })).toBe("July 1985");
+    expect(takenLabel({ taken_at: t, taken_precision: "day" })).toBe("4 July 1985");
+    expect(takenLabel({ taken_at: t })).toBe("4 July 1985, 14:30");
+    expect(takenInput({ taken_at: t, taken_precision: "month" })).toBe("1985-07");
+    expect(takenInput({ taken_at: t })).toBe("1985-07-04T14:30");
+  });
+  it("checks dates typed by hand", () => {
+    for (const ok of ["1985", "1985-07", "1985-07-04", "1985-07-04T14:30", "1985-07-04 14:30"]) expect(validTaken(ok)).toBe(true);
+    for (const bad of ["", "85", "July 1985", "1985-7"]) expect(validTaken(bad)).toBe(false);
+  });
+  it("labels clips, pairs and turned pictures", () => {
+    expect(clipLength(72.4)).toBe("1:12");
+    expect(clipLength(0)).toBe("");
+    expect(alsoLabel({ files: [{ version_id: 2, format: "Canon RAW" }] })).toBe("Also: Canon RAW");
+    expect(alsoLabel({ files: [{ version_id: 3, format: "MOV video", video: true }] })).toBe("Also: Live Photo clip");
+    expect(alsoLabel({})).toBe("");
+    expect(pictureURL({ version_id: 7, rotate: 90 }, 400)).toBe("/api/versions/7/picture?size=400&r=90");
+  });
+  it("orders and moves through a slideshow", () => {
+    expect(slideOrder(4, false)).toEqual([0, 1, 2, 3]);
+    const shuffled = slideOrder(5, true, () => 0);
+    expect([...shuffled].sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(nextSlide(1, 3, false)).toBe(2);
+    expect(nextSlide(2, 3, false)).toBeNull();
+    expect(nextSlide(2, 3, true)).toBe(0);
+  });
+});

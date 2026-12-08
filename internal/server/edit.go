@@ -1,10 +1,13 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -145,9 +148,12 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		OnHome *bool `json:"on_home"`
 		// SubtitleLanguages: null for the server's, or a list.
 		SubtitleLanguages json.RawMessage `json:"subtitle_languages"`
+		// UploadFolder (Pictures libraries; camera upload scaffold): where
+		// uploads will go, inside the library and writable; "" none.
+		UploadFolder *string `json:"upload_folder"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil) {
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
@@ -174,8 +180,30 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if body.UploadFolder != nil {
+		if msg := uploadFolderProblem(lib, *body.UploadFolder); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	out := lib
 	var err error
+	if body.UploadFolder != nil {
+		st, ok := s.opt.Libraries.(interface {
+			SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder string) (catalog.Library, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotImplemented, "Uploads aren't available on this server.")
+			return
+		}
+		if out, err = st.SetLibraryUploadFolder(r.Context(), lib.ID, filepath.Clean(strings.TrimSpace(*body.UploadFolder))); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+		if strings.TrimSpace(*body.UploadFolder) == "" {
+			out.UploadFolder = ""
+		}
+	}
 	if name != lib.Name || !slices.Equal(paths, lib.Paths) {
 		out, err = s.opt.Libraries.SetLibraryFolders(r.Context(), lib.ID, name, paths)
 		if errors.Is(err, catalog.ErrConflict) {
@@ -294,4 +322,40 @@ func (s *Server) rateTitles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"rated": n})
+}
+
+// uploadFolderProblem checks a Pictures library's uploads folder (camera
+// upload scaffold): inside one of its folders, there, and writable by the
+// server. "" means it's fine (or cleared).
+func uploadFolderProblem(lib catalog.Library, folder string) string {
+	folder = strings.TrimSpace(folder)
+	if folder == "" {
+		return ""
+	}
+	if lib.MediaType != "picture" {
+		return "Only Pictures libraries take uploads."
+	}
+	if !filepath.IsAbs(folder) {
+		return "The uploads folder must be a full path, starting with /."
+	}
+	folder = filepath.Clean(folder)
+	inside := false
+	for _, p := range lib.Paths {
+		if rel, err := filepath.Rel(p, folder); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
+			inside = true
+		}
+	}
+	if !inside {
+		return "The uploads folder must be inside one of the library's folders, so what's uploaded shows up in it."
+	}
+	if st, err := os.Stat(folder); err != nil || !st.IsDir() {
+		return "There's no folder at " + folder + " on the server. Make it first."
+	}
+	f, err := os.CreateTemp(folder, ".cinevault-write-check-*")
+	if err != nil {
+		return "The server can't write to " + folder + ". Uploads need a folder it can write to (a read-only share won't do)."
+	}
+	f.Close()
+	os.Remove(f.Name())
+	return ""
 }

@@ -77,6 +77,10 @@ const settingSources = "metadata.sources"
 // settingDisplay keeps the display choices: the rating region.
 const settingDisplay = "display"
 
+// settingMaps keeps where the Pictures map's tiles come from (off until an
+// admin chooses).
+const settingMaps = "maps"
+
 // settingRemote keeps Settings → Remote access (HTTPS, home networks).
 const settingRemote = "remote"
 
@@ -320,6 +324,20 @@ func run(log *slog.Logger) error {
 	}
 	cancelSrc()
 	audibleOn.Store(sources.Audible)
+	// Where the Pictures map's tiles come from (off until chosen).
+	var mapsSet atomic.Value
+	mapsSet.Store(server.MapSettings{Tiles: "off"})
+	{
+		var m server.MapSettings
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if ok, err := database.Setting(c, settingMaps, &m); err != nil {
+			log.Warn("load the map setting", "error", err)
+		} else if ok {
+			mapsSet.Store(m)
+		}
+		cancel()
+	}
+
 	// Remote access: HTTPS and which addresses count as home.
 	var remoteSet atomic.Value
 	remoteSet.Store(remote.Settings{}.Defaulted())
@@ -622,7 +640,16 @@ func run(log *slog.Logger) error {
 		ArtStore: database,
 		Files:    database,
 		Pictures: &server.Pictures{List: database.Pictures, File: database.PictureFile,
-			Render: &picture.Renderer{FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.CacheDir, "pictures")}},
+			Render: &picture.Renderer{FFmpeg: cfg.FFmpegPath, Dir: filepath.Join(cfg.CacheDir, "pictures")},
+			Points: database.PicturePoints, Edit: database.EditPictures,
+			Maps: func() server.MapSettings { return mapsSet.Load().(server.MapSettings) },
+			SetMaps: func(ctx context.Context, m server.MapSettings) error {
+				if err := database.SaveSetting(ctx, settingMaps, m); err != nil {
+					return err
+				}
+				mapsSet.Store(m)
+				return nil
+			}},
 		Images:          images,
 		Artwork:         art,
 		AfterJob:        func() { hashes.Wake(); subJob.Wake(); api.ChannelsChanged() },

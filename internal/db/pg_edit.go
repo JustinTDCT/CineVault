@@ -355,3 +355,15 @@ func itoa(n int) string {
 	}
 	return itoa(n/10) + string(rune('0'+n%10))
 }
+
+// SetLibraryUploadFolder sets where camera uploads into a Pictures library
+// go ("" none).
+func (d *DB) SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder string) (catalog.Library, error) {
+	if folder == "." {
+		folder = ""
+	}
+	if _, err := d.Pool.Exec(ctx, `UPDATE libraries SET upload_folder = NULLIF($2, '') WHERE id = $1`, libraryID, folder); err != nil {
+		return catalog.Library{}, err
+	}
+	return d.Library(ctx, libraryID)
+}

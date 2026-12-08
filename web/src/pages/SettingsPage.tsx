@@ -2,7 +2,7 @@ import { DuplicatesPage } from "./DuplicatesPage";
 import { ChannelSettings } from "../components/ChannelSettings";
 import { RemoteSettingsSection } from "../components/RemoteSettings";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
+import { type MapSettings, api, type CacheSettings, type CacheStatus, type Health, type Library, type MatchResult, type ScanResult } from "../api";
 import { JobProgress, useJobs } from "../components/Jobs";
 import { isActive, jobFor } from "../jobs";
 import { formatDate, itemNoun, libraryKind, timeAgo } from "../format";
@@ -186,6 +186,55 @@ function useHealth() {
   return { health, error };
 }
 
+/** Where the Pictures map's tiles come from (Pictures spec, decision 6):
+ *  off until an admin chooses, since they come from outside the server. */
+function MapsRow() {
+  const [m, setM] = useState<MapSettings | null>(null);
+  const [url, setUrl] = useState("");
+  const [credit, setCredit] = useState("");
+  useEffect(() => {
+    api.maps().then((x) => {
+      setM(x);
+      if (x.tiles === "custom") {
+        setUrl(x.url ?? "");
+        setCredit(x.attribution ?? "");
+      }
+    }, () => setM({ tiles: "off" }));
+  }, []);
+  if (!m) return null;
+  const save = async (next: MapSettings) => {
+    try {
+      setM(await api.saveMaps(next));
+      toast(next.tiles === "off" ? "The map is off." : "The map is on for Pictures libraries.");
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+  return (
+    <Row
+      label="Maps"
+      note="The Map in Pictures libraries. Its map pictures (tiles) come from outside this server: each viewer's browser loads them from OpenStreetMap, or from a tile server you name. Off until you choose."
+    >
+      <div className="maps-setting">
+        <select className="cv-select" value={m.tiles} aria-label="Map tiles" onChange={(e) => (e.target.value === "custom" ? setM({ tiles: "custom", url, attribution: credit }) : save({ tiles: e.target.value as MapSettings["tiles"] }))}>
+          <option value="off">Off</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="custom">My own tile server</option>
+        </select>
+        {m.tiles === "custom" ? (
+          <>
+            <input className="cv-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tiles.example.com/{z}/{x}/{y}.png" aria-label="Tile address" />
+            <input className="cv-input" value={credit} onChange={(e) => setCredit(e.target.value)} placeholder="Credit shown on the map" aria-label="Credit" />
+            <button className="cv-btn cv-btn--small" onClick={() => save({ tiles: "custom", url, attribution: credit })}>
+              Save
+            </button>
+          </>
+        ) : null}
+      </div>
+    </Row>
+  );
+}
+
 function GeneralSettings() {
   const { health, error } = useHealth();
   if (error) return <Notice text={error} />;
@@ -225,6 +274,7 @@ function GeneralSettings() {
         <StatusChip ok okText="On" badText="" />
       </Row>
       <AudibleRow />
+      <MapsRow />
       <Row
         label="Comic information"
         note={

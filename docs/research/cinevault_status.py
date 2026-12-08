@@ -27,7 +27,7 @@ STATUS = {
     # Library & media types
     "LIB-01": ("D", "Movies and TV with seasons and episodes, matched to TMDb.", ""),
     "LIB-02": ("D", "Albums matched to MusicBrainz, covers, album joining; artist pages, a Songs view (sort, search, Play, Shuffle all), playlists, Play next / Add to queue and a queue panel, shuffle and repeat, near-gapless playback and crossfade, song plays counted (8 Dec; on .60 and tried 8 Dec). Spec: docs/specs/music.md.", ""),
-    "LIB-03": ("P", "Pictures (4 Dec, tried on .60): a library kind read from the files alone (EXIF date, camera, GPS with the nearest town from a built-in GeoNames copy; the file's date marked \"No date\" when the picture has none), sorted and grouped by date, place, type, folder or name, a full-screen viewer, collections as albums, pHash per picture.", "Duplicate pictures from the hashes; RAW previews from their embedded JPEGs; editing dates and places by hand; slideshows."),
+    "LIB-03": ("T", "Pictures (4 Dec, tried on .60): read from the files alone (EXIF date, camera, GPS with the nearest town from a built-in GeoNames copy), sorted and grouped by date, place, type, folder or name, a full-screen viewer, collections as albums, pHash, duplicates. Phase 2 (8 Dec, not on .60 yet): RAW previews, RAW+JPEG and Live Photo pairs as one picture, editing date, place and rotation by hand (kept through rescans), slideshows with playlist music, phone videos, a map (off until turned on). Spec: docs/specs/pictures.md.", "Try phase 2 on .60. Faces and camera upload are scaffolded (APP-14, later)."),
     "LIB-04": ("P", "Personal videos (4 Dec, tried on .60): a library kind named from its files, never looked up online, kept off Home's spotlight and Recently added and out of the cache. Adult clips (never looked up) and Adult movies (TMDb with adult titles) too, always 18+, hidden until given access and never shown to children.", "Dates from the files (recorded-on), and folders as albums or events."),
     "LIB-05": ("D", "Matched to MusicBrainz recordings, MTV-style credits for subscribers; albums and years checked on .60 (4 Dec).", ""),
     "LIB-06": ("P", "EPUB, MOBI, AZW3 and FB2 reader, PDFs in the browser, CBZ comics.", "Test comics on the server; CBR, CB7 and CBT need libarchive-tools installed."),
@@ -173,7 +173,7 @@ STATUS = {
     "APP-11": ("X", "", "Not planned."),
     "APP-12": ("X", "", "Not planned."),
     "APP-13": ("N", "", "A Kodi add-on."),
-    "APP-14": ("N", "", "Comes with photos (LIB-03) and mobile apps."),
+    "APP-14": ("N", "Scaffold (8 Dec): a Pictures library can name its Uploads folder (writable, inside the library).", "Comes with the mobile apps."),
     "APP-15": ("N", "", "Voice assistants."),
     "APP-16": ("N", "", "Remote-friendly navigation for a TV app."),
     # Server & admin

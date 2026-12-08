@@ -31,3 +31,16 @@ func TestNear(t *testing.T) {
 		t.Error(l)
 	}
 }
+
+func TestSearch(t *testing.T) {
+	got := Search("toronto", 5)
+	if len(got) == 0 || got[0].City != "Toronto" || got[0].CountryCode == "" || got[0].Lat == 0 {
+		t.Fatalf("toronto: %+v", got)
+	}
+	if many := Search("san", 10); len(many) != 10 {
+		t.Errorf("limit: %d", len(many))
+	}
+	if Search("", 5) != nil || Search("zzzzqqq", 5) != nil {
+		t.Error("nothing")
+	}
+}

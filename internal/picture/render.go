@@ -64,14 +64,33 @@ func (r *Renderer) lock(key string) func() {
 	return l.Unlock
 }
 
+// rotation is the filter for a turn a person asked for (degrees
+// clockwise), after the picture is upright.
+func rotation(deg int) string {
+	switch ((deg % 360) + 360) % 360 {
+	case 90:
+		return "transpose=1"
+	case 180:
+		return "hflip,vflip"
+	case 270:
+		return "transpose=2"
+	}
+	return ""
+}
+
 // JPEG returns a JPEG of the picture at most size pixels on its long side
-// (0: full size), upright. The file is made on first use and kept.
-func (r *Renderer) JPEG(ctx context.Context, versionID int64, path string, orientation, size int) (string, error) {
+// (0: full size), upright and turned rotate degrees clockwise. The file is
+// made on first use and kept. A RAW file's own JPEG preview is used; a
+// video gives its first frame.
+func (r *Renderer) JPEG(ctx context.Context, versionID int64, path string, orientation, size, rotate int) (string, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
 	name := fmt.Sprintf("%d-%d-%d-%d.jpg", versionID, size, st.Size(), st.ModTime().Unix())
+	if r := ((rotate % 360) + 360) % 360; r != 0 {
+		name = fmt.Sprintf("%d-%d-r%d-%d-%d.jpg", versionID, size, r, st.Size(), st.ModTime().Unix())
+	}
 	out := filepath.Join(r.Dir, strconv.FormatInt(versionID%256, 16), name)
 	defer r.lock(out)()
 	if _, err := os.Stat(out); err == nil {
@@ -80,14 +99,39 @@ func (r *Renderer) JPEG(ctx context.Context, versionID int64, path string, orien
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return "", err
 	}
+	input := path
+	if IsRaw(path) {
+		// The camera's preview, kept beside the other copies.
+		preview := filepath.Join(filepath.Dir(out), fmt.Sprintf("%d-raw-%d-%d.jpg", versionID, st.Size(), st.ModTime().Unix()))
+		unlock := r.lock(preview)
+		if _, err := os.Stat(preview); err != nil {
+			if err := writePreview(path, preview); err != nil {
+				unlock()
+				return "", fmt.Errorf("%w (%v)", ErrCantShow, err)
+			}
+		}
+		unlock()
+		input = preview
+	}
 	var filters []string
 	if f := orient(orientation); f != "" {
+		filters = append(filters, f)
+	}
+	if f := rotation(rotate); f != "" {
 		filters = append(filters, f)
 	}
 	if size > 0 {
 		filters = append(filters, fmt.Sprintf("scale=w=%d:h=%d:force_original_aspect_ratio=decrease:flags=lanczos", size, size))
 	}
-	args := []string{"-nostdin", "-v", "error", "-noautorotate", "-i", path, "-frames:v", "1"}
+	args := []string{"-nostdin", "-v", "error"}
+	if IsVideo(path) {
+		// Videos turn themselves (their rotation is in the stream), and
+		// skip a black first frame.
+		args = append(args, "-ss", "0.5")
+	} else {
+		args = append(args, "-noautorotate")
+	}
+	args = append(args, "-i", input, "-frames:v", "1")
 	if len(filters) > 0 {
 		args = append(args, "-vf", strings.Join(filters, ","))
 	}

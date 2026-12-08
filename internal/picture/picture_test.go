@@ -76,7 +76,7 @@ func TestRenderer(t *testing.T) {
 	}
 	r := &Renderer{Dir: t.TempDir()}
 	ctx := context.Background()
-	out, err := r.JPEG(ctx, 7, "testdata/camera.jpg", 6, 16)
+	out, err := r.JPEG(ctx, 7, "testdata/camera.jpg", 6, 16, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,13 +90,13 @@ func TestRenderer(t *testing.T) {
 	if err != nil || cfg.Width != 8 || cfg.Height != 16 {
 		t.Fatalf("thumbnail %dx%d %v", cfg.Width, cfg.Height, err)
 	}
-	again, err := r.JPEG(ctx, 7, "testdata/camera.jpg", 6, 16)
+	again, err := r.JPEG(ctx, 7, "testdata/camera.jpg", 6, 16, 0)
 	if err != nil || again != out {
 		t.Errorf("made again: %s %v", again, err)
 	}
 	bad := filepath.Join(t.TempDir(), "x.cr2")
 	os.WriteFile(bad, []byte("not a picture"), 0o644)
-	if _, err := r.JPEG(ctx, 8, bad, 0, 16); !errors.Is(err, ErrCantShow) {
+	if _, err := r.JPEG(ctx, 8, bad, 0, 16, 0); !errors.Is(err, ErrCantShow) {
 		t.Errorf("unreadable: %v", err)
 	}
 }

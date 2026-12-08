@@ -55,6 +55,9 @@ const (
 	ChapterImages = "chapter_images" // a picture for each chapter
 	Loudness      = "loudness"       // measured loudness, to even out volume
 	Commercials   = "commercials"    // ad breaks in recorded TV
+	// Faces finds faces in pictures and groups them by person, on the
+	// server only (scaffold; Pictures spec).
+	Faces = "faces"
 )
 
 // Video is the library kinds whose files are videos.
@@ -79,6 +82,8 @@ var Tasks = []Task{
 	{ID: Commercials, MediaTypes: []string{"movie", "tv"}, Needs: Frames},
 	{ID: Fingerprint, MediaTypes: []string{"music", "musicvideo"}, Default: true, Built: true},
 	{ID: Loudness, MediaTypes: append([]string{"tv", "music", "musicvideo", "audiobook"}, films...), Default: true},
+	// Off by default: who's in a picture is personal.
+	{ID: Faces, MediaTypes: []string{"picture"}},
 }
 
 // Find returns the task with this ID.

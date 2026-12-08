@@ -57,7 +57,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 	out := []catalog.Library{}
 	for rows.Next() {
 		var l catalog.Library
-		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind, &l.OnHome, &l.SubtitleLanguages); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind, &l.OnHome, &l.SubtitleLanguages, &l.UploadFolder); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -68,7 +68,7 @@ func (d *DB) Libraries(ctx context.Context) ([]catalog.Library, error) {
 // Library returns one library, or catalog.ErrNotFound.
 func (d *DB) Library(ctx context.Context, id int64) (catalog.Library, error) {
 	var l catalog.Library
-	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind, &l.OnHome, &l.SubtitleLanguages)
+	err := d.Pool.QueryRow(ctx, sqlLibrary, id).Scan(&l.ID, &l.Name, &l.MediaType, &l.Paths, &l.CreatedAt, &l.PreferLocalMetadata, &l.PosterOverlays, &l.RetryNotFoundDays, &l.UnratedMinAge, &l.Analysis, &l.ScannedAt, &l.Kind, &l.OnHome, &l.SubtitleLanguages, &l.UploadFolder)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, catalog.ErrNotFound
 	}

@@ -133,6 +133,9 @@ type Library struct {
 	// SubtitleLanguages are the languages subtitles are downloaded in for
 	// this library (ISO 639-2); nil uses the server's (Settings → Subtitles).
 	SubtitleLanguages []string `json:"subtitle_languages"`
+	// UploadFolder is where camera uploads into a Pictures library go
+	// (scaffold; Pictures spec); "" none.
+	UploadFolder string `json:"upload_folder,omitempty"`
 }
 
 // TheKind is the library's kind, its media type when not set.

@@ -2640,3 +2640,48 @@ img {
 .import-missed { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; color: var(--dim); font-size: var(--t-sm); }
 .library__body[hidden] { display: none; }
 .nowplaying, .queue-panel { font-family: var(--font-text); }
+
+/* ---------- Pictures, phase 2 ---------- */
+.pictures__tools { flex-wrap: wrap; }
+.pictures__views { margin: 0; }
+.pictures__heading { display: flex; align-items: baseline; gap: 12px; }
+.pictures__group-show { border: 0; background: none; color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+.pictures__group-show:hover { color: var(--accent); }
+.pictures__selection { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin: 0 0 14px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.pictures__selection > span { font-weight: 600; margin-right: 6px; }
+.pictures__tile.is-picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.pictures__tile.is-picked img { transform: scale(0.92); }
+.pictures__check { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid #fff; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 13px; font-weight: 700; }
+.pictures__tile.is-picked .pictures__check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pictures__clip, .pictures__pair { position: absolute; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 11px; font-weight: 700; }
+.pictures__clip { right: 6px; }
+.pictures__pair { left: 6px; letter-spacing: 0.5px; }
+.picture-viewer__stage { position: relative; }
+.picture-viewer__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 84px; height: 84px; border-radius: 50%; border: 0;
+  background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 34px; cursor: pointer; }
+.picture-viewer__play:hover { background: var(--accent); color: var(--accent-ink); }
+.picture-viewer__also { display: block; color: var(--dim); font-size: var(--t-sm); }
+.picture-edit { display: grid; gap: 14px; }
+.picture-edit__indent { margin-left: 26px; }
+.picture-edit__place { display: grid; gap: 6px; position: relative; }
+.picture-edit__towns { list-style: none; margin: 0; padding: 4px; max-height: 14rem; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.picture-edit__towns button { width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.picture-edit__towns button:hover, .picture-edit__towns button:focus-visible { background: var(--raised); }
+.picture-map-wrap { display: grid; gap: 8px; }
+.picture-map { height: min(70vh, 44rem); border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); background: #0b0d10; }
+.map-thumb { border: 2px solid #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); background: #222; }
+.map-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map-thumb__play { position: absolute; right: 2px; bottom: 0; color: #fff; font-size: 10px; text-shadow: 0 0 3px #000; }
+.maps-setting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.maps-setting .cv-input { width: min(26rem, 100%); }
+.slideshow { position: fixed; inset: 0; z-index: 300; background: #000; cursor: none; }
+.slideshow__slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.slideshow__slide.has-fade { opacity: 0; transition: opacity 0.4s ease; }
+.slideshow__slide.has-fade.is-shown { opacity: 1; }
+.slideshow__slide img, .slideshow__slide video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.slideshow__caption { position: absolute; left: 24px; bottom: 20px; display: grid; gap: 2px; color: rgba(255, 255, 255, 0.85); font-size: 14px; text-shadow: 0 1px 4px #000; }
+.slideshow__paused { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; }
+.slideshow__close { position: absolute; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 24px; cursor: pointer; }
+.slideshow:hover { cursor: default; }

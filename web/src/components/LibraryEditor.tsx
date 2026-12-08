@@ -118,6 +118,7 @@ export function LibraryEditor({
             Design…
           </button>
         </Row>
+        {library.media_type === "picture" ? <UploadsRow library={library} /> : null}
         {canRematch(library.media_type) ? (
           <Row label="Match every title again" note={`Looks every title up on ${source} again, matched or not. Locked titles are left alone.`}>
             <button className="cv-btn cv-btn--small" onClick={onRematch} disabled={busy || dirty} title={saveFirst}>
@@ -132,5 +133,34 @@ export function LibraryEditor({
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/** Where camera uploads into a Pictures library will go (scaffold; they
+ *  come with the phone apps). Saved on its own. */
+function UploadsRow({ library }: { library: Library }) {
+  const [folder, setFolder] = useState(library.upload_folder ?? "");
+  const [note, setNote] = useState("");
+  const [bad, setBad] = useState(false);
+  const save = async () => {
+    try {
+      await api.updateLibrary(library.id, { upload_folder: folder.trim() });
+      setBad(false);
+      setNote(folder.trim() ? "Saved. Uploads from the phone apps will land here." : "Uploads are off for this library.");
+    } catch (e) {
+      setBad(true);
+      setNote((e as Error).message);
+    }
+  };
+  return (
+    <Row label="Uploads go to" note="For camera upload from the phone apps (coming with them): a folder inside this library that the server can write to." problem={bad}>
+      <div className="maps-setting">
+        <input className="cv-input" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={`${library.paths[0] ?? "/photos"}/Uploads`} aria-label="Uploads folder" />
+        <button className="cv-btn cv-btn--small" onClick={save}>
+          Save
+        </button>
+        {note ? <span className="cv-caption">{note}</span> : null}
+      </div>
+    </Row>
   );
 }

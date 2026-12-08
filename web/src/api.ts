@@ -15,6 +15,8 @@ export type LibraryKind = MediaType | "personal" | "adult_clip" | "adult_movie";
 export interface Library {
   id: number;
   name: string;
+  /** Pictures libraries: where camera uploads will go (scaffold). */
+  upload_folder?: string;
   media_type: MediaType;
   /** The kind of library; older servers leave it out (then it's media_type). */
   kind?: LibraryKind;
@@ -1067,6 +1069,46 @@ export interface Picture {
   place?: string;
   /** The heading it's under for the sort asked for. */
   group: string;
+  /** Phase 2 (Pictures spec): a clip and its length; the pair's other files; a person's turn and edits. */
+  video?: boolean;
+  duration_seconds?: number;
+  files?: { version_id: number; format: string; video?: boolean }[];
+  rotate?: number;
+  edited?: boolean;
+  taken_precision?: "time" | "day" | "month" | "year";
+}
+
+export interface PicturePoint {
+  title_id: number;
+  version_id: number;
+  lat: number;
+  lon: number;
+  name: string;
+  taken_at: string;
+  video?: boolean;
+  rotate?: number;
+}
+export interface Town {
+  city: string;
+  region?: string;
+  country: string;
+  country_code: string;
+  lat: number;
+  lon: number;
+}
+export interface PictureEditInput {
+  title_ids: number[];
+  taken?: string;
+  taken_reset?: boolean;
+  place?: Town;
+  place_clear?: boolean;
+  place_reset?: boolean;
+  rotate?: number;
+}
+export interface MapSettings {
+  tiles: "off" | "osm" | "custom";
+  url?: string;
+  attribution?: string;
 }
 
 export type PictureSort = "taken" | "type" | "place" | "folder" | "name";
@@ -1389,6 +1431,11 @@ export const api = {
   myPlays: (everyone: boolean, before = "") =>
     request<PlaysPage>("GET", `/api/me/plays?${new URLSearchParams({ ...(everyone ? { everyone: "1" } : {}), ...(before ? { before } : {}) })}`),
   myWatchlist: () => request<{ titles: Title[] }>("GET", "/api/me/watchlist"),
+  pictureMap: (libraryId: number) => request<PicturePoint[]>("GET", `/api/libraries/${libraryId}/pictures/map`),
+  editPictures: (e: PictureEditInput) => request<{ changed: number }>("PUT", "/api/pictures/edit", e),
+  places: (q: string) => request<Town[]>("GET", `/api/places?q=${encodeURIComponent(q)}`),
+  maps: () => request<MapSettings>("GET", "/api/maps"),
+  saveMaps: (m: MapSettings) => request<MapSettings>("PUT", "/api/settings/maps", m),
   songs: (libraryId: number, q: { sort?: SongSort; desc?: boolean; q?: string; artist?: string; title?: number; offset?: number; limit?: number } = {}) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && v !== false) p.set(k, String(v));
@@ -1490,6 +1537,7 @@ export const api = {
       analysis?: Record<string, boolean | null>;
       on_home?: boolean;
       subtitle_languages?: string[] | null;
+      upload_folder?: string;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),
