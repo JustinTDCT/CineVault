@@ -2685,3 +2685,6 @@ img {
 .slideshow__paused { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; }
 .slideshow__close { position: absolute; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 24px; cursor: pointer; }
 .slideshow:hover { cursor: default; }
+/* Dialogs and messages opened from the picture viewer go above it. */
+body:has(.picture-viewer) .cv-dialog-backdrop { z-index: 210; }
+body:has(.picture-viewer) .cv-toast-area { z-index: 220; }

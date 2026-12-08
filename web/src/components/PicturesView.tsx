@@ -28,7 +28,9 @@ export function PicturesView({ library }: { library: Library }) {
   const [items, setItems] = useState<Picture[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [problem, setProblem] = useState("");
+  // The open picture, by title, so it stays open when an edit re-sorts the list.
   const [open, setOpen] = useState<number | null>(null);
+  const lastOpen = useRef<Picture | null>(null);
   // Phase 2: selecting several, editing, slideshows, the map.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -289,7 +291,7 @@ export function PicturesView({ library }: { library: Library }) {
                 className={`pictures__tile${selecting && picked.has(p.title_id) ? " is-picked" : ""}`}
                 title={`${p.name} · ${takenLabel(p)}`}
                 aria-pressed={selecting ? picked.has(p.title_id) : undefined}
-                onClick={() => (selecting ? toggle(p) : setOpen(items.indexOf(p)))}
+                onClick={() => (selecting ? toggle(p) : setOpen(p.title_id))}
               >
                 <img src={pictureURL(p, 400)} alt={p.name} loading="lazy" decoding="async" />
                 {selecting ? <span className="pictures__check" aria-hidden="true">{picked.has(p.title_id) ? "✓" : ""}</span> : null}
@@ -308,21 +310,38 @@ export function PicturesView({ library }: { library: Library }) {
       <div ref={end} />
       {editing ? <PictureEditDialog pictures={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
       {show ? <SlideshowLauncher what={show.what} load={show.load} onClose={() => setShow(null)} /> : null}
-      {single ? <PictureViewer items={[single]} index={0} onIndex={() => {}} onClose={() => setSingle(null)} canEdit={canEdit} onEdit={(p) => setEditing([p])} onChanged={reload} /> : null}
-      {open !== null && items[open] ? (
+      {single ? (
         <PictureViewer
-          items={items}
-          index={open}
+          items={[items.find((x) => x.title_id === single.title_id) ?? single]}
+          index={0}
+          onIndex={() => {}}
+          onClose={() => setSingle(null)}
           canEdit={canEdit}
-          onEdit={(p) => setEditing([p])}
           onChanged={reload}
-          onIndex={(i) => {
-            setOpen(i);
-            if (i >= items.length - 5 && more) void load(false);
-          }}
-          onClose={() => setOpen(null)}
         />
       ) : null}
+      {open !== null
+        ? (() => {
+            const at = items.findIndex((x) => x.title_id === open);
+            if (at >= 0) lastOpen.current = items[at];
+            // While the list reloads, or if the picture moved past what's loaded, keep showing it on its own.
+            const list = at >= 0 ? items : lastOpen.current ? [lastOpen.current] : [];
+            if (!list.length) return null;
+            return (
+              <PictureViewer
+                items={list}
+                index={Math.max(at, 0)}
+                canEdit={canEdit}
+                onChanged={reload}
+                onIndex={(i) => {
+                  setOpen(list[i].title_id);
+                  if (i >= list.length - 5 && more) void load(false);
+                }}
+                onClose={() => setOpen(null)}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 }
@@ -334,7 +353,6 @@ function PictureViewer({
   onIndex,
   onClose,
   canEdit,
-  onEdit,
   onChanged,
 }: {
   items: Picture[];
@@ -342,11 +360,12 @@ function PictureViewer({
   onIndex: (i: number) => void;
   onClose: () => void;
   canEdit: boolean;
-  onEdit: (p: Picture) => void;
   onChanged: () => void;
 }) {
   const p = items[index];
   const [playing, setPlaying] = useState(false);
+  // Drawn inside the viewer, so it sits above the picture.
+  const [editHere, setEditHere] = useState(false);
   const [turn, setTurn] = useState(0); // turns made here, until the list reloads
   useEffect(() => {
     setPlaying(false);
@@ -368,7 +387,7 @@ function PictureViewer({
   useEffect(() => setBroken(false), [p.version_id]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (album || playing) return;
+      if (album || playing || editHere) return;
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight" && index < items.length - 1) onIndex(index + 1);
       else if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
@@ -376,7 +395,7 @@ function PictureViewer({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, items.length, onClose, onIndex, album, playing]);
+  }, [index, items.length, onClose, onIndex, album, playing, editHere]);
   // Fetch the next one ahead.
   useEffect(() => {
     if (items[index + 1]) new Image().src = pictureURL(items[index + 1], 2048);
@@ -435,7 +454,7 @@ function PictureViewer({
             <button type="button" className="cv-btn cv-btn--small" onClick={() => rotate(90)} aria-label="Rotate right">
               ↻
             </button>
-            <button type="button" className="cv-btn cv-btn--small" onClick={() => onEdit(p)}>
+            <button type="button" className="cv-btn cv-btn--small" onClick={() => setEditHere(true)}>
               Edit…
             </button>
           </>
@@ -493,6 +512,7 @@ function PictureViewer({
         </aside>
       ) : null}
       {playing ? <Player target={{ versionId: p.version_id, heading: p.name }} onClose={() => setPlaying(false)} /> : null}
+      {editHere ? <PictureEditDialog pictures={[p]} onClose={() => setEditHere(false)} onSaved={onChanged} /> : null}
       {album ? <AddToCollectionDialog title={{ id: p.title_id, name: p.name } as Title} onClose={() => setAlbum(false)} /> : null}
     </div>
   );
