@@ -108,6 +108,8 @@ func sortExpr(sort string) string {
 		return `t.rating`
 	case catalog.SortRuntime:
 		return `t.runtime_minutes`
+	case catalog.SortRecorded:
+		return `(SELECT hv.recorded_at FROM home_videos hv WHERE hv.title_id = t.id)`
 	}
 	return ""
 }

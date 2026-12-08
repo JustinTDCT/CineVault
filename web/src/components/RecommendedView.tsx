@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Library, type Picture, type RecLayoutRow, type RecRowView, type Title } from "../api";
 import { progressCaption, progressFraction, isInProgress } from "../home";
 import { pictureURL } from "../pictures";
+import { EventTile } from "../pages/EventPage";
 import { linkTo } from "../router";
 import { PlaylistCard } from "../pages/PlaylistsPage";
 import { Dialog } from "./Dialog";
@@ -162,6 +163,14 @@ function Row({
         ))}
       </div>
     );
+  } else if (row.kind === "events") {
+    body = (
+      <div className={stills ? "cv-row cv-row--stills" : "cv-row cv-row--posters"}>
+        {(row.events ?? []).map((e) => (
+          <EventTile key={e.folder} libraryId={library.id} event={e} />
+        ))}
+      </div>
+    );
   } else if (row.kind === "pictures") {
     const ps = row.pictures ?? [];
     body = (
@@ -184,6 +193,10 @@ function Row({
           <button type="button" className="cv-link cv-linkish" onClick={() => onGenre(row.genre!)}>
             See all
           </button>
+        ) : row.kind === "events" ? (
+          <a className="cv-link" {...linkTo(`/libraries/${library.id}?tab=events`)}>
+            See all
+          </a>
         ) : row.kind === "playlists" ? (
           <a className="cv-link" {...linkTo("/playlists")}>
             See all

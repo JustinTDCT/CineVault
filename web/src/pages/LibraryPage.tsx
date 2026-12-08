@@ -1,7 +1,9 @@
 import { linkTo } from "../router";
 import { SongsView } from "./SongsView";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { filtering, viewFromSearch, viewParams, type BrowseView } from "../browse";
+import { filtering, sortsFor, viewFromSearch, viewParams, type BrowseView } from "../browse";
+import { showsEvents } from "../homevideos";
+import { EventTile } from "./EventPage";
 import { LibraryToolbar } from "../components/LibraryToolbar";
 import { RateTitles } from "../components/RateTitles";
 import { useOptionalProfile } from "./AuthGate";
@@ -14,7 +16,7 @@ import { groupByArtist, itemNoun, libraryKind, matchSource } from "../format";
 import { RecommendedView } from "../components/RecommendedView";
 import { CollectionTile } from "./CollectionsPage";
 import { PlaylistCard } from "./PlaylistsPage";
-import type { CollectionCard, Playlist } from "../api";
+import type { CollectionCard, Playlist, VideoEvent } from "../api";
 
 /** The files each kind of library is read from, for a scan that found none. */
 export const FILE_TYPES: Record<string, string> = {
@@ -69,14 +71,17 @@ export function letterFromSearch(search: string): string {
 /** A library page's tabs (Library recommendations spec): Recommended first,
  *  then the browse view (Albums for music), music's Songs and Playlists,
  *  Collections and Genres. */
-export type LibraryTab = "recommended" | "library" | "songs" | "playlists" | "collections" | "genres";
+export type LibraryTab = "recommended" | "library" | "songs" | "playlists" | "events" | "collections" | "genres";
 
-export function libraryTabs(mediaType: string | undefined): { id: LibraryTab; label: string }[] {
+/** events: a personal video or adult clip library showing folders as
+ *  events (Home videos spec) has an Events tab. */
+export function libraryTabs(mediaType: string | undefined, events = false): { id: LibraryTab; label: string }[] {
   const music = mediaType === "music";
   return [
     { id: "recommended", label: "Recommended" },
     { id: "library", label: music ? "Albums" : "Library" },
     ...(music ? ([{ id: "songs", label: "Songs" }, { id: "playlists", label: "Playlists" }] as const) : []),
+    ...(events ? ([{ id: "events", label: "Events" }] as const) : []),
     { id: "collections", label: "Collections" },
     { id: "genres", label: "Genres" },
   ];
@@ -84,8 +89,8 @@ export function libraryTabs(mediaType: string | undefined): { id: LibraryTab; la
 
 /** The tab a library opens on: the address's, else the last one used
  *  there, else Recommended. Old addresses with ?tab=albums mean Library. */
-export function startTab(search: string, mediaType: string | undefined, stored: string | null): LibraryTab {
-  const ok = new Set(libraryTabs(mediaType).map((t) => t.id));
+export function startTab(search: string, mediaType: string | undefined, stored: string | null, events = false): LibraryTab {
+  const ok = new Set(libraryTabs(mediaType, events).map((t) => t.id));
   let t = new URLSearchParams(search).get("tab") ?? "";
   if (t === "albums") t = "library";
   if (ok.has(t as LibraryTab)) return t as LibraryTab;
@@ -116,7 +121,8 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   // so a library of thousands never loads at once.
   const [view, setView] = useState<BrowseView>(() => viewFromSearch(location.search));
   // Which tab (Recommended, Library, …); music's Albums is Library.
-  const [tab, setTab] = useState<LibraryTab>(() => startTab(location.search, library?.media_type, storedTab(libraryId)));
+  const events = showsEvents(library);
+  const [tab, setTab] = useState<LibraryTab>(() => startTab(location.search, library?.media_type, storedTab(libraryId), events));
   const switchTab = (t: LibraryTab) => {
     setTab(t);
     try {
@@ -333,7 +339,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       ) : null}
 
       <div className="library-tabs library-tabs--page" role="tablist" aria-label="Show">
-        {libraryTabs(library?.media_type).map((t) => (
+        {libraryTabs(library?.media_type, events).map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`library-tab${tab === t.id ? " is-on" : ""}`} onClick={() => switchTab(t.id)}>
             {t.label}
           </button>
@@ -346,13 +352,14 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       ) : null}
       {music && tab === "songs" ? <SongsView libraryId={libraryId} /> : null}
       {tab === "playlists" ? <PlaylistsTab /> : null}
+      {tab === "events" && events ? <EventsTab libraryId={libraryId} /> : null}
       {tab === "collections" ? <CollectionsTab libraryId={libraryId} /> : null}
       {tab === "genres" ? (
         <GenresTab genres={facets?.genres ?? []} onPick={(g) => show({ ...view, genres: [g], from: "" })} />
       ) : null}
 
       {(total !== null || facets) && tab === "library" ? (
-        <LibraryToolbar view={view} facets={facets} onChange={show} onRate={admin && library ? () => setRating(true) : undefined} />
+        <LibraryToolbar view={view} facets={facets} sorts={sortsFor(library?.kind, library?.video_dates !== false)} onChange={show} onRate={admin && library ? () => setRating(true) : undefined} />
       ) : null}
       {rating && library ? (
         <RateTitles
@@ -478,6 +485,29 @@ function PlaylistsTab() {
     <div className="playlist-grid">
       {list.map((p) => (
         <PlaylistCard key={p.id} p={p} />
+      ))}
+    </div>
+  );
+}
+
+/** A home video library's events: its folders, newest first. */
+function EventsTab({ libraryId }: { libraryId: number }) {
+  const [list, setList] = useState<VideoEvent[] | null>(null);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    api.events(libraryId).then(setList, (e: Error) => {
+      setProblem(e.message);
+      setList([]);
+    });
+  }, [libraryId]);
+  if (list === null) return <p className="cv-sub">Loading…</p>;
+  if (problem) return <p className="cv-caption">{problem}</p>;
+  if (!list.length)
+    return <p className="cv-caption">No events yet. Each folder of videos in the library shows here as an event, named after the folder.</p>;
+  return (
+    <div className="cv-grid cv-grid--wide event-grid">
+      {list.map((e) => (
+        <EventTile key={e.folder} libraryId={libraryId} event={e} />
       ))}
     </div>
   );

@@ -133,11 +133,11 @@ export function PictureEditDialog({ pictures, onClose, onSaved }: { pictures: Pi
   );
 }
 
-function townLabel(t: Town): string {
+export function townLabel(t: Town): string {
   return [t.city, t.region, t.country].filter((x, i, a) => x && a.indexOf(x) === i).join(", ");
 }
 
-function Choice<T extends string>({ name, value, current, set, label }: { name: string; value: T; current: T; set: (v: T) => void; label: string }) {
+export function Choice<T extends string>({ name, value, current, set, label }: { name: string; value: T; current: T; set: (v: T) => void; label: string }) {
   return (
     <label className="remote-choice remote-choice--inline">
       <input type="radio" name={name} checked={current === value} onChange={() => set(value)} />

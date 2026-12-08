@@ -138,6 +138,9 @@ type Options struct {
 	Updates *Updates
 	// Recommend reads libraries' Recommended rows; nil leaves them out.
 	Recommend RecommendStore
+	// HomeVideos serves personal videos' and adult clips' events and
+	// edits; nil leaves them out.
+	HomeVideos HomeVideoStore
 	// Images keeps every picture pages show on this server; nil sends the
 	// sources' own addresses.
 	Images *imagecache.Store
@@ -310,6 +313,7 @@ func (s *Server) Handler() http.Handler {
 	s.routePictures(mux)
 	s.routeUpdates(mux)
 	s.routeRecommend(mux)
+	s.routeHomeVideos(mux)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)

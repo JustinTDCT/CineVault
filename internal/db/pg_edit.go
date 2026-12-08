@@ -368,6 +368,34 @@ func (d *DB) SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder
 	return d.Library(ctx, libraryID)
 }
 
+// SetLibraryVideoSwitches turns a personal or adult clip library's events
+// and recorded-on dates on or off (nil leaves one as it is).
+func (d *DB) SetLibraryVideoSwitches(ctx context.Context, libraryID int64, events, dates *bool) (catalog.Library, error) {
+	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		var changed bool
+		if err := tx.QueryRow(ctx, `UPDATE libraries l SET video_events = COALESCE($2, l.video_events), video_dates = COALESCE($3, l.video_dates)
+			FROM libraries o WHERE l.id = $1 AND o.id = l.id RETURNING o.video_dates IS DISTINCT FROM l.video_dates`,
+			libraryID, events, dates).Scan(&changed); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		// Camera-named videos are named by date only when dates are on: the
+		// next scan reads the library's files again to rename them.
+		_, err := tx.Exec(ctx, `UPDATE versions v SET read_version = 0 FROM editions e JOIN titles t ON t.id = e.title_id
+			WHERE v.edition_id = e.id AND t.library_id = $1`, libraryID)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetLibraryReleasedDays sets how far back "Recently released" reaches (0:
 // the default).
 func (d *DB) SetLibraryReleasedDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error) {

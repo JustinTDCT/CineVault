@@ -1,7 +1,7 @@
 /** How a library page is sorted and filtered, kept in the page's address
  *  so a reload, a link or Back keeps it. */
 
-export type BrowseSort = "title" | "added" | "released" | "year" | "rating" | "runtime";
+export type BrowseSort = "title" | "added" | "released" | "year" | "rating" | "runtime" | "recorded";
 
 export interface BrowseView {
   sort: BrowseSort;
@@ -45,7 +45,15 @@ export const SORTS: { id: BrowseSort; label: string; desc: boolean }[] = [
   { id: "year", label: "Year", desc: true },
   { id: "rating", label: "Rating", desc: true },
   { id: "runtime", label: "Running time", desc: false },
+  { id: "recorded", label: "Date recorded", desc: true },
 ];
+
+/** The sorts a library offers: Date recorded only for personal videos and
+ *  adult clips with dates on, and no release dates or ratings there. */
+export function sortsFor(kind?: string, dates = true): typeof SORTS {
+  const home = kind === "personal" || kind === "adult_clip";
+  return SORTS.filter((s) => (s.id === "recorded" ? home && dates : !(home && (s.id === "released" || s.id === "rating"))));
+}
 
 const SORT_IDS = new Set(SORTS.map((s) => s.id));
 

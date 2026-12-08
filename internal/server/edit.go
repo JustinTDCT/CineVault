@@ -154,9 +154,13 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		// ReleasedDays: how far back Recommended's "Recently released"
 		// reaches, 1-3650 days; 0 the default (30).
 		ReleasedDays *int `json:"released_days"`
+		// VideoEvents and VideoDates (personal videos and adult clips):
+		// folders as events, and recorded-on dates.
+		VideoEvents *bool `json:"video_events"`
+		VideoDates  *bool `json:"video_dates"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil && body.ReleasedDays == nil) {
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil && body.ReleasedDays == nil && body.VideoEvents == nil && body.VideoDates == nil) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
@@ -193,8 +197,25 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Recently released is 1 to 3650 days (0 for the default, 30).")
 		return
 	}
+	if (body.VideoEvents != nil || body.VideoDates != nil) && lib.TheKind() != catalog.KindPersonal && lib.TheKind() != catalog.KindAdultClip {
+		writeError(w, http.StatusBadRequest, "Events and recorded-on dates are for personal video and adult clip libraries.")
+		return
+	}
 	out := lib
 	var err error
+	if body.VideoEvents != nil || body.VideoDates != nil {
+		st, ok := s.opt.Libraries.(interface {
+			SetLibraryVideoSwitches(ctx context.Context, libraryID int64, events, dates *bool) (catalog.Library, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotImplemented, "This server can't save that.")
+			return
+		}
+		if out, err = st.SetLibraryVideoSwitches(r.Context(), lib.ID, body.VideoEvents, body.VideoDates); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
 	if body.ReleasedDays != nil {
 		st, ok := s.opt.Libraries.(interface {
 			SetLibraryReleasedDays(ctx context.Context, libraryID int64, days int) (catalog.Library, error)

@@ -28,6 +28,8 @@ const (
 	RecPlaylists = "playlists"   // music: playlists
 	RecThisDay   = "on_this_day" // pictures taken on this day in other years
 	RecPlaces    = "places"      // pictures: a few places
+	RecRecorded  = "recorded"    // home videos: newest recorded
+	RecEvents    = "events"      // home videos: newest events
 )
 
 // RecRow is a row a library may show, with its name for that library.
@@ -82,7 +84,8 @@ func RecRows(kind string) []RecRow {
 	case KindAdultMovie:
 		return []RecRow{r(RecContinue, watch), r(RecReleased, "Recently released"), r(RecRecent, "Recently added"), r(RecWatched, watched), r(RecUnwatched, "Not watched yet")}
 	case KindPersonal, KindAdultClip:
-		return []RecRow{r(RecContinue, watch), r(RecRecent, "Recently added"), r(RecWatched, watched), r(RecUnwatched, "Not watched yet")}
+		return []RecRow{r(RecContinue, watch), r(RecThisDay, "On this day"), r(RecRecorded, "Recently recorded"), r(RecEvents, "Events"),
+			r(RecRecent, "Recently added"), r(RecWatched, watched), r(RecUnwatched, "Not watched yet")}
 	}
 	return []RecRow{r(RecRecent, "Recently added")}
 }

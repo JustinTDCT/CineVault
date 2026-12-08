@@ -34,7 +34,9 @@ type KnownVersion struct {
 // changed. Bump a type's number when the scanner learns to read more from
 // it. 1: explicit and clean marks (music, music videos), ComicInfo ages
 // (comics), migration 0028.
-var ReadVersions = map[string]int{"music": 1, "musicvideo": 1, "comic": 1}
+// Keyed by library kind (personal and adult_clip: 1, home video dates
+// and events, migration 0055).
+var ReadVersions = map[string]int{"music": 1, "musicvideo": 1, "comic": 1, catalog.KindPersonal: 1, catalog.KindAdultClip: 1}
 
 // NewVersion is everything recorded about one scanned file.
 type NewVersion struct {
@@ -225,9 +227,13 @@ func (s Scanner) Scan(ctx context.Context, lib catalog.Library) (Result, error) 
 		}
 	}
 
-	s.readVersion = ReadVersions[lib.MediaType]
+	s.readVersion = ReadVersions[lib.TheKind()]
 	add := s.addFile
 	switch lib.MediaType {
+	case "movie":
+		if k := lib.TheKind(); k == catalog.KindPersonal || k == catalog.KindAdultClip {
+			add = s.addHomeVideoFile
+		}
 	case "tv":
 		add = s.addEpisodeFile
 	case "musicvideo":

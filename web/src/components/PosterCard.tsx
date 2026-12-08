@@ -5,6 +5,7 @@ import { linkTo } from "../router";
 import { Icon } from "./Icon";
 import { useTitleMenu, type MenuItem } from "./TitleMenu";
 import { PosterOverlays, useLayout } from "./Overlays";
+import { homeVideoMeta } from "../homevideos";
 
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
   // Each candidate is tried in turn; one that fails to load is skipped.
@@ -90,8 +91,9 @@ export function PosterCard({
     : title.media_type === "music" || title.media_type === "audiobook"
       ? " cv-card__art--square"
       : "";
-  const meta =
-    title.media_type === "tv"
+  const meta = title.home_video
+    ? homeVideoMeta(title)
+    : title.media_type === "tv"
       ? [title.year, showCounts(title)].filter(Boolean).join(" · ")
       : title.media_type === "comic"
         ? [title.year, title.track_count ? `${title.track_count} ${title.track_count === 1 ? "issue" : "issues"}` : ""].filter(Boolean).join(" · ")

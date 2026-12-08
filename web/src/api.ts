@@ -17,6 +17,10 @@ export interface Library {
   name: string;
   /** Pictures libraries: where camera uploads will go (scaffold). */
   upload_folder?: string;
+  /** Personal videos and adult clips (Home videos spec): folders as
+   *  events, and recorded-on dates. Both on by default. */
+  video_events?: boolean;
+  video_dates?: boolean;
   /** How far back Recommended's "Recently released" reaches, in days; unset is 30. */
   released_days?: number;
   media_type: MediaType;
@@ -406,6 +410,9 @@ export interface Title {
   media_type: MediaType;
   /** Its library's kind (when not just its media type). */
   library_kind?: LibraryKind;
+  /** Personal videos and adult clips: when and where recorded, and the
+   *  folder (event) it's in. */
+  home_video?: HomeVideo;
   name: string;
   sort_name: string;
   year?: number;
@@ -1113,11 +1120,49 @@ export interface RecArtist {
   plays: number;
   poster_url?: string;
 }
+/** A home video's details (Home videos spec). */
+export interface HomeVideo {
+  /** The clock as it showed ("2019-07-04T14:32:00Z", no real zone). */
+  recorded_at?: string;
+  recorded_precision?: "time" | "day" | "month" | "year";
+  /** file (its tags), name (its file name) or hand. */
+  recorded_from?: "file" | "name" | "hand";
+  place?: string;
+  latitude?: number;
+  longitude?: number;
+  camera?: string;
+  folder?: string;
+  /** The event (folder) name; none when loose or events are off. */
+  event?: string;
+}
+
+/** A folder of videos shown as an event. */
+export interface VideoEvent {
+  folder: string;
+  name: string;
+  parent?: string;
+  count: number;
+  first?: string;
+  last?: string;
+  title_id: number;
+  poster_url?: string;
+}
+
+export interface VideoEditInput {
+  title_ids: number[];
+  recorded?: string;
+  recorded_reset?: boolean;
+  place?: Town;
+  place_clear?: boolean;
+  place_reset?: boolean;
+}
+
 export interface RecRowView {
   id: string;
   label: string;
-  kind: "titles" | "artists" | "playlists" | "pictures";
+  kind: "titles" | "artists" | "playlists" | "pictures" | "events";
   genre?: string;
+  events?: VideoEvent[];
   titles?: Title[];
   artists?: RecArtist[];
   playlists?: Playlist[];
@@ -1479,6 +1524,10 @@ export const api = {
   pictureMap: (libraryId: number) => request<PicturePoint[]>("GET", `/api/libraries/${libraryId}/pictures/map`),
   editPictures: (e: PictureEditInput) => request<{ changed: number }>("PUT", "/api/pictures/edit", e),
   places: (q: string) => request<Town[]>("GET", `/api/places?q=${encodeURIComponent(q)}`),
+  events: (libraryId: number) => request<VideoEvent[]>("GET", `/api/libraries/${libraryId}/events`),
+  eventVideos: (libraryId: number, folder: string) =>
+    request<Title[]>("GET", `/api/libraries/${libraryId}/events/videos?folder=${encodeURIComponent(folder)}`),
+  editVideos: (e: VideoEditInput) => request<{ changed: number }>("PUT", "/api/videos/edit", e),
   updates: () => request<UpdateStatus>("GET", "/api/settings/updates"),
   checkUpdates: () => request<UpdateStatus>("POST", "/api/settings/updates/check"),
   setUpdateChecking: (checking: boolean) => request<UpdateStatus>("PUT", "/api/settings/updates", { checking }),
@@ -1597,6 +1646,8 @@ export const api = {
       subtitle_languages?: string[] | null;
       upload_folder?: string;
       released_days?: number;
+      video_events?: boolean;
+      video_dates?: boolean;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),

@@ -9,7 +9,10 @@ export function LibraryToolbar({
   facets,
   onChange,
   onRate,
+  sorts = SORTS,
 }: {
+  /** The sorts this library offers (sortsFor). */
+  sorts?: typeof SORTS;
   view: BrowseView;
   facets?: Facets;
   onChange: (v: BrowseView) => void;
@@ -35,7 +38,7 @@ export function LibraryToolbar({
         <label className="library-toolbar__sort">
           <span className="cv-caption">Sort by</span>
           <select className="cv-select" value={view.sort} onChange={(e) => onChange(withSort(view, e.target.value as BrowseSort))}>
-            {SORTS.map((s) => (
+            {sorts.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>

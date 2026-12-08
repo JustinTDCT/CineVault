@@ -7,6 +7,7 @@ import { navigate } from "../router";
 import { portalRoot } from "./Dialog";
 import { FixMatchDialog } from "./FixMatch";
 import { EditTitleDialog } from "./EditTitle";
+import { VideoEditDialog } from "./VideoEditDialog";
 import { AddToCollectionDialog } from "./CollectionDialogs";
 import { toast } from "./Toast";
 import { canEditLibrary, useOptionalProfile } from "../pages/AuthGate";
@@ -52,6 +53,8 @@ export function titleMenuItems(
     addToQueue?: () => void;
     addToPlaylist?: () => void;
     artist?: () => void;
+    /** Home videos: their recorded date and place. */
+    editRecorded?: () => void;
   },
   opts: { onTitlePage?: boolean; canEdit?: boolean; admin?: boolean; extra?: MenuItem[] } = {},
 ): MenuItem[] {
@@ -100,6 +103,7 @@ export function titleMenuItems(
   }
   if (canEdit) {
     items.push(item("edit", "Edit…", act.edit));
+    if (t.home_video && act.editRecorded) items.push(item("recorded", t.library_kind === "personal" ? "Edit date and place…" : "Edit date…", act.editRecorded));
     items.push(item("lock", t.locked ? "Unlock" : "Lock", act.lock));
   }
   if (video) items.push(soon("analyze", "Analyze"), soon("optimize", "Optimize…"));
@@ -121,7 +125,7 @@ export function titleMenuItems(
  */
 export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts: { onTitlePage?: boolean; extra?: MenuItem[] } = {}) {
   const [at, setAt] = useState<MenuAt | null>(null);
-  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | "history" | null>(null);
+  const [dialog, setDialog] = useState<"fix" | "edit" | "order" | "collection" | "history" | "recorded" | null>(null);
   const [playlistTracks, setPlaylistTracks] = useState<number[] | null>(null);
   const audio = useAudio();
   const albumSongs = async () => (await api.songs(title.library_id, { title: title.id, sort: "track", limit: 1000 })).songs;
@@ -166,6 +170,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
     episodeOrder: () => setDialog("order"),
     addToCollection: () => setDialog("collection"),
     edit: () => setDialog("edit"),
+    editRecorded: () => setDialog("recorded"),
     history: () => setDialog("history"),
     playNext: () => queueAlbum("next"),
     addToQueue: () => queueAlbum("end"),
@@ -218,6 +223,7 @@ export function useTitleMenu(title: Title, onChanged?: (t: Title) => void, opts:
       <>
         {at ? <Menu items={items} at={at} label={`Actions for ${title.name}`} onClose={() => setAt(null)} /> : null}
         {dialog === "fix" ? <FixMatchDialog title={title} onClose={() => setDialog(null)} onMatched={reload} /> : null}
+        {dialog === "recorded" ? <VideoEditDialog titles={[title]} onClose={() => setDialog(null)} onSaved={reload} /> : null}
         {dialog === "edit" ? <EditTitleDialog title={title} onClose={() => setDialog(null)} onSaved={reload} /> : null}
         {dialog === "order" ? <EpisodeOrderDialog title={title} onClose={() => setDialog(null)} onChanged={reload} /> : null}
         {dialog === "collection" ? <AddToCollectionDialog title={title} onClose={() => setDialog(null)} /> : null}

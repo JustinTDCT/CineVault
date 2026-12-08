@@ -33,6 +33,7 @@ import { AlbumTracks } from "./AlbumTracks";
 import { BookChapters } from "./BookChapters";
 import { EbookFormats } from "./EbookFormats";
 import { ComicIssues } from "./ComicIssues";
+import { eventHref, recordedFrom, recordedLabel } from "../homevideos";
 import { linkTo } from "../router";
 import { Icon } from "../components/Icon";
 import { MergeOffers } from "../components/FileMoves";
@@ -144,7 +145,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
     <article className="title-page">
       <section className="cv-hero" style={title.backdrop_url ? { backgroundImage: `url(${title.backdrop_url})` } : undefined}>
         <a className="back" {...linkTo(`/libraries/${libraryId}`)}>
-          All {itemNoun(title.media_type, 2)}
+          All {itemNoun(title.library_kind ?? title.media_type, 2)}
         </a>
         <div className="cv-hero__body">
           <Poster title={title} size="large" />
@@ -178,6 +179,7 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
               <p className="tagline">{[seriesLabel(title), title.narrator ? `Read by ${title.narrator}` : ""].filter(Boolean).join(". ")}</p>
             ) : null}
             {title.tagline ? <p className="tagline">{title.tagline}</p> : null}
+            {title.home_video ? <HomeVideoFacts title={title} /> : null}
             {title.overview ? <p className="overview">{title.overview}</p> : null}
             {sourceCredit(title) ? <p className="cv-caption title-source">{sourceCredit(title)}</p> : null}
             {credit ? <p className="credit-line">{credit}</p> : null}
@@ -601,4 +603,27 @@ function ratingSource(from?: string): string {
     "adult library": "everything in an adult library is 18+",
   };
   return `Age rating for your region (Settings → General): ${where[from ?? ""] ?? "from its source"}`;
+}
+
+/** A home video's recorded date, place, camera and event (Home videos spec). */
+function HomeVideoFacts({ title }: { title: Title }) {
+  const h = title.home_video!;
+  const when = recordedLabel(h);
+  const lines = [
+    when ? `Recorded ${when} (${recordedFrom(h)})` : "",
+    h.place ? `In ${h.place}` : "",
+    h.camera ? `On ${h.camera}` : "",
+  ].filter(Boolean);
+  if (!lines.length && !h.event) return null;
+  return (
+    <p className="home-video-facts cv-caption">
+      {lines.join(" · ")}
+      {h.event && h.folder ? (
+        <>
+          {lines.length ? " · " : ""}
+          Event: <a className="cv-link" {...linkTo(eventHref(title.library_id, h.folder))}>{h.event}</a>
+        </>
+      ) : null}
+    </p>
+  );
 }

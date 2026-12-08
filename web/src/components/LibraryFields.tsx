@@ -26,6 +26,9 @@ export interface LibraryForm {
   onHome: boolean | null;
   /** Subtitle languages; null: the server's (Settings → Subtitles). */
   subtitleLanguages: string[] | null;
+  /** Personal videos and adult clips: folders as events, recorded-on dates. */
+  videoEvents: boolean;
+  videoDates: boolean;
 }
 
 /** Kinds subtitles are downloaded for: films and shows, not private ones. */
@@ -45,11 +48,13 @@ export function formFor(lib: Library): LibraryForm {
     analysis: { ...(lib.analysis ?? {}) },
     onHome: lib.on_home ?? null,
     subtitleLanguages: lib.subtitle_languages ?? null,
+    videoEvents: lib.video_events ?? true,
+    videoDates: lib.video_dates ?? true,
   };
 }
 
 export function newForm(kind: LibraryKind = "movie"): LibraryForm {
-  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null, subtitleLanguages: null };
+  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null, subtitleLanguages: null, videoEvents: true, videoDates: true };
 }
 
 /** The name a new library gets when none is typed: the kind's. */
@@ -206,6 +211,30 @@ export function LibraryFields({
       >
         <Switch on={showsOnHome(form)} label="Show on Home" onChange={(v) => set({ onHome: v })} />
       </Row>
+      {existing && (form.kind === "personal" || form.kind === "adult_clip") ? (
+        <>
+          <Row
+            label="Show folders as events"
+            note={
+              form.videoEvents
+                ? "Each folder of videos is an event on the Events tab and Recommended, named after the folder, with Play all."
+                : "No Events tab or row; the videos are still in the library."
+            }
+          >
+            <Switch on={form.videoEvents} label="Show folders as events" onChange={(v) => set({ videoEvents: v })} />
+          </Row>
+          <Row
+            label="Read recorded-on dates"
+            note={
+              form.videoDates
+                ? `When each video was recorded, from the video itself or a date in its file name: shown on cards, Sort by Date recorded, On this day.${form.kind === "personal" ? " Camera file names (IMG_1234) are named by their date." : ""}`
+                : "No recorded dates shown or sorted by. Dates you set by hand are kept for if you turn this on again."
+            }
+          >
+            <Switch on={form.videoDates} label="Read recorded-on dates" onChange={(v) => set({ videoDates: v })} />
+          </Row>
+        </>
+      ) : null}
       {subtitleKind(form.kind) ? <SubtitleLanguagesRow value={form.subtitleLanguages} onChange={(subtitleLanguages) => set({ subtitleLanguages })} /> : null}
       {source ? (
         <Row label="Look up titles not found again" note={`${source} adds titles all the time, so titles it didn't have are looked up again on this schedule.`}>

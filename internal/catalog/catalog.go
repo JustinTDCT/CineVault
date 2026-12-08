@@ -139,6 +139,11 @@ type Library struct {
 	// ReleasedDays is how far back "Recently released" reaches on the
 	// library's Recommended tab; 0 is DefaultReleasedDays.
 	ReleasedDays int `json:"released_days,omitempty"`
+	// VideoEvents and VideoDates (personal videos and adult clips, Home
+	// videos spec): folders shown as events, and recorded-on dates read
+	// and shown. Both on by default.
+	VideoEvents bool `json:"video_events"`
+	VideoDates  bool `json:"video_dates"`
 }
 
 // DefaultReleasedDays is a library's "Recently released" window.
@@ -270,11 +275,14 @@ type Title struct {
 	// LibraryKind is its library's kind (Library.Kind): an adult kind's
 	// titles are always 18+, and personal videos and adult clips aren't
 	// looked up online.
-	LibraryKind string        `json:"library_kind,omitempty"`
-	MBID        string        `json:"mbid,omitempty"`
-	Album       string        `json:"album,omitempty"`
-	AlbumYear   int           `json:"album_year,omitempty"`
-	Credits     *TitleCredits `json:"credits,omitempty"`
+	LibraryKind string `json:"library_kind,omitempty"`
+	// HomeVideo: personal videos' and adult clips' recorded date, place and
+	// event (Home videos spec); nil for other kinds.
+	HomeVideo *HomeVideo    `json:"home_video,omitempty"`
+	MBID      string        `json:"mbid,omitempty"`
+	Album     string        `json:"album,omitempty"`
+	AlbumYear int           `json:"album_year,omitempty"`
+	Credits   *TitleCredits `json:"credits,omitempty"`
 
 	// Albums: the MusicBrainz release group; books and audiobooks: the Open
 	// Library work; comic series: the Comic Vine volume. Publisher is a comic
@@ -619,10 +627,13 @@ const (
 	SortYear     = "year"
 	SortRating   = "rating"
 	SortRuntime  = "runtime"
+	// SortRecorded: when home videos were recorded (personal videos and
+	// adult clips).
+	SortRecorded = "recorded"
 )
 
 // BrowseSorts are the sorts a library can be browsed by.
-var BrowseSorts = []string{SortTitle, SortAdded, SortReleased, SortYear, SortRating, SortRuntime}
+var BrowseSorts = []string{SortTitle, SortAdded, SortReleased, SortYear, SortRating, SortRuntime, SortRecorded}
 
 // BrowseQuery is one page of a library: its order and filters. Region and
 // Subscribed decide which age rating a title has: the cache's for a

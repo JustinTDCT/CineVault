@@ -43,6 +43,8 @@ type RecRowView struct {
 	Artists   []catalog.RecArtist `json:"artists,omitempty"`
 	Playlists []catalog.Playlist  `json:"playlists,omitempty"`
 	Pictures  []catalog.Picture   `json:"pictures,omitempty"`
+	// Events: a home video library's events.
+	Events []catalog.VideoEvent `json:"events,omitempty"`
 }
 
 // RecPage is GET /api/libraries/{id}/recommended.
@@ -141,7 +143,7 @@ func (s *Server) getRecommended(w http.ResponseWriter, r *http.Request) {
 	page := RecPage{Rows: []RecRowView{}}
 	subscribed := s.opt.Cache != nil && s.opt.Cache.Subscribed()
 	add := func(v RecRowView) {
-		if len(v.Titles)+len(v.Artists)+len(v.Playlists)+len(v.Pictures) == 0 {
+		if len(v.Titles)+len(v.Artists)+len(v.Playlists)+len(v.Pictures)+len(v.Events) == 0 {
 			return
 		}
 		if !subscribed {
@@ -158,6 +160,13 @@ func (s *Server) getRecommended(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		var err error
+		if done, herr := s.recHomeVideoRow(r, lib, row.ID, labels[row.ID], f, add); done || herr != nil {
+			if herr != nil {
+				s.internalError(w, "recommended row "+row.ID, herr)
+				return
+			}
+			continue
+		}
 		switch {
 		case lib.TheKind() == "picture":
 			err = s.recPictureRow(ctx, lib, row.ID, seed, f, add)

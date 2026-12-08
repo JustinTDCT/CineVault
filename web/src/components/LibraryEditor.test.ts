@@ -18,7 +18,7 @@ const tasks: AnalysisTask[] = [
   { id: "fingerprint", media_types: ["music"], default: true, built: true, on: true },
   { id: "loudness", media_types: ["music"], default: true, built: false, on: true },
 ];
-const same = { kind: "music" as const, name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false }, onHome: true, subtitleLanguages: null };
+const same = { kind: "music" as const, name: "Music", paths: ["/mnt/a/music"], preferLocal: false, retry: 7, unrated: null, analysis: { fingerprint: false }, onHome: true, subtitleLanguages: null, videoEvents: true, videoDates: true };
 
 describe("library popup", () => {
   it("sends nothing when nothing changed", () => {
@@ -52,5 +52,14 @@ describe("Recently released setting", () => {
   it("shows for libraries with release dates", () => {
     for (const k of ["movie", "tv", "musicvideo", "music", "audiobook", "book", "comic", "adult_movie"]) expect(hasReleasedRow(k)).toBe(true);
     for (const k of ["picture", "personal", "adult_clip", undefined]) expect(hasReleasedRow(k)).toBe(false);
+  });
+
+  it("sends home video switches only for personal videos and adult clips", () => {
+    const home = { ...lib, kind: "personal" as const, video_events: true, video_dates: true };
+    const f = { ...same, kind: "personal" as const };
+    expect(libraryChanges(home, { ...f, videoEvents: false }, tasks).video_events).toBe(false);
+    expect(libraryChanges(home, { ...f, videoEvents: false }, tasks).video_dates).toBeUndefined();
+    expect(libraryChanges(home, { ...f, videoDates: false }, tasks).video_dates).toBe(false);
+    expect(libraryChanges(lib, { ...same, videoEvents: false }, tasks)).toEqual({});
   });
 });

@@ -17,6 +17,8 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   if (f.unrated !== (lib.unrated_min_age ?? null)) out.unrated_min_age = f.unrated;
   if (JSON.stringify(f.subtitleLanguages) !== JSON.stringify(lib.subtitle_languages ?? null)) out.subtitle_languages = f.subtitleLanguages;
   if (f.onHome !== null && lib.on_home !== undefined && showsOnHome(f) !== lib.on_home) out.on_home = showsOnHome(f);
+  if ((lib.kind === "personal" || lib.kind === "adult_clip") && f.videoEvents !== (lib.video_events ?? true)) out.video_events = f.videoEvents;
+  if ((lib.kind === "personal" || lib.kind === "adult_clip") && f.videoDates !== (lib.video_dates ?? true)) out.video_dates = f.videoDates;
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};
   for (const t of tasks.filter((t) => t.built && t.media_types.includes(lib.media_type))) {
