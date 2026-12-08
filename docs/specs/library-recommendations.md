@@ -1,6 +1,6 @@
 # Library recommendations (the Recommended tab) and the update check
 
-Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migrations 0052–0054). Tried on .60 on 8 Dec (all ✓) before the additions below.
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migrations 0052–0054). Tried on .60 on 8 Dec, all ✓, including the additions below (`17dc58b`, schema 54).
 
 ## Recommended tab
 
@@ -47,3 +47,7 @@ Rows from collections ("More from the Middle-earth collection"), "Because you li
 - `internal/updates` (GitHub's compare API, `JustinTDCT/CineVault`, the build's commit from `make`; "-dirty" builds compared by their commit), `internal/server/updates.go`, setting `updates`.
 - API (admins): `GET /api/settings/updates`, `POST /api/settings/updates/check`, `PUT /api/settings/updates {"checking"}`.
 - A build made without `make` doesn't know its commit and says it can't be compared.
+
+## Tried on .60 (8 Dec)
+
+Everything above, by the owner: the update check (Update available appeared after a push), the tabs and rows, Customize rows… for one person and for everyone, the Collections and Genres tabs, the released window (14/30/365 days) on films, TV, music and books, the setting absent on Photos, music video rows and genres. The fill pass ran against the real MusicBrainz: 8 music videos got genres, 5 albums got dates; 61 albums already had dates from the CineVault Cache and were skipped. After that run, `17dc58b` made it retry 15 minutes after a MusicBrainz error and run hourly.
