@@ -1,6 +1,6 @@
 # Pictures, phase 2
 
-Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migration 0051), not on .60 yet.
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migration 0051), on .60 and tried 8 Dec except RAW files and phone videos (none there yet).
 
 Finishes LIB-03 (the Pictures library). Phase 1 (4 Dec, tried on .60) read pictures from the files alone: EXIF date, camera, GPS with the nearest town from CineVault's built-in GeoNames copy, sorting and grouping by date, place, type, folder or name, a full-screen viewer, HEIC/TIFF/BMP shown in the browser, collections as albums, a pHash per picture. Duplicate pictures are in Settings → Duplicates (6 Dec).
 
@@ -53,4 +53,5 @@ Finishes LIB-03 (the Pictures library). Phase 1 (4 Dec, tried on .60) read pictu
 - Server: `internal/picture/raw.go` (largest embedded JPEG in a RAW, cached), videos probed with ffprobe (`internal/scan/picture.go`), `picture_edits` laid over the files' own data (`internal/db/pg_pictures.go`), migration 0051 (`picture_info.video`/`raw`, `picture_edits`, `people`, `faces`, `libraries.upload_folder`).
 - API: `PUT /api/pictures/edit`, `GET /api/libraries/{id}/pictures/map`, `GET /api/places?q=`, `GET /api/maps`, `PUT /api/settings/maps`; `upload_folder` in PATCH `/api/libraries/{id}`; `&r=` on `/api/versions/{id}/picture`.
 - Web: Select (Edit date and place…, Rotate, Slideshow), ▷ Slideshow on each group and the library, Pictures | Map, ▶ and the length on clips, a "+RAW" or "+LIVE" chip on pairs, ↺ ↻ and Edit… in the viewer, Settings → General → Maps, Library settings → Uploads go to, Analysis → Find faces (Coming later).
+- Fixed after testing (8 Dec, `4c7f1ef`): Edit… and Add to collection… opened behind the full-screen viewer; dialogs and messages now go above it, and the viewer stays on the same picture when an edit re-sorts the list.
 - Known limit: the town list has no population, so typing part of a name lists towns alphabetically (the full name puts exact matches first, each with its region and country).
