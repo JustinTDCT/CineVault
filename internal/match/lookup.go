@@ -59,13 +59,16 @@ type Found struct {
 	// Tiered; empty for a single source.
 	Source string
 
-	Name      string
-	Artist    string // an album's artist, a book's author
-	Year      int
-	Overview  string
-	Genres    []string
-	CoverURL  string
-	Publisher string
+	Name   string
+	Artist string // an album's artist, a book's author
+	Year   int
+	// ReleaseDate is the full date ("1997-05-21") when the source knows the
+	// day; "" when it only knows a year or month.
+	ReleaseDate string
+	Overview    string
+	Genres      []string
+	CoverURL    string
+	Publisher   string
 	// Books and audiobooks, when the source knows them.
 	Series      string
 	SeriesIndex float64
@@ -368,7 +371,7 @@ func AlbumBaseName(name string) string {
 }
 
 func (f AlbumFinder) found(ctx context.Context, g musicbrainz.ReleaseGroup) (Found, bool, error) {
-	out := Found{MBReleaseGroupID: g.ID, Name: g.Title, Artist: g.Artist, Year: yearOf(g.FirstReleaseDate),
+	out := Found{MBReleaseGroupID: g.ID, Name: g.Title, Artist: g.Artist, Year: yearOf(g.FirstReleaseDate), ReleaseDate: FullDate(g.FirstReleaseDate),
 		ReleaseType: g.Type(), ArtistMBID: g.ArtistID}
 	var err error
 	if out.Genres, err = f.MB.ReleaseGroupGenres(ctx, g.ID, 4); err != nil {

@@ -1,6 +1,6 @@
 # Library recommendations (the Recommended tab) and the update check
 
-Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migrations 0052, 0053). Tried on .60 on 8 Dec (all ✓) before the additions below.
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migrations 0052–0054). Tried on .60 on 8 Dec (all ✓) before the additions below.
 
 ## Recommended tab
 
@@ -11,13 +11,15 @@ Plex opens a library on **Recommended** (rows such as Continue Watching, Recentl
 1. **Tabs:** Recommended | Library | Collections | Genres; music has Recommended | Albums | Songs | Playlists | Collections | Genres; Pictures has Recommended | Pictures | Map. A library opens on the tab last used there (kept in the browser), Recommended the first time. An address with filters opens Library.
 2. **Rows by kind** (all on by default, in this order):
    - Films: Continue watching, Recently released, Recently added, Top unwatched, Recently watched, Because you watched *X*, Starring *Y*, Directed by *Z*, Top in a genre (three genres).
-   - TV: Continue watching, New episodes, Recently added shows, Top unwatched, Recently watched, Because you watched *X*, Top in a genre.
+   - TV: Continue watching, Recently aired (shows with an episode you have that aired in the window), New episodes, Recently added shows, Top unwatched, Recently watched, Because you watched *X*, Top in a genre.
    - Music videos: Recently added, Recently released, Recently played, Most played, Artists you play (an artist opens the library filtered by them), Recently watched, Not watched yet, Top in a genre (added 8 Dec after testing).
-   - Music: Recently added, Recently played, Most played, Artists you play, Playlists, Top in a genre.
-   - Books, audiobooks, comics: Continue reading (listening), Next in the series, Recently added, Recently finished, Top in a genre.
+   - Music: Recently added, Recently released, Recently played, Most played, Artists you play, Playlists, Top in a genre.
+   - Books, audiobooks, comics: Continue reading (listening), Next in the series, Recently added, Recently released, Recently finished, Top in a genre.
    - Pictures: On this day, Recently added, Places (three).
-   - Personal and adult videos: Continue watching, Recently added, Recently watched, Not watched yet.
-3. **Recently released** (8 Dec, after testing) shows only titles whose **release date** falls in the library's window, newest first: 30 days by default, set per library by an admin in its Settings… ("Recently released means … days", 1–3650; `libraries.released_days`, migration 0053, `released_days` on PATCH `/api/libraries/{id}`). A year alone doesn't count.
+   - Adult films: Continue watching, Recently released, Recently added, Recently watched, Not watched yet.
+   - Personal videos and adult clips (no release dates): Continue watching, Recently added, Recently watched, Not watched yet.
+3. **Recently released** (8 Dec, after testing) shows only titles whose **release date** falls in the library's window, newest first: 30 days by default, set per library by an admin in its Settings… ("Recently released means … days", 1–3650; `libraries.released_days`, migration 0053, `released_days` on PATCH `/api/libraries/{id}`). A year alone doesn't count (owner, 8 Dec: keep that rule). Every library with release dates has the row and the setting (owner, 8 Dec): films, TV ("Recently aired means … days"), music videos, music, books, audiobooks, comics and adult films; not pictures, personal videos or adult clips. Where full dates come from: TMDb (films, TV episodes), MusicBrainz (albums: new matches keep the first release date; existing albums are filled in, below), Google Books and Audible when they give a day. Open Library and Comic Vine mostly give a year, so those books and comics only show when another source had the date.
+   - **Music video genres** (owner, 8 Dec): matching kept the recording, album and year but no genres, so no "Top in" rows. Now a background pass asks MusicBrainz for the recording's genres, else its album's, else its artist's (at most four, locks respected), for every matched music video, and again when one is matched to a new recording. The same pass fills in existing albums' full release dates. It runs a minute after start and after each match, one request a second (`internal/match/fill.go`, `titles.filled_at`, migration 0054); "filled in from MusicBrainz" in the log says what it did.
 4. **"Top" uses the rating already stored** (TMDb's). **Because you watched** takes the last title the person watched in the library and scores the others by shared genres (2 each), directors (3), the first 8 billed cast (3 each) and film series (4); 3 or more to show. **Starring** picks an actor billed in the top five of 3 or more titles, **Directed by** a director of 2 or more, **Top in** a genre with 4 or more titles, **Places** a town with 3 or more pictures. These picks change once a day and differ per person. Nothing is sent anywhere.
 5. **Who chooses the rows:** an admin sets each library's default (Customize rows… → For everyone); anyone can keep their own (Just for me) and go back to the library's.
 

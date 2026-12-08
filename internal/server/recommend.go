@@ -17,7 +17,7 @@ type RecommendStore interface {
 	RecLayout(ctx context.Context, libraryID int64, user *int64) (*catalog.RecLayout, error)
 	SetRecLayout(ctx context.Context, libraryID int64, user *int64, l *catalog.RecLayout) error
 	RecTitles(ctx context.Context, libraryID int64, row string, limit int, f catalog.TitleFilter) ([]catalog.Title, error)
-	RecReleased(ctx context.Context, libraryID int64, days, limit int, f catalog.TitleFilter) ([]catalog.Title, error)
+	RecReleased(ctx context.Context, libraryID int64, kind string, days, limit int, f catalog.TitleFilter) ([]catalog.Title, error)
 	RecBecause(ctx context.Context, libraryID int64, limit int, f catalog.TitleFilter) (*catalog.Title, []catalog.Title, error)
 	RecPerson(ctx context.Context, libraryID int64, who, seed string, limit int, f catalog.TitleFilter) (string, []catalog.Title, error)
 	RecGenres(ctx context.Context, libraryID int64, n int, seed string, f catalog.TitleFilter) ([]string, error)
@@ -163,7 +163,7 @@ func (s *Server) getRecommended(w http.ResponseWriter, r *http.Request) {
 			err = s.recPictureRow(ctx, lib, row.ID, seed, f, add)
 		case row.ID == catalog.RecReleased:
 			var ts []catalog.Title
-			if ts, err = st.RecReleased(ctx, lib.ID, lib.ReleasedWindow(), recLimit, f); err == nil {
+			if ts, err = st.RecReleased(ctx, lib.ID, lib.TheKind(), lib.ReleasedWindow(), recLimit, f); err == nil {
 				add(RecRowView{ID: row.ID, Label: labels[row.ID], Kind: "titles", Titles: ts})
 			}
 		case row.ID == catalog.RecBecause:

@@ -126,8 +126,23 @@ func (d *DB) RecTitles(ctx context.Context, libraryID int64, row string, limit i
 // RecReleased is "Recently released": titles released in the last days
 // days, newest first. Only a release date counts: a year alone says
 // nothing about the last few weeks.
-func (d *DB) RecReleased(ctx context.Context, libraryID int64, days, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
+//
+// A TV library's is "Recently aired": shows with an episode you have that
+// aired in the window, the latest such episode first.
+func (d *DB) RecReleased(ctx context.Context, libraryID int64, kind string, days, limit int, f catalog.TitleFilter) ([]catalog.Title, error) {
 	args := []any{libraryID, days, limit}
+	if kind == "tv" {
+		ids, err := d.ids(ctx, `SELECT t.id FROM titles t
+			JOIN LATERAL (SELECT max(ep.air_date) AS aired FROM episodes ep
+			              WHERE ep.title_id = t.id AND ep.air_date <= current_date AND ep.air_date > current_date - $2::int
+			                AND EXISTS (SELECT 1 FROM versions v WHERE v.episode_id = ep.id AND v.missing_since IS NULL)) e ON e.aired IS NOT NULL
+			WHERE t.library_id = $1 AND `+filtered(f, &args)+`
+			ORDER BY e.aired DESC, t.id DESC LIMIT $3`, args...)
+		if err != nil {
+			return nil, err
+		}
+		return d.titlesInOrder(ctx, ids)
+	}
 	ids, err := d.ids(ctx, `SELECT t.id FROM titles t
 		WHERE t.library_id = $1 AND t.release_date <= current_date AND t.release_date > current_date - $2::int AND `+filtered(f, &args)+`
 		ORDER BY t.release_date DESC, t.id DESC LIMIT $3`, args...)

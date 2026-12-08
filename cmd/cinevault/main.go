@@ -247,6 +247,25 @@ func run(log *slog.Logger) error {
 	// Music videos are matched to MusicBrainz (no key needed), which gives
 	// the CineVault Cache its key for them (cache decision 11).
 	mbClient := &musicbrainz.Client{UserAgent: "CineVault/" + version + " ( https://github.com/JustinTDCT/CineVault )"}
+	// Music videos' genres and albums' full release dates, filled in from
+	// MusicBrainz in the background: a minute after start and after each
+	// match, one run at a time.
+	var filling atomic.Bool
+	fill := func() {
+		if !filling.CompareAndSwap(false, true) {
+			return
+		}
+		go func() {
+			defer filling.Store(false)
+			c, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+			defer cancel()
+			res, err := match.Filler{Store: database, MB: mbClient}.Run(c)
+			if res.Videos+res.Albums > 0 || err != nil {
+				log.Info("filled in from MusicBrainz", "music_videos", res.Videos, "albums", res.Albums, "error", err)
+			}
+		}()
+	}
+	time.AfterFunc(time.Minute, fill)
 	mvMatcher := match.MusicVideoMatcher{Store: database, Source: mbClient}
 	fixer.MusicVideos = mbClient
 	art.CoverArt = mbClient
@@ -685,6 +704,7 @@ func run(log *slog.Logger) error {
 			defer cancel()
 			cache.LookupNew(c)
 			warm()
+			fill()
 		},
 		UI: webui.Handler(),
 		Playback: &server.Playback{

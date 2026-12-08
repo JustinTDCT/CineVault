@@ -119,7 +119,7 @@ export function LibraryEditor({
           </button>
         </Row>
         {library.media_type === "picture" ? <UploadsRow library={library} /> : null}
-        {libraryKind(library) === "movie" || libraryKind(library) === "musicvideo" ? <ReleasedRow library={library} /> : null}
+        {hasReleasedRow(libraryKind(library)) ? <ReleasedRow library={library} /> : null}
         {canRematch(library.media_type) ? (
           <Row label="Match every title again" note={`Looks every title up on ${source} again, matched or not. Locked titles are left alone.`}>
             <button className="cv-btn cv-btn--small" onClick={onRematch} disabled={busy || dirty} title={saveFirst}>
@@ -166,6 +166,12 @@ function UploadsRow({ library }: { library: Library }) {
   );
 }
 
+/** The kinds of library with a "Recently released" row (release dates);
+ *  catalog.HasReleasedRow on the server. */
+export function hasReleasedRow(kind: string | undefined): boolean {
+  return ["movie", "tv", "musicvideo", "music", "audiobook", "book", "comic", "adult_movie"].includes(kind ?? "");
+}
+
 /** How far back Recommended's "Recently released" reaches (default 30
  *  days). Saved on its own. */
 function ReleasedRow({ library }: { library: Library }) {
@@ -188,10 +194,15 @@ function ReleasedRow({ library }: { library: Library }) {
       setNote((e as Error).message);
     }
   };
+  const tv = libraryKind(library) === "tv";
   return (
     <Row
-      label="Recently released means"
-      note="Recommended's Recently released row shows titles released this recently, newest first. The default is 30 days."
+      label={tv ? "Recently aired means" : "Recently released means"}
+      note={
+        tv
+          ? "Recommended's Recently aired row shows shows with an episode you have that aired this recently, newest first. The default is 30 days."
+          : "Recommended's Recently released row shows titles released this recently, newest first; only a full release date counts, not a year alone. The default is 30 days."
+      }
       problem={bad}
     >
       <div className="maps-setting">

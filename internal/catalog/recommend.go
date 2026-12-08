@@ -64,7 +64,7 @@ func RecRows(kind string) []RecRow {
 			r(RecUnwatched, "Top unwatched"), r(RecWatched, watched), r(RecBecause, "Because you watched…"),
 			r(RecStarring, "Starring…"), r(RecDirected, "Directed by…"), r(RecGenres, "Top in a genre (three rows)")}
 	case "tv":
-		return []RecRow{r(RecContinue, watch), r(RecRecent, "New episodes"), r(RecNewShows, "Recently added shows"),
+		return []RecRow{r(RecContinue, watch), r(RecReleased, "Recently aired"), r(RecRecent, "New episodes"), r(RecNewShows, "Recently added shows"),
 			r(RecUnwatched, "Top unwatched"), r(RecWatched, watched), r(RecBecause, "Because you watched…"),
 			r(RecGenres, "Top in a genre (three rows)")}
 	case "musicvideo":
@@ -72,14 +72,16 @@ func RecRows(kind string) []RecRow {
 			r(RecMost, "Most played"), r(RecArtists, "Artists you play"), r(RecWatched, watched),
 			r(RecUnwatched, "Not watched yet"), r(RecGenres, "Top in a genre (three rows)")}
 	case "music":
-		return []RecRow{r(RecRecent, "Recently added"), r(RecPlayed, "Recently played"), r(RecMost, "Most played"),
+		return []RecRow{r(RecRecent, "Recently added"), r(RecReleased, "Recently released"), r(RecPlayed, "Recently played"), r(RecMost, "Most played"),
 			r(RecArtists, "Artists you play"), r(RecPlaylists, "Playlists"), r(RecGenres, "Top in a genre (three rows)")}
 	case "audiobook", "book", "comic":
 		return []RecRow{r(RecContinue, watch), r(RecSeries, "Next in the series"), r(RecRecent, "Recently added"),
-			r(RecWatched, watched), r(RecGenres, "Top in a genre (three rows)")}
+			r(RecReleased, "Recently released"), r(RecWatched, watched), r(RecGenres, "Top in a genre (three rows)")}
 	case "picture":
 		return []RecRow{r(RecThisDay, "On this day"), r(RecRecent, "Recently added"), r(RecPlaces, "Places (three rows)")}
-	case KindPersonal, KindAdultClip, KindAdultMovie:
+	case KindAdultMovie:
+		return []RecRow{r(RecContinue, watch), r(RecReleased, "Recently released"), r(RecRecent, "Recently added"), r(RecWatched, watched), r(RecUnwatched, "Not watched yet")}
+	case KindPersonal, KindAdultClip:
 		return []RecRow{r(RecContinue, watch), r(RecRecent, "Recently added"), r(RecWatched, watched), r(RecUnwatched, "Not watched yet")}
 	}
 	return []RecRow{r(RecRecent, "Recently added")}
@@ -162,4 +164,15 @@ type RecArtist struct {
 	TitleID   int64  `json:"title_id"`
 	Plays     int    `json:"plays"`
 	PosterURL string `json:"poster_url,omitempty"`
+}
+
+// HasReleasedRow is whether a kind of library has "Recently released" (and
+// so the setting for how far back it reaches): those with release dates.
+func HasReleasedRow(kind string) bool {
+	for _, r := range RecRows(kind) {
+		if r.ID == RecReleased {
+			return true
+		}
+	}
+	return false
 }

@@ -43,7 +43,7 @@ func (d *DB) SaveLookup(ctx context.Context, titleID int64, f match.Found) error
 	_, err := d.Pool.Exec(ctx, sqlSaveLookup, titleID, f.MBReleaseGroupID, f.OLWorkID, f.ComicVineID,
 		f.Name, scan.SortName(f.Name), f.Artist, f.Year, f.Overview, f.Genres, f.CoverURL, f.Publisher,
 		f.GoogleBooksID, f.ASIN, f.Source, f.Series, f.SeriesIndex, f.Narrator, f.MinAge, f.MinAgeSource,
-		f.ReleaseType, f.ArtistMBID)
+		f.ReleaseType, f.ArtistMBID, f.ReleaseDate)
 	return err
 }
 
@@ -62,6 +62,7 @@ var sqlSaveLookup = automaticUpdate([]set{
 	{"sort_name", "name,sort_name", keepIfEmpty("$6", "sort_name")},
 	{"artist", "artist", keepIfEmpty("$7", "artist")},
 	{"year", "year", "COALESCE(NULLIF($8::integer, 0), t.year)"},
+	{"release_date", "release_date", "COALESCE(NULLIF($23::text, '')::date, t.release_date)"},
 	{"overview", "overview", keepIfEmpty("$9", "overview")},
 	{"genres", "genres", "CASE WHEN cardinality($10::text[]) > 0 THEN $10::text[] ELSE t.genres END"},
 	{"cover_url", "poster", keepIfEmpty("$11", "cover_url")},

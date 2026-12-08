@@ -186,7 +186,7 @@ func bookVolumeFound(v googlebooks.Volume) Found {
 	if len(authors) > 2 {
 		authors = authors[:2]
 	}
-	f := Found{GoogleBooksID: v.ID, Name: v.Title, Artist: strings.Join(authors, " & "), Year: v.Year(),
+	f := Found{GoogleBooksID: v.ID, Name: v.Title, Artist: strings.Join(authors, " & "), Year: v.Year(), ReleaseDate: FullDate(v.Published),
 		Overview: plainText(v.Description), Genres: googlebooks.Genres(v.Categories, 4), CoverURL: v.CoverURL, Publisher: v.Publisher}
 	if f.MinAge = v.MinAge(); f.MinAge != nil {
 		f.MinAgeSource = "googlebooks"
@@ -257,7 +257,7 @@ func productFound(p audible.Product) Found {
 	if len(narrators) > 3 {
 		narrators = narrators[:3]
 	}
-	f := Found{ASIN: p.ASIN, Name: p.Title, Artist: strings.Join(authors, " & "), Year: p.Year(), Overview: p.Summary,
+	f := Found{ASIN: p.ASIN, Name: p.Title, Artist: strings.Join(authors, " & "), Year: p.Year(), ReleaseDate: FullDate(p.Released), Overview: p.Summary,
 		Genres: p.Genres, CoverURL: p.CoverURL, Publisher: p.Publisher, Narrator: strings.Join(narrators, ", ")}
 	if len(f.Genres) > 4 {
 		f.Genres = f.Genres[:4]

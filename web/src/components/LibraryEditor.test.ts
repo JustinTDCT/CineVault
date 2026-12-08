@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisTask, Library } from "../api";
-import { libraryChanges } from "./LibraryEditor";
+import { hasReleasedRow, libraryChanges } from "./LibraryEditor";
 
 const lib: Library = {
   id: 1,
@@ -45,5 +45,12 @@ describe("library popup", () => {
 
   it("leaves tasks that aren't built alone", () => {
     expect(libraryChanges(lib, { ...same, analysis: { fingerprint: false, loudness: false } }, tasks)).toEqual({});
+  });
+});
+
+describe("Recently released setting", () => {
+  it("shows for libraries with release dates", () => {
+    for (const k of ["movie", "tv", "musicvideo", "music", "audiobook", "book", "comic", "adult_movie"]) expect(hasReleasedRow(k)).toBe(true);
+    for (const k of ["picture", "personal", "adult_clip", undefined]) expect(hasReleasedRow(k)).toBe(false);
   });
 });

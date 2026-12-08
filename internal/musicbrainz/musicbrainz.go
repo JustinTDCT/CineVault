@@ -404,6 +404,104 @@ func (c *Client) ReleaseGroupGenres(ctx context.Context, id string, max int) ([]
 	return genres, nil
 }
 
+// mbGenres are a MusicBrainz entity's voted genres.
+type mbGenres []struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+func (gs mbGenres) top(max int) []string {
+	sort.SliceStable(gs, func(i, j int) bool { return gs[i].Count > gs[j].Count })
+	var out []string
+	for _, g := range gs {
+		if len(out) == max {
+			break
+		}
+		out = append(out, titleCase(g.Name))
+	}
+	return out
+}
+
+// RecordingInfo is what a recording lookup gives for filling in a music
+// video: its own genres, its first credited artist, and the release group
+// of its earliest official album (else of its earliest release).
+type RecordingInfo struct {
+	Genres         []string
+	ArtistID       string
+	ReleaseGroupID string
+}
+
+// Recording looks a recording up for its genres, artist and album.
+func (c *Client) Recording(ctx context.Context, id string, max int) (RecordingInfo, error) {
+	var out struct {
+		Genres       mbGenres `json:"genres"`
+		ArtistCredit []struct {
+			Artist struct {
+				ID string `json:"id"`
+			} `json:"artist"`
+		} `json:"artist-credit"`
+		Releases []struct {
+			Status       string `json:"status"`
+			Date         string `json:"date"`
+			ReleaseGroup struct {
+				ID          string `json:"id"`
+				PrimaryType string `json:"primary-type"`
+			} `json:"release-group"`
+		} `json:"releases"`
+	}
+	if err := c.get(ctx, "/recording/"+url.PathEscape(id), url.Values{"inc": {"genres artists releases release-groups"}}, &out); err != nil {
+		return RecordingInfo{}, err
+	}
+	info := RecordingInfo{Genres: out.Genres.top(max)}
+	if len(out.ArtistCredit) > 0 {
+		info.ArtistID = out.ArtistCredit[0].Artist.ID
+	}
+	best, bestKey := "", ""
+	for _, r := range out.Releases {
+		if r.ReleaseGroup.ID == "" {
+			continue
+		}
+		// Official albums first, then the earliest date.
+		key := "1"
+		if r.Status == "Official" && r.ReleaseGroup.PrimaryType == "Album" {
+			key = "0"
+		}
+		d := r.Date
+		if d == "" {
+			d = "9999"
+		}
+		key += d
+		if best == "" || key < bestKey {
+			best, bestKey = r.ReleaseGroup.ID, key
+		}
+	}
+	info.ReleaseGroupID = best
+	return info, nil
+}
+
+// ArtistGenres returns an artist's genres, most votes first, at most max.
+func (c *Client) ArtistGenres(ctx context.Context, id string, max int) ([]string, error) {
+	var out struct {
+		Genres mbGenres `json:"genres"`
+	}
+	if err := c.get(ctx, "/artist/"+url.PathEscape(id), url.Values{"inc": {"genres"}}, &out); err != nil {
+		return nil, err
+	}
+	return out.Genres.top(max), nil
+}
+
+// ReleaseGroupDate returns an album's first release date as MusicBrainz has
+// it ("1997-05-21", "1997-05" or "1997"; "" when unknown).
+func (c *Client) ReleaseGroupDate(ctx context.Context, id string) (string, error) {
+	var out struct {
+		FirstReleaseDate string `json:"first-release-date"`
+	}
+	if err := c.get(ctx, "/release-group/"+url.PathEscape(id), url.Values{}, &out); err != nil {
+		return "", err
+	}
+	return out.FirstReleaseDate, nil
+}
+
 // CoverImage is one image the Cover Art Archive has for an album: the full
 // image, a smaller one for lists, and whether it's the front cover.
 type CoverImage struct {

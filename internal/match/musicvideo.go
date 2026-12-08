@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/musicbrainz"
 	"github.com/JustinTDCT/CineVault/internal/progress"
@@ -180,6 +181,18 @@ func PickRecording(v MusicVideo, recs []musicbrainz.Recording) (musicbrainz.Reco
 		return a.rec.Score > b.rec.Score
 	})
 	return cs[0].rec, true
+}
+
+// FullDate is date as "2006-01-02" when it names a day ("1997-05-21",
+// "1997-05-21T00:00:00Z"), else "" (a year or a month alone).
+func FullDate(date string) string {
+	date = strings.TrimSpace(date)
+	if len(date) >= 10 {
+		if t, err := time.Parse("2006-01-02", date[:10]); err == nil {
+			return t.Format("2006-01-02")
+		}
+	}
+	return ""
 }
 
 func yearOf(date string) int {

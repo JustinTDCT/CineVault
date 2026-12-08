@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/JustinTDCT/CineVault/internal/catalog"
+	"github.com/JustinTDCT/CineVault/internal/match"
 )
 
 // A movie library's Recommended rows, for one person (no accounts: the
@@ -83,13 +84,13 @@ func TestIntegrationRecommended(t *testing.T) {
 		WHERE library_id = $1`, lib.ID); err != nil {
 		t.Fatal(err)
 	}
-	if ts, err := d.RecReleased(ctx, lib.ID, 30, 10, f); err != nil || len(names(ts)) != 2 || ts[0].Name != "Comedy Four" || ts[1].Name != "Comedy Three" {
+	if ts, err := d.RecReleased(ctx, lib.ID, "movie", 30, 10, f); err != nil || len(names(ts)) != 2 || ts[0].Name != "Comedy Four" || ts[1].Name != "Comedy Three" {
 		t.Errorf("released 30 days %v %v", names(ts), err)
 	}
-	if ts, err := d.RecReleased(ctx, lib.ID, 14, 10, f); err != nil || len(ts) != 1 || ts[0].Name != "Comedy Four" {
+	if ts, err := d.RecReleased(ctx, lib.ID, "movie", 14, 10, f); err != nil || len(ts) != 1 || ts[0].Name != "Comedy Four" {
 		t.Errorf("released 14 days %v %v", names(ts), err)
 	}
-	if ts, err := d.RecReleased(ctx, lib.ID, 60, 10, f); err != nil || len(ts) != 3 {
+	if ts, err := d.RecReleased(ctx, lib.ID, "movie", 60, 10, f); err != nil || len(ts) != 3 {
 		t.Errorf("released 60 days %v %v", names(ts), err)
 	}
 	// Watch Fellowship: it leaves Top unwatched, shows in Recently watched,
@@ -164,5 +165,103 @@ func TestIntegrationRecommended(t *testing.T) {
 	}
 	if l, _ := d.RecLayout(ctx, lib.ID, nil); l == nil {
 		t.Error("default went with the person's")
+	}
+}
+
+// TV's Recently aired goes by episodes you have; the fill pass's queries.
+func TestIntegrationRecentlyAiredAndFill(t *testing.T) {
+	d := testDatabase(t)
+	ctx := context.Background()
+	if _, err := d.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var et string
+	if err := d.Pool.QueryRow(ctx, `SELECT id FROM edition_types ORDER BY id LIMIT 1`).Scan(&et); err != nil {
+		t.Fatal(err)
+	}
+	tv, err := d.CreateLibrary(ctx, catalog.Library{Name: "TV", MediaType: "tv", Paths: []string{t.TempDir()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	show := func(name string, airedDaysAgo int, owned bool) int64 {
+		var id, eid, ep int64
+		if err := d.Pool.QueryRow(ctx, `INSERT INTO titles (library_id, media_type, name, sort_name, file_title) VALUES ($1, 'tv', $2, $2, $2) RETURNING id`, tv.ID, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Pool.QueryRow(ctx, `INSERT INTO editions (title_id, edition_type_id) VALUES ($1, $2) RETURNING id`, id, et).Scan(&eid); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Pool.QueryRow(ctx, `INSERT INTO episodes (title_id, season_number, episode_number, name, air_date) VALUES ($1, 1, 1, 'Pilot', current_date - $2::int) RETURNING id`, id, airedDaysAgo).Scan(&ep); err != nil {
+			t.Fatal(err)
+		}
+		var epID any
+		if owned {
+			epID = ep
+		}
+		if _, err := d.Pool.Exec(ctx, `INSERT INTO versions (edition_id, path, size_bytes, episode_id) VALUES ($1, $2, 1, $3)`, eid, "/tv/"+name+".mkv", epID); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	show("Old Show", 400, true)
+	show("New Show", 3, true)
+	show("Newer Show", 1, false) // aired, but the episode isn't here
+	show("Week Show", 10, true)
+	ts, err := d.RecReleased(ctx, tv.ID, "tv", 30, 10, catalog.TitleFilter{})
+	if err != nil || len(ts) != 2 || ts[0].Name != "New Show" || ts[1].Name != "Week Show" {
+		var names []string
+		for _, x := range ts {
+			names = append(names, x.Name)
+		}
+		t.Errorf("aired %v %v", names, err)
+	}
+
+	// Fill: a matched music video without genres, an album without a date.
+	mv, _ := d.CreateLibrary(ctx, catalog.Library{Name: "MV", MediaType: "musicvideo", Paths: []string{t.TempDir()}})
+	mu, _ := d.CreateLibrary(ctx, catalog.Library{Name: "Music", MediaType: "music", Paths: []string{t.TempDir()}})
+	var vid, aid int64
+	d.Pool.QueryRow(ctx, `INSERT INTO titles (library_id, media_type, name, sort_name, file_title, mb_recording_id) VALUES ($1, 'musicvideo', 'Angel', 'Angel', 'Angel', 'rec-1') RETURNING id`, mv.ID).Scan(&vid)
+	d.Pool.QueryRow(ctx, `INSERT INTO titles (library_id, media_type, name, sort_name, file_title, mb_release_group_id) VALUES ($1, 'music', 'Surfacing', 'Surfacing', 'Surfacing', 'rg-1') RETURNING id`, mu.ID).Scan(&aid)
+	if items, err := d.MusicVideosToFill(ctx, 10); err != nil || len(items) != 1 || items[0].MBID != "rec-1" {
+		t.Fatalf("videos to fill %+v %v", items, err)
+	}
+	if err := d.SaveFilledGenres(ctx, vid, []string{"Pop", "Folk"}); err != nil {
+		t.Fatal(err)
+	}
+	if items, _ := d.MusicVideosToFill(ctx, 10); len(items) != 0 {
+		t.Errorf("filled video still waiting %+v", items)
+	}
+	var genres []string
+	d.Pool.QueryRow(ctx, `SELECT genres FROM titles WHERE id = $1`, vid).Scan(&genres)
+	if len(genres) != 2 || genres[0] != "Pop" {
+		t.Errorf("genres %v", genres)
+	}
+	// A new recording is filled in again.
+	if err := d.SaveMusicVideoMatch(ctx, vid, match.MusicVideoMatch{RecordingID: "rec-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if items, _ := d.MusicVideosToFill(ctx, 10); len(items) != 1 || items[0].MBID != "rec-2" {
+		t.Errorf("new recording not waiting %+v", items)
+	}
+	if items, err := d.AlbumDatesToFill(ctx, 10); err != nil || len(items) != 1 || items[0].MBID != "rg-1" {
+		t.Fatalf("albums to fill %+v %v", items, err)
+	}
+	if err := d.SaveFilledDate(ctx, aid, "1997-07-15"); err != nil {
+		t.Fatal(err)
+	}
+	var released time.Time
+	d.Pool.QueryRow(ctx, `SELECT release_date FROM titles WHERE id = $1`, aid).Scan(&released)
+	if released.Format("2006-01-02") != "1997-07-15" {
+		t.Errorf("release date %v", released)
+	}
+	if items, _ := d.AlbumDatesToFill(ctx, 10); len(items) != 0 {
+		t.Errorf("filled album still waiting %+v", items)
+	}
+	// An album whose date isn't known (only a year) is marked and not asked again.
+	var bid int64
+	d.Pool.QueryRow(ctx, `INSERT INTO titles (library_id, media_type, name, sort_name, file_title, mb_release_group_id) VALUES ($1, 'music', 'Blue', 'Blue', 'Blue', 'rg-2') RETURNING id`, mu.ID).Scan(&bid)
+	d.SaveFilledDate(ctx, bid, "")
+	if items, _ := d.AlbumDatesToFill(ctx, 10); len(items) != 0 {
+		t.Errorf("year-only album asked again %+v", items)
 	}
 }

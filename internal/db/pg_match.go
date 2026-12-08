@@ -276,6 +276,8 @@ var sqlSaveMusicVideoMatch = automaticUpdate([]set{
 	"mb_recording_id = $2",
 	"match_status = 'matched'", "match_error = NULL", "matched_at = now()",
 	"cache_state = CASE WHEN "+sqlNewRecording+" THEN 'none' ELSE cache_state END",
+	// A new recording's genres are filled in again (match.Filler).
+	"filled_at = CASE WHEN "+sqlNewRecording+" THEN NULL ELSE filled_at END",
 	"cache_version = CASE WHEN "+sqlNewRecording+" THEN 0 ELSE cache_version END",
 	"cache_checked_at = CASE WHEN "+sqlNewRecording+" THEN NULL ELSE cache_checked_at END",
 	"cache_retry_at = CASE WHEN "+sqlNewRecording+" THEN NULL ELSE cache_retry_at END",
