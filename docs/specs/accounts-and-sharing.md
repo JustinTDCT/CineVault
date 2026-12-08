@@ -75,7 +75,7 @@ Every account has a name, an email and password (USR-12 rules; not a child, who 
 
 **No re-sharing.** Content from a link is only offered to Bob's household members: never to Bob's guests or Bob's own links. My stream limit for the link is the backstop.
 
-**Streaming.** My server gives Bob's app a short-lived playback ticket, and the app streams straight from my server: direct play or my conversion, within the link's quality and stream limits. This needs my server reachable from outside: HTTPS (ADM-15) and remote access (REM-01), phase 1 built 6 Dec ([remote-access.md](remote-access.md)).
+**Streaming.** My server gives Bob's app a short-lived playback ticket, and the app streams straight from my server: direct play or my conversion, within the link's quality and stream limits. This needs my server reachable from outside: HTTPS (ADM-15) and remote access (REM-01), phases 1–2 built 6–7 Dec ([remote-access.md](remote-access.md)).
 
 ## 6. Privacy
 
@@ -103,7 +103,7 @@ Every play is recorded: title, version, when, how long, and its **source**: a ho
 
 1. **Accounts:** owner (from first-run setup), household members and children, sign-in, PINs and switching, password rules, permissions and age limits. Existing installs: the first sign-in creates the owner, who keeps all current settings and progress.
 2. **Guests**, hidden from the household (§3).
-3. **HTTPS and remote access** (ADM-15, REM-01): phase 1 built 6 Dec, see [remote-access.md](remote-access.md).
+3. **HTTPS and remote access** (ADM-15, REM-01): phases 1–2 built 6–7 Dec (phase 2: "Set it up for me", Let's Encrypt by DNS, dynamic DNS, router ports by UPnP/NAT-PMP), see [remote-access.md](remote-access.md).
 4. **Linked servers:** invitations, browsing, search, streaming, enforcement (§5).
 5. **Plays and reports** (§7). Recording starts with step 1, so there's history by the time reports are built.
 
