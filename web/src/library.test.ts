@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LETTERS, letterFromSearch } from "./pages/LibraryPage";
+import { LETTERS, letterFromSearch, libraryTabs, startTab } from "./pages/LibraryPage";
 import { parseRoute } from "./router";
 
 describe("library browsing", () => {
@@ -56,5 +56,21 @@ describe("art and names for clips", () => {
     expect(itemNoun("adult_clip", 2)).toBe("clips");
     expect(itemNoun("personal", 1)).toBe("video");
     expect(itemNoun("adult_movie", 2)).toBe("movies");
+  });
+});
+
+describe("library tabs", () => {
+  it("lists Recommended first, Albums/Songs/Playlists for music", () => {
+    expect(libraryTabs("movie").map((t) => t.label)).toEqual(["Recommended", "Library", "Collections", "Genres"]);
+    expect(libraryTabs("music").map((t) => t.label)).toEqual(["Recommended", "Albums", "Songs", "Playlists", "Collections", "Genres"]);
+  });
+  it("opens on the address's tab, a browse address, the last tab, else Recommended", () => {
+    expect(startTab("", "movie", null)).toBe("recommended");
+    expect(startTab("", "movie", "genres")).toBe("genres");
+    expect(startTab("?tab=collections", "movie", "genres")).toBe("collections");
+    expect(startTab("?genre=Comedy", "movie", "recommended")).toBe("library");
+    expect(startTab("?tab=albums", "music", null)).toBe("library");
+    expect(startTab("?tab=songs", "movie", null)).toBe("recommended");
+    expect(startTab("", "movie", "songs")).toBe("recommended");
   });
 });

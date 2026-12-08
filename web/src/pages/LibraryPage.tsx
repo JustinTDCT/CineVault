@@ -11,6 +11,10 @@ import { isActive, jobFor } from "../jobs";
 import { PosterCard } from "../components/PosterCard";
 import { OverlayDesigner } from "../components/OverlayDesigner";
 import { groupByArtist, itemNoun, libraryKind, matchSource } from "../format";
+import { RecommendedView } from "../components/RecommendedView";
+import { CollectionTile } from "./CollectionsPage";
+import { PlaylistCard } from "./PlaylistsPage";
+import type { CollectionCard, Playlist } from "../api";
 
 /** The files each kind of library is read from, for a scan that found none. */
 export const FILE_TYPES: Record<string, string> = {
@@ -62,6 +66,45 @@ export function letterFromSearch(search: string): string {
   return viewFromSearch(search).from;
 }
 
+/** A library page's tabs (Library recommendations spec): Recommended first,
+ *  then the browse view (Albums for music), music's Songs and Playlists,
+ *  Collections and Genres. */
+export type LibraryTab = "recommended" | "library" | "songs" | "playlists" | "collections" | "genres";
+
+export function libraryTabs(mediaType: string | undefined): { id: LibraryTab; label: string }[] {
+  const music = mediaType === "music";
+  return [
+    { id: "recommended", label: "Recommended" },
+    { id: "library", label: music ? "Albums" : "Library" },
+    ...(music ? ([{ id: "songs", label: "Songs" }, { id: "playlists", label: "Playlists" }] as const) : []),
+    { id: "collections", label: "Collections" },
+    { id: "genres", label: "Genres" },
+  ];
+}
+
+/** The tab a library opens on: the address's, else the last one used
+ *  there, else Recommended. Old addresses with ?tab=albums mean Library. */
+export function startTab(search: string, mediaType: string | undefined, stored: string | null): LibraryTab {
+  const ok = new Set(libraryTabs(mediaType).map((t) => t.id));
+  let t = new URLSearchParams(search).get("tab") ?? "";
+  if (t === "albums") t = "library";
+  if (ok.has(t as LibraryTab)) return t as LibraryTab;
+  // A browse address (filters, a letter) is the library itself.
+  const q = new URLSearchParams(search);
+  q.delete("tab");
+  if (q.toString()) return "library";
+  if (stored && ok.has(stored as LibraryTab)) return stored as LibraryTab;
+  return "recommended";
+}
+
+function storedTab(libraryId: number): string | null {
+  try {
+    return localStorage.getItem(`cv.libtab.${libraryId}`);
+  } catch {
+    return null;
+  }
+}
+
 export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?: Library; libraryId: number; onLibraryChanged?: () => void }) {
   const [designing, setDesigning] = useState(false);
   const [rating, setRating] = useState(false);
@@ -72,13 +115,18 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   // fetches the next batch when the end comes into view (as Jellyfin does),
   // so a library of thousands never loads at once.
   const [view, setView] = useState<BrowseView>(() => viewFromSearch(location.search));
-  // A music library shows its albums or every song (Music spec, decision 7).
-  const [tab, setTab] = useState<"albums" | "songs">(() => (new URLSearchParams(location.search).get("tab") === "songs" ? "songs" : "albums"));
-  const switchTab = (t: "albums" | "songs") => {
+  // Which tab (Recommended, Library, …); music's Albums is Library.
+  const [tab, setTab] = useState<LibraryTab>(() => startTab(location.search, library?.media_type, storedTab(libraryId)));
+  const switchTab = (t: LibraryTab) => {
     setTab(t);
+    try {
+      localStorage.setItem(`cv.libtab.${libraryId}`, t);
+    } catch {
+      // Private windows: the tab just isn't remembered.
+    }
     const q = new URLSearchParams(location.search);
-    if (t === "songs") q.set("tab", "songs");
-    else q.delete("tab");
+    if (t === "library") q.delete("tab");
+    else q.set("tab", t);
     history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
   };
   const music = library?.media_type === "music";
@@ -202,6 +250,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
 
   // The view lives in the address, so a reload or a shared link keeps it.
   const show = (next: BrowseView) => {
+    if (tab !== "library") switchTab("library");
     const q = viewParams(next).toString();
     history.replaceState(null, "", q ? `${location.pathname}?${q}` : location.pathname);
     setView(next);
@@ -283,19 +332,24 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         </div>
       ) : null}
 
-      {music ? (
-        <div className="library-tabs" role="tablist" aria-label="Show">
-          <button type="button" role="tab" aria-selected={tab === "albums"} className={`library-tab${tab === "albums" ? " is-on" : ""}`} onClick={() => switchTab("albums")}>
-            Albums
+      <div className="library-tabs library-tabs--page" role="tablist" aria-label="Show">
+        {libraryTabs(library?.media_type).map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`library-tab${tab === t.id ? " is-on" : ""}`} onClick={() => switchTab(t.id)}>
+            {t.label}
           </button>
-          <button type="button" role="tab" aria-selected={tab === "songs"} className={`library-tab${tab === "songs" ? " is-on" : ""}`} onClick={() => switchTab("songs")}>
-            Songs
-          </button>
-        </div>
+        ))}
+      </div>
+      {tab === "recommended" && library ? (
+        <RecommendedView library={library} admin={admin} accounts={!!who} onGenre={(g) => show({ ...view, genres: [g], from: "", sort: "rating", desc: true })} />
       ) : null}
       {music && tab === "songs" ? <SongsView libraryId={libraryId} /> : null}
+      {tab === "playlists" ? <PlaylistsTab /> : null}
+      {tab === "collections" ? <CollectionsTab libraryId={libraryId} /> : null}
+      {tab === "genres" ? (
+        <GenresTab genres={facets?.genres ?? []} onPick={(g) => show({ ...view, genres: [g], from: "" })} />
+      ) : null}
 
-      {(total !== null || facets) && !(music && tab === "songs") ? (
+      {(total !== null || facets) && tab === "library" ? (
         <LibraryToolbar view={view} facets={facets} onChange={show} onRate={admin && library ? () => setRating(true) : undefined} />
       ) : null}
       {rating && library ? (
@@ -311,7 +365,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         />
       ) : null}
 
-      <div className="library__body" hidden={music && tab === "songs"}>
+      <div className="library__body" hidden={tab !== "library"}>
         <div className="library__list">
           {error && titles === null ? (
             <div className="cv-notice cv-notice--error" role="alert">
@@ -399,5 +453,70 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** Music's Playlists tab: the person's playlists. */
+function PlaylistsTab() {
+  const [list, setList] = useState<Playlist[] | null>(null);
+  useEffect(() => {
+    api.playlists().then(
+      (p) => setList(p.playlists),
+      () => setList([]),
+    );
+  }, []);
+  if (list === null) return <p className="cv-sub">Loading…</p>;
+  if (!list.length)
+    return (
+      <p className="cv-caption">
+        No playlists yet. Make one from a song's ⋯ menu or on the <a {...linkTo("/playlists")}>Playlists</a> page.
+      </p>
+    );
+  return (
+    <div className="playlist-grid">
+      {list.map((p) => (
+        <PlaylistCard key={p.id} p={p} />
+      ))}
+    </div>
+  );
+}
+
+/** Collections with something from this library. */
+function CollectionsTab({ libraryId }: { libraryId: number }) {
+  const [list, setList] = useState<CollectionCard[] | null>(null);
+  useEffect(() => {
+    api.libraryCollections(libraryId).then(setList, () => setList([]));
+  }, [libraryId]);
+  if (list === null) return <p className="cv-sub">Loading…</p>;
+  if (!list.length)
+    return (
+      <p className="cv-caption">
+        No collections with anything from this library yet. Add titles to one from their menu (Add to collection…), or see all on the{" "}
+        <a {...linkTo("/collections")}>Collections</a> page.
+      </p>
+    );
+  return (
+    <div className="cv-grid">
+      {list.map((c) => (
+        <CollectionTile key={c.id} c={c} />
+      ))}
+    </div>
+  );
+}
+
+/** The library's genres, most titles first; one opens the library
+ *  filtered by it. */
+function GenresTab({ genres, onPick }: { genres: { value: string; count: number }[]; onPick: (g: string) => void }) {
+  if (!genres.length) return <p className="cv-caption">No genres here yet: they come with the titles' details.</p>;
+  const sorted = [...genres].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  return (
+    <div className="genre-grid">
+      {sorted.map((g) => (
+        <button key={g.value} type="button" className="genre-tile" onClick={() => onPick(g.value)}>
+          <span className="genre-tile__name">{g.value}</span>
+          <span className="cv-caption">{g.count}</span>
+        </button>
+      ))}
+    </div>
   );
 }

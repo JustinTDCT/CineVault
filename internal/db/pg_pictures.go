@@ -106,17 +106,25 @@ func (d *DB) Pictures(ctx context.Context, libraryID int64, sort string, asc boo
 	if err := d.Pool.QueryRow(ctx, cte+` SELECT count(*) FROM pics`, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
+	out, err := d.queryPictures(ctx, cte, args, "true", fmt.Sprintf(order, dateDir, textDir), offset, limit, sort)
+	return out, total, err
+}
+
+// queryPictures reads pictures from a picturesCTE (cte, with its args),
+// those matching where (over pics), in order, a page at a time; sort names
+// the grouping.
+func (d *DB) queryPictures(ctx context.Context, cte string, args []any, where, order string, offset, limit int, sort string) ([]catalog.Picture, error) {
 	args = append(args, offset, limit)
 	rows, err := d.Pool.Query(ctx, cte+`
 		SELECT title_id, vid, name, rel, format, width, height, size_bytes, taken, from_file, camera, orientation, lat, lon,
 		       COALESCE(place, ''), COALESCE(region, ''), COALESCE(country, ''), video, seconds, rotate, edited, precision, files
-		FROM pics
-		ORDER BY `+fmt.Sprintf(order, dateDir, textDir)+`
+		FROM pics WHERE `+where+`
+		ORDER BY `+order+`
 		OFFSET $`+itoa(len(args)-1)+` LIMIT $`+itoa(len(args)), args...)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (catalog.Picture, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (catalog.Picture, error) {
 		var p catalog.Picture
 		var rel, place, region, country string
 		var files []byte
@@ -138,7 +146,6 @@ func (d *DB) Pictures(ctx context.Context, libraryID int64, sort string, asc boo
 		p.Group = pictureGroup(sort, p)
 		return p, nil
 	})
-	return out, total, err
 }
 
 // PicturePoints are the library's geotagged pictures the person may see,

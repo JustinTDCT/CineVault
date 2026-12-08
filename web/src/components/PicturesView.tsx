@@ -8,6 +8,7 @@ import { PictureEditDialog } from "./PictureEditDialog";
 import { SlideshowLauncher } from "./Slideshow";
 import { Player } from "./Player";
 import { toast } from "./Toast";
+import { RecommendedView } from "./RecommendedView";
 
 // The map (Leaflet) loads only when it's opened.
 const PictureMap = lazy(() => import("./PictureMap").then((m) => ({ default: m.PictureMap })));
@@ -35,8 +36,32 @@ export function PicturesView({ library }: { library: Library }) {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [editing, setEditing] = useState<Picture[] | null>(null);
-  const [show, setShow] = useState<{ what: string; load: () => Promise<Picture[]> } | null>(null);
-  const [view, setView] = useState<"grid" | "map">("grid");
+  const [show, setShow] = useState<{
+    what: string;
+    load: () => Promise<Picture[]>;
+  } | null>(null);
+  // Recommended | Pictures | Map, remembered per library like other libraries' tabs.
+  const [view, setViewState] = useState<"recommended" | "grid" | "map">(() => {
+    try {
+      const t = localStorage.getItem(`cv.libtab.${library.id}`);
+      return t === "grid" || t === "map" ? t : t === "library" ? "grid" : "recommended";
+    } catch {
+      return "recommended";
+    }
+  });
+  const setView = (v: "recommended" | "grid" | "map") => {
+    setViewState(v);
+    try {
+      localStorage.setItem(`cv.libtab.${library.id}`, v);
+    } catch {
+      // not remembered
+    }
+  };
+  // A picture opened from a Recommended row, with its row as the list.
+  const [fromRow, setFromRow] = useState<{
+    items: Picture[];
+    index: number;
+  } | null>(null);
   const [maps, setMaps] = useState<MapSettings>({ tiles: "off" });
   const [single, setSingle] = useState<Picture | null>(null);
   useEffect(() => {
@@ -192,16 +217,19 @@ export function PicturesView({ library }: { library: Library }) {
               {asc ? "Oldest first" : "Newest first"}
             </button>
           ) : null}
-          {maps.tiles !== "off" || admin ? (
-            <div className="library-tabs pictures__views" role="tablist" aria-label="Show">
-              <button type="button" role="tab" aria-selected={view === "grid"} className={`library-tab${view === "grid" ? " is-on" : ""}`} onClick={() => setView("grid")}>
-                Pictures
-              </button>
+          <div className="library-tabs pictures__views" role="tablist" aria-label="Show">
+            <button type="button" role="tab" aria-selected={view === "recommended"} className={`library-tab${view === "recommended" ? " is-on" : ""}`} onClick={() => setView("recommended")}>
+              Recommended
+            </button>
+            <button type="button" role="tab" aria-selected={view === "grid"} className={`library-tab${view === "grid" ? " is-on" : ""}`} onClick={() => setView("grid")}>
+              Pictures
+            </button>
+            {maps.tiles !== "off" || admin ? (
               <button type="button" role="tab" aria-selected={view === "map"} className={`library-tab${view === "map" ? " is-on" : ""}`} onClick={() => setView("map")}>
                 Map
               </button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
           <button type="button" className="cv-btn cv-btn--small" disabled={!total} onClick={() => setShow({ what: `All of ${library.name}`, load: everything })}>
             Slideshow
           </button>
@@ -226,9 +254,7 @@ export function PicturesView({ library }: { library: Library }) {
       {job && busy ? <JobProgress job={job} /> : null}
       {selecting ? (
         <div className="pictures__selection" role="region" aria-label="Selected pictures">
-          <span>
-            {picked.size} selected
-          </span>
+          <span>{picked.size} selected</span>
           <button type="button" className="cv-btn cv-btn--small" onClick={() => setPicked(new Set(items.map((p) => p.title_id)))}>
             Select all shown
           </button>
@@ -247,7 +273,10 @@ export function PicturesView({ library }: { library: Library }) {
               disabled={!picked.size}
               onClick={async () => {
                 try {
-                  await api.editPictures({ title_ids: [...picked], rotate: 90 });
+                  await api.editPictures({
+                    title_ids: [...picked],
+                    rotate: 90,
+                  });
                   reload();
                 } catch (e) {
                   toast((e as Error).message, true);
@@ -257,7 +286,17 @@ export function PicturesView({ library }: { library: Library }) {
               Rotate ↻
             </button>
           ) : null}
-          <button type="button" className="cv-btn cv-btn--small" disabled={!picked.size} onClick={() => setShow({ what: `${picked.size} selected`, load: async () => pickedPictures })}>
+          <button
+            type="button"
+            className="cv-btn cv-btn--small"
+            disabled={!picked.size}
+            onClick={() =>
+              setShow({
+                what: `${picked.size} selected`,
+                load: async () => pickedPictures,
+              })
+            }
+          >
             Slideshow
           </button>
         </div>
@@ -274,51 +313,57 @@ export function PicturesView({ library }: { library: Library }) {
         )
       ) : null}
       {problem ? <p className="settings-notice">{problem}</p> : null}
-      {total === 0 ? <p className="cv-caption">No pictures yet. Scan the library to read its folders.</p> : null}
-      {view === "grid" && groupPictures(items).map((g, gi) => (
-        <section key={`${g.group}-${gi}`} className="pictures__group">
-          <h2 className="pictures__heading">
-            {g.group}
-            <button type="button" className="pictures__group-show" onClick={() => setShow({ what: g.group, load: async () => g.items })} aria-label={`Slideshow of ${g.group}`}>
-              ▷ Slideshow
-            </button>
-          </h2>
-          <div className="pictures__grid">
-            {g.items.map((p) => (
-              <button
-                key={p.version_id}
-                type="button"
-                className={`pictures__tile${selecting && picked.has(p.title_id) ? " is-picked" : ""}`}
-                title={`${p.name} · ${takenLabel(p)}`}
-                aria-pressed={selecting ? picked.has(p.title_id) : undefined}
-                onClick={() => (selecting ? toggle(p) : setOpen(p.title_id))}
-              >
-                <img src={pictureURL(p, 400)} alt={p.name} loading="lazy" decoding="async" />
-                {selecting ? <span className="pictures__check" aria-hidden="true">{picked.has(p.title_id) ? "✓" : ""}</span> : null}
-                {p.video ? <span className="pictures__clip">▶ {clipLength(p.duration_seconds)}</span> : null}
-                {p.files?.length && !p.video ? <span className="pictures__pair" title={alsoLabel(p)}>+{p.files[0].video ? "LIVE" : "RAW"}</span> : null}
-                {p.taken_from_file ? (
-                  <span className="pictures__flag" title={takenNote(p)}>
-                    No date
-                  </span>
-                ) : null}
+      {view === "recommended" ? <RecommendedView library={library} admin={admin} accounts={!!who} onPicture={(items, index) => setFromRow({ items, index })} /> : null}
+      {fromRow ? (
+        <PictureViewer items={fromRow.items} index={fromRow.index} onIndex={(i) => setFromRow({ ...fromRow, index: i })} onClose={() => setFromRow(null)} canEdit={canEdit} onChanged={reload} />
+      ) : null}
+      {total === 0 && view === "grid" ? <p className="cv-caption">No pictures yet. Scan the library to read its folders.</p> : null}
+      {view === "grid" &&
+        groupPictures(items).map((g, gi) => (
+          <section key={`${g.group}-${gi}`} className="pictures__group">
+            <h2 className="pictures__heading">
+              {g.group}
+              <button type="button" className="pictures__group-show" onClick={() => setShow({ what: g.group, load: async () => g.items })} aria-label={`Slideshow of ${g.group}`}>
+                ▷ Slideshow
               </button>
-            ))}
-          </div>
-        </section>
-      ))}
+            </h2>
+            <div className="pictures__grid">
+              {g.items.map((p) => (
+                <button
+                  key={p.version_id}
+                  type="button"
+                  className={`pictures__tile${selecting && picked.has(p.title_id) ? " is-picked" : ""}`}
+                  title={`${p.name} · ${takenLabel(p)}`}
+                  aria-pressed={selecting ? picked.has(p.title_id) : undefined}
+                  onClick={() => (selecting ? toggle(p) : setOpen(p.title_id))}
+                >
+                  <img src={pictureURL(p, 400)} alt={p.name} loading="lazy" decoding="async" />
+                  {selecting ? (
+                    <span className="pictures__check" aria-hidden="true">
+                      {picked.has(p.title_id) ? "✓" : ""}
+                    </span>
+                  ) : null}
+                  {p.video ? <span className="pictures__clip">▶ {clipLength(p.duration_seconds)}</span> : null}
+                  {p.files?.length && !p.video ? (
+                    <span className="pictures__pair" title={alsoLabel(p)}>
+                      +{p.files[0].video ? "LIVE" : "RAW"}
+                    </span>
+                  ) : null}
+                  {p.taken_from_file ? (
+                    <span className="pictures__flag" title={takenNote(p)}>
+                      No date
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
       <div ref={end} />
       {editing ? <PictureEditDialog pictures={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
       {show ? <SlideshowLauncher what={show.what} load={show.load} onClose={() => setShow(null)} /> : null}
       {single ? (
-        <PictureViewer
-          items={[items.find((x) => x.title_id === single.title_id) ?? single]}
-          index={0}
-          onIndex={() => {}}
-          onClose={() => setSingle(null)}
-          canEdit={canEdit}
-          onChanged={reload}
-        />
+        <PictureViewer items={[items.find((x) => x.title_id === single.title_id) ?? single]} index={0} onIndex={() => {}} onClose={() => setSingle(null)} canEdit={canEdit} onChanged={reload} />
       ) : null}
       {open !== null
         ? (() => {
@@ -371,7 +416,10 @@ function PictureViewer({
     setPlaying(false);
     setTurn(0);
   }, [p.version_id]);
-  const shown = { ...p, rotate: (((p.rotate ?? 0) + turn) % 360 + 360) % 360 };
+  const shown = {
+    ...p,
+    rotate: ((((p.rotate ?? 0) + turn) % 360) + 360) % 360,
+  };
   const rotate = async (deg: number) => {
     try {
       await api.editPictures({ title_ids: [p.title_id], rotate: deg });
@@ -405,9 +453,7 @@ function PictureViewer({
     <div className="picture-viewer" role="dialog" aria-modal="true" aria-label={p.name}>
       <div className="picture-viewer__stage" onClick={onClose}>
         {broken ? (
-          <p className="picture-viewer__broken">
-            This picture can't be shown here: this server's ffmpeg can't read {p.format} files. The file itself is untouched.
-          </p>
+          <p className="picture-viewer__broken">This picture can't be shown here: this server's ffmpeg can't read {p.format} files. The file itself is untouched.</p>
         ) : (
           <>
             <img key={`${p.version_id}-${shown.rotate}`} src={pictureURL(shown, 2048)} alt={p.name} onClick={(e) => e.stopPropagation()} onError={() => setBroken(true)} />

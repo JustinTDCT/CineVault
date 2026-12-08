@@ -6,9 +6,9 @@ Every feature found in Plex, Emby and Jellyfin (docs, pricing pages, source code
 - **Spreadsheet version:** [`feature-master-list.csv`](feature-master-list.csv).
 - **Earlier version notes:** [`earlier-version-notes.md`](earlier-version-notes.md), the source of the rows marked "Added 29 Nov 2026" and of the "Earlier notes" lines.
 
-**Totals:** 164 features + 20 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
+**Totals:** 164 features + 22 added · 40 offered by all three · 50 gaps (none of the three fully offers them, marked **Gap**).
 
-**CineVault (8 Dec 2026):** 34 done · 5 built, not yet tested on the server · 36 partial · 101 not started · 8 not planned. The 18 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
+**CineVault (8 Dec 2026):** 34 done · 7 built, not yet tested on the server · 36 partial · 101 not started · 8 not planned. The 18 done with nothing left to finish are in **Completed** at the bottom. The last three columns track CineVault: what it has and what's left. "Earlier notes" in To finish is what the previous version's notes asked for; "asked for less" means CineVault already goes further. To change any of it, edit `cinevault_status.py` and run `python3 docs/research/cinevault_status.py`, which updates this file, the CSV and the HTML.
 
 **CineVault status key:** Done · Untested (built, not yet tried on the server) · Partial · Not started · Not planned.
 
@@ -151,6 +151,7 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | HOM-10 | Hide a title from your own view **Gap** | — | — | Requested | — | Open request on Jellyfin's board. | **Not started** | — | Hide a title just for you. |
 | HOM-11 | Favorites and played/unplayed marks | Yes | Yes | Yes | — |  | **Partial** | Mark as watched or unwatched (titles and episodes), at 95% by itself, with a check on posters (6 Dec). | Favourites; an Unwatched filter in libraries. |
 | HOM-12 | Per-user library order in the side menu | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Not started** | — | Each person orders the side menu's libraries (accounts are built, so this can be done). |
+| HOM-13 | A Recommended tab in each library: rows like Continue, Recently released, Because you watched, Top in a genre | Yes | Yes | — | — | Added 8 Dec 2026 at the owner's request; not part of the 30 Sep research. | **Untested** | Each library opens on Recommended (8 Dec, not yet on .60), with tabs Recommended \| Library (Albums, Songs and Playlists for music) \| Collections \| Genres, remembered per library. Rows by kind: films get Continue watching, Recently released, Recently added, Top unwatched, Recently watched, Because you watched…, Starring…, Directed by… and three Top in a genre; TV, music, books, audiobooks, comics and pictures have their own. Rows scroll sideways. An admin sets each library's default rows; anyone can keep their own (Customize rows…). Everything comes from this server's own data. Spec: docs/specs/library-recommendations.md. | Try on .60. |
 
 ## Social & discovery
 
@@ -242,6 +243,7 @@ Vote counts come from different boards and aren't comparable across them: Plex's
 | ADM-13 | Keep the computer awake while streaming or recording **Gap** | — | — | Requested | 222 (Plex) | Plex: sleep/wake around DVR recordings. Jellyfin: inhibit idle while streaming. | **Not planned** | — | Not planned: CineVault runs on a server. |
 | ADM-14 | Plugin system with a catalog | Partial | Yes | Yes | — | Plex removed plugins in 2018 and now allows only metadata providers. | **Not started** | — | A plugin system. |
 | ADM-15 | HTTPS with your own certificate and key (PEM) | — | — | — | — | Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research. | **Untested** | Settings → Remote access (6–7 Dec, sandbox-tested, not yet on .60): Let's Encrypt by DNS through deSEC or Duck DNS (default; an own domain hands the check over with a CNAME) or on port 80, renewed 30 days ahead; an uploaded certificate and key (PEM, checked to match); a reverse proxy; or self-signed (for an IP); HTTPS on 8443. | Try it on .60 with home.cine-vault.tv; Cloudflare as a DNS service (phase 3). |
+| ADM-16 | Tells you when a newer version is available | Yes | Yes | — | — | Added 8 Dec 2026 at the owner's request; not part of the 30 Sep research. | **Untested** | Settings → General compares this build's commit with GitHub's main (8 Dec, tested against the real repo, not yet on .60): at most every 10 minutes with an ETag, on each page load, and Check now; what's new, the update command, a switch to stop checking. Admins see Update available under the version in the side menu. Never updates by itself. | Try on .60; later, tagged releases instead of every commit. |
 
 ## Integrations
 

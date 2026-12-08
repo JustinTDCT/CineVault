@@ -1104,6 +1104,33 @@ export interface UpdateStatus {
   error?: string;
 }
 
+/** A library's Recommended rows (GET /api/libraries/{id}/recommended). */
+export interface RecArtist {
+  name: string;
+  title_id: number;
+  plays: number;
+  poster_url?: string;
+}
+export interface RecRowView {
+  id: string;
+  label: string;
+  kind: "titles" | "artists" | "playlists" | "pictures";
+  genre?: string;
+  titles?: Title[];
+  artists?: RecArtist[];
+  playlists?: Playlist[];
+  pictures?: Picture[];
+}
+export interface RecLayoutRow {
+  id: string;
+  on: boolean;
+  label?: string;
+}
+export interface RecLayoutView {
+  rows: RecLayoutRow[];
+  own: boolean;
+}
+
 export interface Town {
   city: string;
   region?: string;
@@ -1453,6 +1480,16 @@ export const api = {
   updates: () => request<UpdateStatus>("GET", "/api/settings/updates"),
   checkUpdates: () => request<UpdateStatus>("POST", "/api/settings/updates/check"),
   setUpdateChecking: (checking: boolean) => request<UpdateStatus>("PUT", "/api/settings/updates", { checking }),
+  recommended: (libraryId: number) => request<{ rows: RecRowView[] }>("GET", `/api/libraries/${libraryId}/recommended`),
+  recLayout: (libraryId: number, def = false) =>
+    request<RecLayoutView>("GET", `/api/libraries/${libraryId}/recommended/layout${def ? "?default=1" : ""}`),
+  saveRecDefault: (libraryId: number, rows: RecLayoutRow[]) =>
+    request<RecLayoutView>("PUT", `/api/libraries/${libraryId}/recommended/layout`, { rows: rows.map(({ id, on }) => ({ id, on })) }),
+  saveRecMine: (libraryId: number, rows: RecLayoutRow[] | null) =>
+    rows
+      ? request<RecLayoutView>("PUT", `/api/libraries/${libraryId}/recommended/mine`, { rows: rows.map(({ id, on }) => ({ id, on })) })
+      : request<RecLayoutView>("DELETE", `/api/libraries/${libraryId}/recommended/mine`),
+  libraryCollections: (libraryId: number) => request<CollectionCard[]>("GET", `/api/collections?library=${libraryId}`),
   maps: () => request<MapSettings>("GET", "/api/maps"),
   saveMaps: (m: MapSettings) => request<MapSettings>("PUT", "/api/settings/maps", m),
   songs: (libraryId: number, q: { sort?: SongSort; desc?: boolean; q?: string; artist?: string; title?: number; offset?: number; limit?: number } = {}) => {

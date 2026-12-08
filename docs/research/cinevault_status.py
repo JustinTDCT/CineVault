@@ -199,6 +199,7 @@ STATUS = {
 }
 
 NEW_NOTE = "Added 29 Nov 2026 from CineVault's own notes; not part of the 30 Sep research."
+NEW_NOTE_8DEC = "Added 8 Dec 2026 at the owner's request; not part of the 30 Sep research."
 NEW_NOTE_30 = "Added 30 Nov 2026 from CineVault's own work; not part of the 30 Sep research."
 
 # Rows added after the 30 Sep research: (ID, feature, Plex, Emby, Jellyfin,
@@ -224,6 +225,8 @@ NEW_ROWS = [
     ("HOM-12", "Per-user library order in the side menu", "—", "—", "—", None, "", NEW_NOTE),
     ("REM-10", "Link servers: share with another server's owner, who passes it to their household under both servers' limits", "—", "—", "—", None, "", NEW_NOTE),
     ("ADM-15", "HTTPS with your own certificate and key (PEM)", "—", "—", "—", None, "", NEW_NOTE),
+    ("HOM-13", "A Recommended tab in each library: rows like Continue, Recently released, Because you watched, Top in a genre", "Yes", "Yes", "—", None, "Plex's Recommended, Jellyfin's Suggestions.", NEW_NOTE_8DEC),
+    ("ADM-16", "Tells you when a newer version is available", "Yes", "Yes", "—", None, "", NEW_NOTE_8DEC),
     ("MET-31", "Keep a title's progress, edits and edition when its files are moved or renamed", "—", "—", "—", None, "", NEW_NOTE_30),
 ]
 
@@ -247,6 +250,8 @@ STATUS.update({
     "HOM-12": ("N", "", "Each person orders the side menu's libraries (accounts are built, so this can be done)."),
     "REM-10": ("N", "", "Spec: docs/specs/accounts-and-sharing.md §5. The sharing owner sets libraries, a ceiling rating, whether unrated titles show (hidden by default), downloads and stream limits; the friend's server adds its household limits and the stricter wins, checked on the sharing server. A separate section, searched with the friend's own titles (theirs first); video streams straight from the sharing server; no re-sharing."),
     "ADM-15": ("T", "Settings → Remote access (6–7 Dec, sandbox-tested, not yet on .60): Let's Encrypt by DNS through deSEC or Duck DNS (default; an own domain hands the check over with a CNAME) or on port 80, renewed 30 days ahead; an uploaded certificate and key (PEM, checked to match); a reverse proxy; or self-signed (for an IP); HTTPS on 8443.", "Try it on .60 with home.cine-vault.tv; Cloudflare as a DNS service (phase 3)."),
+    "HOM-13": ("T", "Each library opens on Recommended (8 Dec, not yet on .60), with tabs Recommended | Library (Albums, Songs and Playlists for music) | Collections | Genres, remembered per library. Rows by kind: films get Continue watching, Recently released, Recently added, Top unwatched, Recently watched, Because you watched…, Starring…, Directed by… and three Top in a genre; TV, music, books, audiobooks, comics and pictures have their own. Rows scroll sideways. An admin sets each library's default rows; anyone can keep their own (Customize rows…). Everything comes from this server's own data. Spec: docs/specs/library-recommendations.md.", "Try on .60."),
+    "ADM-16": ("T", "Settings → General compares this build's commit with GitHub's main (8 Dec, tested against the real repo, not yet on .60): at most every 10 minutes with an ETag, on each page load, and Check now; what's new, the update command, a switch to stop checking. Admins see Update available under the version in the side menu. Never updates by itself.", "Try on .60; later, tagged releases instead of every commit."),
     "MET-31": ("P", "Each file's fingerprint (its size plus a hash of its first and last 64 KiB) is stored; files of a deleted library kept for later get their details back by it, in any folder and under any name.", "Within a library: when a scan finds a new file whose fingerprint matches a missing one, move that file to its new path instead of adding it, keeping progress, edits, edition and analysis results. Matters now that a library can have several folders (30 Nov)."),
 })
 

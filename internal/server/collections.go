@@ -193,8 +193,23 @@ func (s *Server) listCollections(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list collections", err)
 		return
 	}
+	// ?library=ID: only collections with something from that library (its
+	// Collections tab).
+	lib, _ := strconv.ParseInt(r.URL.Query().Get("library"), 10, 64)
 	out := make([]CollectionCard, 0, len(shown))
 	for _, sc := range shown {
+		if lib > 0 {
+			has := false
+			for _, t := range sc.titles {
+				if t.LibraryID == lib {
+					has = true
+					break
+				}
+			}
+			if !has {
+				continue
+			}
+		}
 		card := CollectionCard{ID: sc.c.ID, Name: sc.c.Name, Description: sc.c.Description, TMDbCollectionID: sc.c.TMDbCollectionID,
 			Display: sc.c.Display, PosterURL: s.img(sc.c.PosterURL), Counts: sc.counts}
 		if card.PosterURL == "" {

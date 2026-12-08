@@ -63,7 +63,7 @@ export function CollectionsPage() {
   );
 }
 
-function CollectionTile({ c }: { c: CollectionCard }) {
+export function CollectionTile({ c }: { c: CollectionCard }) {
   return (
     <article className="cv-card collection-card">
       <a className="cv-card__art" {...linkTo(`/collections/${c.id}`)} aria-label={c.name}>

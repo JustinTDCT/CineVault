@@ -1,0 +1,45 @@
+# Library recommendations (the Recommended tab) and the update check
+
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (migration 0052), not on .60 yet.
+
+## Recommended tab
+
+Plex opens a library on **Recommended** (rows such as Continue Watching, Recently Released, Recently Added, Top Unwatched, Recently Watched, Top in a genre); Jellyfin has a **Suggestions** tab (Continue Watching, Latest, Because you watched, Starring, Directed by). CineVault does the same for every kind of library.
+
+### Decisions (owner, 8 Dec)
+
+1. **Tabs:** Recommended | Library | Collections | Genres; music has Recommended | Albums | Songs | Playlists | Collections | Genres; Pictures has Recommended | Pictures | Map. A library opens on the tab last used there (kept in the browser), Recommended the first time. An address with filters opens Library.
+2. **Rows by kind** (all on by default, in this order):
+   - Films: Continue watching, Recently released, Recently added, Top unwatched, Recently watched, Because you watched *X*, Starring *Y*, Directed by *Z*, Top in a genre (three genres).
+   - TV: Continue watching, New episodes, Recently added shows, Top unwatched, Recently watched, Because you watched *X*, Top in a genre.
+   - Music videos: Recently added, Recently released, Recently watched, Not watched yet, Top in a genre.
+   - Music: Recently added, Recently played, Most played, Artists you play, Playlists, Top in a genre.
+   - Books, audiobooks, comics: Continue reading (listening), Next in the series, Recently added, Recently finished, Top in a genre.
+   - Pictures: On this day, Recently added, Places (three).
+   - Personal and adult videos: Continue watching, Recently added, Recently watched, Not watched yet.
+3. **"Top" uses the rating already stored** (TMDb's). **Because you watched** takes the last title the person watched in the library and scores the others by shared genres (2 each), directors (3), the first 8 billed cast (3 each) and film series (4); 3 or more to show. **Starring** picks an actor billed in the top five of 3 or more titles, **Directed by** a director of 2 or more, **Top in** a genre with 4 or more titles, **Places** a town with 3 or more pictures. These picks change once a day and differ per person. Nothing is sent anywhere.
+4. **Who chooses the rows:** an admin sets each library's default (Customize rows… → For everyone); anyone can keep their own (Just for me) and go back to the library's.
+
+### Built
+
+- `internal/catalog/recommend.go` (rows per kind, layouts), `internal/db/pg_recommend.go` (the queries), `internal/server/recommend.go`; migration 0052 `library_rows` (library, user or none for the default, rows).
+- API: `GET /api/libraries/{id}/recommended` → `{"rows": [{"id", "label", "kind": "titles|artists|playlists|pictures", "genre", "titles", "artists", "playlists", "pictures"}]}`; `GET …/recommended/layout` (`?default=1` for admins); `PUT …/recommended/layout` (admins, the default); `PUT|DELETE …/recommended/mine`; `GET /api/collections?library={id}` for the Collections tab.
+- Web: `components/RecommendedView.tsx` (rows that scroll sideways with ‹ ›, Customize rows…), tabs in `pages/LibraryPage.tsx`, Recommended in `PicturesView`. A "Top in" row's See all opens Library filtered by that genre, best rated first; the Genres tab lists genres with counts.
+
+### Later
+
+Rows from collections ("More from the Middle-earth collection"), "Because you listened" for music, per-row lengths, and Recommended on Home pulling from several libraries.
+
+## Update check
+
+### Decisions (owner, 8 Dec)
+
+1. While CineVault is in development, **any newer commit on GitHub's main** is an update.
+2. Checked on **every page load** and with **Check now**. The server asks GitHub at most every 10 minutes and sends the last answer's ETag, so unchanged answers don't count against GitHub's 60-an-hour limit; Check now always asks.
+3. Admins see **Update available** under the version in the side menu; Settings → General lists what's new and the update command, with a switch to stop checking. It never updates by itself.
+
+### Built
+
+- `internal/updates` (GitHub's compare API, `JustinTDCT/CineVault`, the build's commit from `make`; "-dirty" builds compared by their commit), `internal/server/updates.go`, setting `updates`.
+- API (admins): `GET /api/settings/updates`, `POST /api/settings/updates/check`, `PUT /api/settings/updates {"checking"}`.
+- A build made without `make` doesn't know its commit and says it can't be compared.

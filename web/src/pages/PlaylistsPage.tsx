@@ -23,7 +23,7 @@ function whose(p: Playlist): string {
   return p.owner_name ? `By ${p.owner_name}` : "Shared";
 }
 
-function Card({ p, action }: { p: Playlist; action?: React.ReactNode }) {
+export function PlaylistCard({ p, action }: { p: Playlist; action?: React.ReactNode }) {
   return (
     <div className="playlist-card">
       <a className="playlist-card__link" {...linkTo(`/playlists/${p.id}`)}>
@@ -80,7 +80,7 @@ export function PlaylistsPage() {
       {page?.playlists.length ? (
         <div className="playlist-grid">
           {page.playlists.map((p) => (
-            <Card key={p.id} p={p} />
+            <PlaylistCard key={p.id} p={p} />
           ))}
         </div>
       ) : null}
@@ -89,7 +89,7 @@ export function PlaylistsPage() {
           <h2 className="cv-section-title">Shared with you</h2>
           <div className="playlist-grid">
             {page.offered.map((p) => (
-              <Card
+              <PlaylistCard
                 key={p.id}
                 p={p}
                 action={
@@ -107,7 +107,7 @@ export function PlaylistsPage() {
           <h2 className="cv-section-title">Hidden</h2>
           <div className="playlist-grid">
             {page.hidden.map((p) => (
-              <Card
+              <PlaylistCard
                 key={p.id}
                 p={p}
                 action={
