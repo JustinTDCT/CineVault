@@ -1,6 +1,6 @@
 # Music: artists, playlists, shuffle and gapless
 
-Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec (not yet on .60).
+Draft 1, 8 Dec 2026. Decisions complete; built 8 Dec; on .60 and tried by the owner 8 Dec ("seems to work in testing").
 
 Finishes LIB-02 (the music library). Covers MUS-03 (playlists, shareable), MUS-04 (M3U import), MUS-05 (gapless), MUS-11 (artist pages). Leaves MUS-01 (instant mix, artist radio), MUS-02 (smart playlists) and MUS-06 (lyrics) for later. Free: none of it needs a subscription.
 
@@ -54,6 +54,7 @@ Added by Claude, going with these:
 - Server: `internal/server/music.go` (Songs view, artist page, artist photo, song plays) and `playlists.go` (playlists, M3U import); `internal/db/pg_music.go`, `pg_playlists.go`; `internal/artistinfo` (Wikidata and Wikipedia); MusicBrainz artist search, artist links and album types (`internal/musicbrainz`); album types stored on new matches (`internal/match`).
 - An artist's page starts a look-up in the background the first time it's opened (then after 30 days, or a day after an error): the album types of their matched albums, a photo in their folder, then MusicBrainz → Wikidata → Wikipedia. The page shows "looking up…" and asks again every few seconds.
 - Web: `components/AudioPlayer.tsx` (two players taking turns; shuffle, repeat, queue, crossfade; plays counted), `QueuePanel.tsx`, `SongList.tsx` (the ⋯ menu on songs), `PlaylistDialogs.tsx`, `pages/ArtistPage.tsx`, `SongsView.tsx`, `PlaylistsPage.tsx`, `PlaylistPage.tsx`; `music.ts` (the queue's rules, tested). Albums' right-click menus now have Play next, Add to queue, Add to playlist… and Go to artist; the album page has Shuffle, Add to queue and Add to playlist…; the library's artist headings link to artist pages; the player's song and artist link to their pages; the side menu has Playlists.
+- On .60 (8 Dec, `feea46c`, schema 50): pulled and tried by the owner; it works so far.
 - Tested: Go unit and database tests, web tests, and live in the sandbox with a small FLAC library (the Songs view, an artist page with a folder photo, playlists, M3U import, the queue, near-gapless hand-over and crossfade checked in a browser). Not tested: the MusicBrainz, Wikidata and Wikipedia look-ups for real (the sandbox can't reach them), and a large library.
 
 ## Left out
