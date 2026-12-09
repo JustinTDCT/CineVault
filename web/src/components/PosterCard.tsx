@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { useTitleMenu, type MenuItem } from "./TitleMenu";
 import { PosterOverlays, useLayout } from "./Overlays";
 import { homeVideoMeta } from "../homevideos";
+import { bookEditions } from "../books";
 
 export function Poster({ title, size = "card" }: { title: Title; size?: "card" | "large" }) {
   // Each candidate is tried in turn; one that fails to load is skipped.
@@ -97,10 +98,10 @@ export function PosterCard({
       ? [title.year, showCounts(title)].filter(Boolean).join(" · ")
       : title.media_type === "comic"
         ? [title.year, title.track_count ? `${title.track_count} ${title.track_count === 1 ? "issue" : "issues"}` : ""].filter(Boolean).join(" · ")
-        : (title.media_type === "audiobook" || title.media_type === "book") && title.series
-          ? title.series_index
-            ? `Book ${title.series_index}`
-            : String(title.year ?? "")
+        : title.media_type === "audiobook" || title.media_type === "book"
+          ? [title.series && title.series_index ? `Book ${title.series_index}` : String(title.year ?? ""), bookEditions(title, true).join(" · ")]
+              .filter(Boolean)
+              .join(" · ")
           : String(title.year ?? "");
 
   return (

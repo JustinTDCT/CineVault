@@ -144,6 +144,9 @@ type Library struct {
 	// and shown. Both on by default.
 	VideoEvents bool `json:"video_events"`
 	VideoDates  bool `json:"video_dates"`
+	// BookSeries (books and audiobooks, Book series spec): the library
+	// shows a Series tab. On by default.
+	BookSeries bool `json:"book_series"`
 }
 
 // DefaultReleasedDays is a library's "Recently released" window.

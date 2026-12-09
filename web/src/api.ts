@@ -21,6 +21,8 @@ export interface Library {
    *  events, and recorded-on dates. Both on by default. */
   video_events?: boolean;
   video_dates?: boolean;
+  /** Books and audiobooks: a Series tab (on by default). */
+  book_series?: boolean;
   /** How far back Recommended's "Recently released" reaches, in days; unset is 30. */
   released_days?: number;
   media_type: MediaType;
@@ -1141,6 +1143,32 @@ export interface HomeVideo {
   event?: string;
 }
 
+/** A book or audiobook series (Book series spec). */
+export interface BookSeries {
+  name: string;
+  author?: string;
+  count: number;
+  highest?: number;
+  /** Its first book, for the cover. */
+  first?: Title;
+}
+
+/** A series' books in order. */
+export interface SeriesPageData {
+  name: string;
+  author?: string;
+  books: Title[];
+  /** The book to continue with; none when all are finished. */
+  next_id?: number;
+  /** Whole numbers from 1 to the highest that aren't in the library. */
+  missing: number[];
+}
+
+export interface AuthorPageData {
+  name: string;
+  books: Title[];
+}
+
 /** A folder of videos shown as an event. */
 export interface VideoEvent {
   folder: string;
@@ -1532,6 +1560,11 @@ export const api = {
   events: (libraryId: number) => request<VideoEvent[]>("GET", `/api/libraries/${libraryId}/events`),
   eventVideos: (libraryId: number, folder: string) =>
     request<Title[]>("GET", `/api/libraries/${libraryId}/events/videos?folder=${encodeURIComponent(folder)}`),
+  bookSeries: (libraryId: number) => request<BookSeries[]>("GET", `/api/libraries/${libraryId}/series`),
+  seriesBooks: (libraryId: number, name: string) =>
+    request<SeriesPageData>("GET", `/api/libraries/${libraryId}/series/books?name=${encodeURIComponent(name)}`),
+  authorBooks: (libraryId: number, name: string) =>
+    request<AuthorPageData>("GET", `/api/libraries/${libraryId}/authors/books?name=${encodeURIComponent(name)}`),
   editVideos: (e: VideoEditInput) => request<{ changed: number }>("PUT", "/api/videos/edit", e),
   updates: () => request<UpdateStatus>("GET", "/api/settings/updates"),
   checkUpdates: () => request<UpdateStatus>("POST", "/api/settings/updates/check"),
@@ -1653,6 +1686,7 @@ export const api = {
       released_days?: number;
       video_events?: boolean;
       video_dates?: boolean;
+      book_series?: boolean;
     },
   ) =>
     request<Library>("PATCH", `/api/libraries/${libraryId}`, s),

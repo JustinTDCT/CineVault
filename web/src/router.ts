@@ -17,6 +17,8 @@ export type Route =
   | { page: "guide" }
   | { page: "artist"; libraryId: number; name: string }
   | { page: "event"; libraryId: number; folder: string }
+  | { page: "series"; libraryId: number; name: string }
+  | { page: "author"; libraryId: number; name: string }
   | { page: "playlists" }
   | { page: "playlist"; playlistId: number }
   | { page: "notFound" };
@@ -58,6 +60,13 @@ export function parseRoute(path: string): Route {
     const libraryId = Number(parts[1]);
     if (!Number.isInteger(libraryId) || libraryId <= 0) return { page: "notFound" };
     if (parts.length === 2) return { page: "library", libraryId };
+    if (parts.length === 4 && (parts[2] === "series" || parts[2] === "authors")) {
+      try {
+        return { page: parts[2] === "series" ? "series" : "author", libraryId, name: decodeURIComponent(parts[3]) };
+      } catch {
+        return { page: "notFound" };
+      }
+    }
     if (parts.length === 4 && parts[2] === "events") {
       try {
         return { page: "event", libraryId, folder: decodeURIComponent(parts[3]) };

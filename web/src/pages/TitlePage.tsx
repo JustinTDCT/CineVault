@@ -33,6 +33,7 @@ import { AlbumTracks } from "./AlbumTracks";
 import { BookChapters } from "./BookChapters";
 import { EbookFormats } from "./EbookFormats";
 import { ComicIssues } from "./ComicIssues";
+import { authorHref, bookEditions, seriesHref } from "../books";
 import { eventHref, recordedFrom, recordedLabel } from "../homevideos";
 import { linkTo } from "../router";
 import { Icon } from "../components/Icon";
@@ -113,7 +114,9 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
       ? [title.year, showCounts(title), title.genres.join(" · ")]
       : isComic
         ? [title.publisher, title.year, title.track_count ? `${title.track_count} ${title.track_count === 1 ? "issue" : "issues"}` : ""]
-        : isAlbum || isBook || isEbook
+        : isBook || isEbook
+          ? [title.artist, title.year, bookEditions(title).join(" · "), title.genres.filter((g) => !/^(audio ?books?|speech|spoken word)$/i.test(g)).join(" · ")]
+          : isAlbum
           ? [title.artist, title.year, title.genres.filter((g) => !/^(audio ?books?|speech|spoken word)$/i.test(g)).join(" · ")]
           : [
               title.artist,
@@ -164,8 +167,8 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
                 {editionChip ? <span className="cv-chip cv-chip--info edition-chip">{editionChip}</span> : null}
                 {facts.map((f) =>
                   f === title.artist && title.artist ? (
-                    <a key={String(f)} className="cv-link" title={`Everything by ${title.artist} in this library`}
-                      {...linkTo(`/libraries/${libraryId}?${new URLSearchParams({ artist: title.artist })}`)}>
+                    <a key={String(f)} className="cv-link" title={isBook || isEbook ? `${title.artist}'s books` : `Everything by ${title.artist} in this library`}
+                      {...linkTo(isBook || isEbook ? authorHref(libraryId, title.artist) : `/libraries/${libraryId}?${new URLSearchParams({ artist: title.artist })}`)}>
                       {f}
                     </a>
                   ) : (
@@ -176,7 +179,15 @@ export function TitlePage({ libraryId, titleId }: { libraryId: number; titleId: 
             ) : null}
             <CacheExtras extra={title.cache_extra} />
             {(isBook || isEbook) && (title.series || title.narrator) ? (
-              <p className="tagline">{[seriesLabel(title), title.narrator ? `Read by ${title.narrator}` : ""].filter(Boolean).join(". ")}</p>
+              <p className="tagline">
+                {title.series ? (
+                  <a className="cv-link" title={`Every book in ${title.series}`} {...linkTo(seriesHref(libraryId, title.series))}>
+                    {seriesLabel(title)}
+                  </a>
+                ) : null}
+                {title.series && title.narrator ? ". " : ""}
+                {title.narrator ? `Read by ${title.narrator}` : ""}
+              </p>
             ) : null}
             {title.tagline ? <p className="tagline">{title.tagline}</p> : null}
             {title.home_video ? <HomeVideoFacts title={title} /> : null}

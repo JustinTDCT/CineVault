@@ -160,7 +160,11 @@ func (s *Server) getRecommended(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		var err error
-		if done, herr := s.recHomeVideoRow(r, lib, row.ID, labels[row.ID], f, add); done || herr != nil {
+		done, herr := s.recHomeVideoRow(r, lib, row.ID, labels[row.ID], f, add)
+		if !done && herr == nil {
+			done, herr = s.recBookRow(r, lib, row.ID, labels[row.ID], f, add)
+		}
+		if done || herr != nil {
 			if herr != nil {
 				s.internalError(w, "recommended row "+row.ID, herr)
 				return

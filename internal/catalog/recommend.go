@@ -30,6 +30,7 @@ const (
 	RecPlaces    = "places"      // pictures: a few places
 	RecRecorded  = "recorded"    // home videos: newest recorded
 	RecEvents    = "events"      // home videos: newest events
+	RecAuthors   = "authors"     // books: more by authors you read
 )
 
 // RecRow is a row a library may show, with its name for that library.
@@ -77,8 +78,12 @@ func RecRows(kind string) []RecRow {
 		return []RecRow{r(RecRecent, "Recently added"), r(RecReleased, "Recently released"), r(RecPlayed, "Recently played"), r(RecMost, "Most played"),
 			r(RecArtists, "Artists you play"), r(RecPlaylists, "Playlists"), r(RecGenres, "Top in a genre (three rows)")}
 	case "audiobook", "book", "comic":
-		return []RecRow{r(RecContinue, watch), r(RecSeries, "Next in the series"), r(RecRecent, "Recently added"),
-			r(RecReleased, "Recently released"), r(RecWatched, watched), r(RecGenres, "Top in a genre (three rows)")}
+		if kind == "comic" {
+			return []RecRow{r(RecContinue, watch), r(RecSeries, "Next in the series"), r(RecRecent, "Recently added"),
+				r(RecReleased, "Recently released"), r(RecWatched, watched), r(RecGenres, "Top in a genre (three rows)")}
+		}
+		return []RecRow{r(RecContinue, watch), r(RecSeries, "Continue the series"), r(RecAuthors, "More by authors you read"),
+			r(RecRecent, "Recently added"), r(RecReleased, "Recently released"), r(RecWatched, watched), r(RecGenres, "Top in a genre (three rows)")}
 	case "picture":
 		return []RecRow{r(RecThisDay, "On this day"), r(RecRecent, "Recently added"), r(RecPlaces, "Places (three rows)")}
 	case KindAdultMovie:

@@ -141,6 +141,9 @@ type Options struct {
 	// HomeVideos serves personal videos' and adult clips' events and
 	// edits; nil leaves them out.
 	HomeVideos HomeVideoStore
+	// Books serves book and audiobook series and author pages; nil leaves
+	// them out.
+	Books BookStore
 	// Images keeps every picture pages show on this server; nil sends the
 	// sources' own addresses.
 	Images *imagecache.Store
@@ -314,6 +317,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeUpdates(mux)
 	s.routeRecommend(mux)
 	s.routeHomeVideos(mux)
+	s.routeBooks(mux)
 	mux.HandleFunc("GET /api/titles/{id}/match", s.searchTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/match", s.applyTitleMatch)
 	mux.HandleFunc("POST /api/titles/{id}/refresh", s.refreshTitleMatch)

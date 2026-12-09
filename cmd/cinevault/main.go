@@ -728,6 +728,7 @@ func run(log *slog.Logger) error {
 			}},
 		Recommend:  database,
 		HomeVideos: database,
+		Books:      database,
 		Updates: &server.Updates{Status: checker.Status, SetChecking: func(ctx context.Context, on bool) error {
 			if err := database.SaveSetting(ctx, settingUpdates, map[string]bool{"checking": on}); err != nil {
 				return err

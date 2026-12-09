@@ -3,6 +3,8 @@ import { SongsView } from "./SongsView";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filtering, sortsFor, viewFromSearch, viewParams, type BrowseView } from "../browse";
 import { showsEvents } from "../homevideos";
+import { showsSeries } from "../books";
+import { SeriesTab } from "./BookSeriesPage";
 import { EventTile } from "./EventPage";
 import { LibraryToolbar } from "../components/LibraryToolbar";
 import { RateTitles } from "../components/RateTitles";
@@ -71,17 +73,18 @@ export function letterFromSearch(search: string): string {
 /** A library page's tabs (Library recommendations spec): Recommended first,
  *  then the browse view (Albums for music), music's Songs and Playlists,
  *  Collections and Genres. */
-export type LibraryTab = "recommended" | "library" | "songs" | "playlists" | "events" | "collections" | "genres";
+export type LibraryTab = "recommended" | "library" | "songs" | "playlists" | "events" | "series" | "collections" | "genres";
 
 /** events: a personal video or adult clip library showing folders as
  *  events (Home videos spec) has an Events tab. */
-export function libraryTabs(mediaType: string | undefined, events = false): { id: LibraryTab; label: string }[] {
+export function libraryTabs(mediaType: string | undefined, events = false, series = false): { id: LibraryTab; label: string }[] {
   const music = mediaType === "music";
   return [
     { id: "recommended", label: "Recommended" },
     { id: "library", label: music ? "Albums" : "Library" },
     ...(music ? ([{ id: "songs", label: "Songs" }, { id: "playlists", label: "Playlists" }] as const) : []),
     ...(events ? ([{ id: "events", label: "Events" }] as const) : []),
+    ...(series ? ([{ id: "series", label: "Series" }] as const) : []),
     { id: "collections", label: "Collections" },
     { id: "genres", label: "Genres" },
   ];
@@ -89,8 +92,8 @@ export function libraryTabs(mediaType: string | undefined, events = false): { id
 
 /** The tab a library opens on: the address's, else the last one used
  *  there, else Recommended. Old addresses with ?tab=albums mean Library. */
-export function startTab(search: string, mediaType: string | undefined, stored: string | null, events = false): LibraryTab {
-  const ok = new Set(libraryTabs(mediaType, events).map((t) => t.id));
+export function startTab(search: string, mediaType: string | undefined, stored: string | null, events = false, series = false): LibraryTab {
+  const ok = new Set(libraryTabs(mediaType, events, series).map((t) => t.id));
   let t = new URLSearchParams(search).get("tab") ?? "";
   if (t === "albums") t = "library";
   if (ok.has(t as LibraryTab)) return t as LibraryTab;
@@ -122,7 +125,14 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
   const [view, setView] = useState<BrowseView>(() => viewFromSearch(location.search));
   // Which tab (Recommended, Library, …); music's Albums is Library.
   const events = showsEvents(library);
-  const [tab, setTab] = useState<LibraryTab>(() => startTab(location.search, library?.media_type, storedTab(libraryId), events));
+  const series = showsSeries(library);
+  const [tab, setTab] = useState<LibraryTab>(() => startTab(location.search, library?.media_type, storedTab(libraryId), events, series));
+  // The library's kind and switches arrive after a direct load: choose
+  // again then, so ?tab=series or ?tab=events isn't lost.
+  useEffect(() => {
+    setTab(startTab(location.search, library?.media_type, storedTab(libraryId), events, series));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library?.media_type, events, series]);
   const switchTab = (t: LibraryTab) => {
     setTab(t);
     try {
@@ -339,7 +349,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       ) : null}
 
       <div className="library-tabs library-tabs--page" role="tablist" aria-label="Show">
-        {libraryTabs(library?.media_type, events).map((t) => (
+        {libraryTabs(library?.media_type, events, series).map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`library-tab${tab === t.id ? " is-on" : ""}`} onClick={() => switchTab(t.id)}>
             {t.label}
           </button>
@@ -353,6 +363,7 @@ export function LibraryPage({ library, libraryId, onLibraryChanged }: { library?
       {music && tab === "songs" ? <SongsView libraryId={libraryId} /> : null}
       {tab === "playlists" ? <PlaylistsTab /> : null}
       {tab === "events" && events ? <EventsTab libraryId={libraryId} /> : null}
+      {tab === "series" && series ? <SeriesTab libraryId={libraryId} /> : null}
       {tab === "collections" ? <CollectionsTab libraryId={libraryId} /> : null}
       {tab === "genres" ? (
         <GenresTab genres={facets?.genres ?? []} onPick={(g) => show({ ...view, genres: [g], from: "" })} />

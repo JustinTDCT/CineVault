@@ -23,6 +23,7 @@ import {
 import { linkTo } from "../router";
 import { useOptionalProfile } from "../pages/AuthGate";
 import { QueuePanel } from "./QueuePanel";
+import { BookUpNext } from "./BookUpNext";
 
 /** One song or audiobook file to play (the queue gives it a key). */
 export type QueueItem = Omit<QueueSong, "key">;
@@ -98,6 +99,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const current = q.items[q.index];
   const book = current?.book;
+  const [finished, setFinished] = useState<number | null>(null);
+  // Something else started: the up-next offer goes.
+  useEffect(() => setFinished(null), [current?.key]);
   const el = () => els[active.current].current;
   const idle = () => els[1 - active.current].current;
 
@@ -301,8 +305,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     if (a !== el() || !current || a.dataset.key !== current.key) return;
     if (fading.current !== null) return; // the crossfade moves on
     const i = nextIndex(q, book ? "off" : prefs.repeat, true);
-    if (i === null) setPlaying(false);
-    else goTo(i);
+    if (i === null) {
+      setPlaying(false);
+      // An audiobook ended: offer the next in its series.
+      if (book) setFinished(book.titleId);
+    } else goTo(i);
   };
 
   // The operating system's media keys and lock-screen controls.
@@ -365,6 +372,17 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ) : null}
       {current ? (
         <div className={`nowplaying${book ? " nowplaying-book" : ""}`} role="region" aria-label="Now playing">
+          {finished !== null ? (
+            <BookUpNext
+              key={finished}
+              finishedId={finished}
+              onPlay={(items) => {
+                setFinished(null);
+                play(items, 0);
+              }}
+              onClose={() => setFinished(null)}
+            />
+          ) : null}
           <div className="np-song">
             {current.coverUrl ? (
               <img className="np-cover" src={current.coverUrl} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />

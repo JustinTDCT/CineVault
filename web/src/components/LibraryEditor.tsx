@@ -19,6 +19,8 @@ export function libraryChanges(lib: Library, f: LibraryForm, tasks: AnalysisTask
   if (f.onHome !== null && lib.on_home !== undefined && showsOnHome(f) !== lib.on_home) out.on_home = showsOnHome(f);
   if ((lib.kind === "personal" || lib.kind === "adult_clip") && f.videoEvents !== (lib.video_events ?? true)) out.video_events = f.videoEvents;
   if ((lib.kind === "personal" || lib.kind === "adult_clip") && f.videoDates !== (lib.video_dates ?? true)) out.video_dates = f.videoDates;
+  if ((lib.kind === "book" || lib.kind === "audiobook" || lib.media_type === "book" || lib.media_type === "audiobook") && f.bookSeries !== (lib.book_series ?? true))
+    out.book_series = f.bookSeries;
   const own = ownTasks(f, tasks);
   const analysis: Record<string, boolean | null> = {};
   for (const t of tasks.filter((t) => t.built && t.media_types.includes(lib.media_type))) {

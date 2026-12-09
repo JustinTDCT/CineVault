@@ -158,9 +158,11 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		// folders as events, and recorded-on dates.
 		VideoEvents *bool `json:"video_events"`
 		VideoDates  *bool `json:"video_dates"`
+		// BookSeries (books and audiobooks): the Series tab.
+		BookSeries *bool `json:"book_series"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil ||
-		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil && body.ReleasedDays == nil && body.VideoEvents == nil && body.VideoDates == nil) {
+		(body.Name == nil && body.Paths == nil && body.PreferLocalMetadata == nil && body.RetryNotFoundDays == nil && body.UnratedMinAge == nil && len(body.Analysis) == 0 && body.OnHome == nil && body.SubtitleLanguages == nil && body.UploadFolder == nil && body.ReleasedDays == nil && body.VideoEvents == nil && body.VideoDates == nil && body.BookSeries == nil) {
 		writeError(w, http.StatusBadRequest, "Send {\"name\": \"…\"}, {\"paths\": [\"/…\"]}, {\"prefer_local_metadata\": true|false}, {\"retry_not_found_days\": 0-365}, {\"unrated_min_age\": null|0-21}, {\"on_home\": true|false} or {\"analysis\": {\"<task>\": true|false|null}}")
 		return
 	}
@@ -201,8 +203,25 @@ func (s *Server) updateLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Events and recorded-on dates are for personal video and adult clip libraries.")
 		return
 	}
+	if body.BookSeries != nil && lib.MediaType != "book" && lib.MediaType != "audiobook" {
+		writeError(w, http.StatusBadRequest, "The Series tab is for book and audiobook libraries.")
+		return
+	}
 	out := lib
 	var err error
+	if body.BookSeries != nil {
+		st, ok := s.opt.Libraries.(interface {
+			SetLibraryBookSeries(ctx context.Context, libraryID int64, on bool) (catalog.Library, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotImplemented, "This server can't save that.")
+			return
+		}
+		if out, err = st.SetLibraryBookSeries(r.Context(), lib.ID, *body.BookSeries); err != nil {
+			s.internalError(w, "save the library", err)
+			return
+		}
+	}
 	if body.VideoEvents != nil || body.VideoDates != nil {
 		st, ok := s.opt.Libraries.(interface {
 			SetLibraryVideoSwitches(ctx context.Context, libraryID int64, events, dates *bool) (catalog.Library, error)

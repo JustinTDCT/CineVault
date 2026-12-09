@@ -20,6 +20,7 @@ import { ArtistPage } from "./pages/ArtistPage";
 import { PlaylistsPage } from "./pages/PlaylistsPage";
 import { PlaylistPage } from "./pages/PlaylistPage";
 import { EventPage } from "./pages/EventPage";
+import { AuthorPage, SeriesPage } from "./pages/BookSeriesPage";
 import { HistoryPage } from "./components/PlayHistory";
 import { ChannelPage } from "./pages/ChannelPage";
 import { ChannelEditor } from "./pages/ChannelEditor";
@@ -62,7 +63,10 @@ export function App() {
     if (admin && route.page === "home" && libraries !== null && libraries.length === 0) navigate("/setup", true);
   }, [route, libraries, admin]);
 
-  const currentLibraryId = route.page === "library" || route.page === "title" || route.page === "artist" || route.page === "event" ? route.libraryId : null;
+  const currentLibraryId =
+    route.page === "library" || route.page === "title" || route.page === "artist" || route.page === "event" || route.page === "series" || route.page === "author"
+      ? route.libraryId
+      : null;
   const sub = (p: { className: string }) => ({ ...p, className: `${p.className} cv-nav-sub` });
   const current = (yes: boolean) => (yes ? { "aria-current": "page" as const, className: "cv-nav-item is-current" } : { className: "cv-nav-item" });
 
@@ -236,6 +240,14 @@ export function App() {
           ) : route.page === "artist" ? (
             <div className="cv-page">
               <ArtistPage key={`${route.libraryId}-${route.name}`} libraryId={route.libraryId} name={route.name} />
+            </div>
+          ) : route.page === "series" ? (
+            <div className="cv-page">
+              <SeriesPage key={`${route.libraryId}-${route.name}`} libraryId={route.libraryId} name={route.name} />
+            </div>
+          ) : route.page === "author" ? (
+            <div className="cv-page">
+              <AuthorPage key={`${route.libraryId}-${route.name}`} libraryId={route.libraryId} name={route.name} />
             </div>
           ) : route.page === "event" ? (
             <div className="cv-page">

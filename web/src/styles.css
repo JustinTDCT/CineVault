@@ -2752,3 +2752,10 @@ a.cv-version.has-update:hover .cv-version__note { text-decoration: underline; }
 .event-pick__box input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 .event-pick.is-picked .cv-card__art { outline: 3px solid var(--accent); outline-offset: 2px; }
 .home-video-facts { margin: 6px 0 10px; }
+
+/* ---------- Books: series pages, gaps, up next (Book series spec) ---------- */
+.series-gap__art { display: grid; place-items: center; border: 2px dashed var(--line, rgba(255,255,255,0.18)); background: transparent; color: var(--ink-3, #8a93a3); font: 600 18px var(--font-text); }
+.series-gap .cv-card__title, .series-gap .cv-card__meta { color: var(--ink-3, #8a93a3); }
+.author-page .cv-section { margin-top: 28px; }
+.np-upnext { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-2, #161b24); box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.np-upnext__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

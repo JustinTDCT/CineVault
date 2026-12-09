@@ -368,6 +368,19 @@ func (d *DB) SetLibraryUploadFolder(ctx context.Context, libraryID int64, folder
 	return d.Library(ctx, libraryID)
 }
 
+// SetLibraryBookSeries turns a book or audiobook library's Series tab on
+// or off.
+func (d *DB) SetLibraryBookSeries(ctx context.Context, libraryID int64, on bool) (catalog.Library, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE libraries SET book_series = $2 WHERE id = $1`, libraryID, on)
+	if err != nil {
+		return catalog.Library{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return catalog.Library{}, catalog.ErrNotFound
+	}
+	return d.Library(ctx, libraryID)
+}
+
 // SetLibraryVideoSwitches turns a personal or adult clip library's events
 // and recorded-on dates on or off (nil leaves one as it is).
 func (d *DB) SetLibraryVideoSwitches(ctx context.Context, libraryID int64, events, dates *bool) (catalog.Library, error) {

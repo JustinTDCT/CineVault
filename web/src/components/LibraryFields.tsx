@@ -29,6 +29,8 @@ export interface LibraryForm {
   /** Personal videos and adult clips: folders as events, recorded-on dates. */
   videoEvents: boolean;
   videoDates: boolean;
+  /** Books and audiobooks: the Series tab. */
+  bookSeries: boolean;
 }
 
 /** Kinds subtitles are downloaded for: films and shows, not private ones. */
@@ -50,11 +52,12 @@ export function formFor(lib: Library): LibraryForm {
     subtitleLanguages: lib.subtitle_languages ?? null,
     videoEvents: lib.video_events ?? true,
     videoDates: lib.video_dates ?? true,
+    bookSeries: lib.book_series ?? true,
   };
 }
 
 export function newForm(kind: LibraryKind = "movie"): LibraryForm {
-  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null, subtitleLanguages: null, videoEvents: true, videoDates: true };
+  return { kind, name: "", paths: [], preferLocal: false, retry: 7, unrated: null, analysis: {}, onHome: null, subtitleLanguages: null, videoEvents: true, videoDates: true, bookSeries: true };
 }
 
 /** The name a new library gets when none is typed: the kind's. */
@@ -211,6 +214,18 @@ export function LibraryFields({
       >
         <Switch on={showsOnHome(form)} label="Show on Home" onChange={(v) => set({ onHome: v })} />
       </Row>
+      {existing && (form.kind === "book" || form.kind === "audiobook") ? (
+        <Row
+          label="Show a Series tab"
+          note={
+            form.bookSeries
+              ? "Each series is on the Series tab with its books in order; series and author pages work either way."
+              : "No Series tab; series and author pages still open from a book's page."
+          }
+        >
+          <Switch on={form.bookSeries} label="Show a Series tab" onChange={(v) => set({ bookSeries: v })} />
+        </Row>
+      ) : null}
       {existing && (form.kind === "personal" || form.kind === "adult_clip") ? (
         <>
           <Row
