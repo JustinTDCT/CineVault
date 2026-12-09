@@ -13,11 +13,12 @@ function count(n: number, media?: string): string {
  *  how many books. */
 export function SeriesTile({ libraryId, series: s }: { libraryId: number; series: BookSeries }) {
   const href = seriesHref(libraryId, s.name);
+  const square = s.first?.media_type === "audiobook";
   return (
     <article className="cv-card series-tile">
-      <a className="cv-card__art" {...linkTo(href)} aria-label={s.name}>
+      <a className={`cv-card__art${square ? " cv-card__art--square" : ""}`} {...linkTo(href)} aria-label={s.name}>
         {s.first?.poster_url ? (
-          <img className="poster poster-card" src={s.first.poster_url} alt="" loading="lazy" decoding="async" />
+          <img className={`poster poster-card${square ? " poster-square" : ""}`} src={s.first.poster_url} alt="" loading="lazy" decoding="async" />
         ) : (
           <div className="poster poster-card poster-blank" aria-hidden="true">
             <span>{s.name}</span>
@@ -124,10 +125,10 @@ export function SeriesPage({ libraryId, name }: { libraryId: number; name: strin
           "book" in c ? (
             <PosterCard key={c.book.id} title={c.book} onChanged={() => void load()} />
           ) : (
-            <article key={`gap-${c.gap}`} className="cv-card series-gap" aria-label={`Book ${c.gap} isn't in your library`}>
-              <div className="cv-card__art">
-                <div className="poster poster-card series-gap__art">
-                  <span>Book {c.gap}</span>
+            <article key={`gap-${c.gap}`} className="cv-card series-gap is-missing" aria-label={`Book ${c.gap} isn't in your library`}>
+              <div className={`cv-card__art cv-card__art--missing${media === "audiobook" ? " cv-card__art--square" : ""}`}>
+                <div className="series-gap__art" aria-hidden="true">
+                  <span className="series-gap__num">{c.gap}</span>
                 </div>
               </div>
               <h3 className="cv-card__title">Book {c.gap}</h3>

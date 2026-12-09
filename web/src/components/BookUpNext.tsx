@@ -23,10 +23,36 @@ export async function bookQueue(title: Title): Promise<QueueItem[]> {
   });
 }
 
+/** How long the up-next offer waits before starting the next book. */
+export const UP_NEXT_SECONDS = 10;
+
 /** When an audiobook ends, the next book in its series (Book series spec,
- *  decision 4), with Play and Open; nothing starts by itself. */
+ *  decision 4): it starts by itself after a 10-second countdown on the Play
+ *  button, unless Not now, Open or × stops it. */
 export function BookUpNext({ finishedId, onPlay, onClose }: { finishedId: number; onPlay: (items: QueueItem[]) => void; onClose: () => void }) {
   const [next, setNext] = useState<{ book: Title; series: string } | null>(null);
+  // Seconds until the next book starts by itself (owner, 9 Dec); null: stopped.
+  const [secs, setSecs] = useState<number | null>(UP_NEXT_SECONDS);
+  const [starting, setStarting] = useState(false);
+  const start = () => {
+    if (!next || starting) return;
+    setStarting(true);
+    setSecs(null);
+    bookQueue(next.book).then(
+      (items) => (items.length ? onPlay(items) : setStarting(false)),
+      () => setStarting(false),
+    );
+  };
+  useEffect(() => {
+    if (!next || secs === null) return;
+    if (secs <= 0) {
+      start();
+      return;
+    }
+    const t = window.setTimeout(() => setSecs((s) => (s === null ? null : s - 1)), 1000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next, secs]);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -47,9 +73,21 @@ export function BookUpNext({ finishedId, onPlay, onClose }: { finishedId: number
       <span className="np-upnext__text">
         Up next in {next.series}: <strong>{[bookNumber(b.series_index), b.name].filter(Boolean).join(" · ")}</strong>
       </span>
-      <button className="cv-btn cv-btn--primary" onClick={() => bookQueue(b).then((items) => items.length && onPlay(items), () => {})}>
-        Play
+      <button className="cv-btn cv-btn--primary np-upnext__play" onClick={start} disabled={starting} aria-label={secs !== null ? `Play now (starts in ${secs} seconds)` : "Play"}>
+        {secs !== null ? (
+          <>
+            <span className="np-upnext__ring" style={{ ["--left" as string]: `${(secs / UP_NEXT_SECONDS) * 100}%` }} aria-hidden="true" />
+            Play in {secs}
+          </>
+        ) : (
+          "Play"
+        )}
       </button>
+      {secs !== null ? (
+        <button className="cv-btn" onClick={() => setSecs(null)}>
+          Not now
+        </button>
+      ) : null}
       <a className="cv-btn" {...linkTo(`/libraries/${b.library_id}/titles/${b.id}`)} onClick={onClose}>
         Open
       </a>
